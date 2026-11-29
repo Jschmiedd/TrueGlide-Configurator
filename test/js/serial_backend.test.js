@@ -217,6 +217,7 @@ vi.mock("../../src/components/eventBus", () => ({
 import {
     connectDisconnect,
     disconnect,
+    DISCONNECT_FALLBACK_MS,
     initializeSerialBackend,
     reinitializeConnection,
     shouldConcludeRebootDialog,
@@ -441,6 +442,28 @@ describe("serial_backend disconnect convergence", () => {
         serialHandlers.disconnect({ detail: true });
 
         expect(switchTab.mock.calls.length).toBe(switchTabCallsAfterIntentional);
+    });
+
+    // TrueGlide (29/11/2026) : carte muette (redémarrée par « save » dans le CLI) : « Déconnecter » revient quand même
+    // à l'accueil, une seule fois, même si la réponse arrive après le délai de secours.
+    it("« Déconnecter » sur une liaison muette revient à l'accueil après le délai de secours, une seule fois", () => {
+        vi.useFakeTimers();
+        try {
+            establishConnection();
+            switchTab.mockClear();
+            mspHelperInstance.setArmingEnabled.mockClear();
+            disconnect();
+            expect(switchTab).not.toHaveBeenCalled();
+            vi.advanceTimersByTime(DISCONNECT_FALLBACK_MS);
+            const calls = switchTab.mock.calls.length;
+            expect(calls).toBeGreaterThanOrEqual(1);
+            expect(switchTab.mock.calls.at(-1)[0]).toBe("landing");
+            // réponse tardive de la carte : pas de deuxième fermeture
+            mspHelperInstance.setArmingEnabled.mock.calls[0][2]();
+            expect(switchTab.mock.calls.length).toBe(calls);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("a FAILED open does not mark the module connected (reconnect retries keep working)", () => {

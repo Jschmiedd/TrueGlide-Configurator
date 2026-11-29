@@ -307,6 +307,9 @@ function prepareDisconnect() {
     GUI.tab_switch_cleanup(() => (GUI.tab_switch_in_progress = false));
 }
 
+// délai de secours de « Déconnecter » quand la carte ne répond plus (ms)
+export const DISCONNECT_FALLBACK_MS = 2000;
+
 function beginDisconnect() {
     console.log(`${logHead} Intentional disconnect (user action / removed device / failed handshake)`);
     prepareDisconnect();
@@ -320,9 +323,23 @@ function beginDisconnect() {
     // (disconnectForReboot is mid-reboot and deliberately does NOT conclude.)
     getConnectionState().concludeReboot(false);
 
-    mspHelper?.setArmingEnabled(true, false, function () {
-        finishClose(toggleStatus);
-    });
+    // TrueGlide (29/11/2026) : la carte peut ne plus répondre (redémarrage après « save » dans le CLI, USB tombée
+    // sans événement) : sans réponse à MSP_ARMING_DISABLE, « Déconnecter » restait sans effet. Délai de secours ;
+    // la fermeture ne se fait qu'une fois, même si la réponse arrive après.
+    let closed = false;
+    const close = () => {
+        if (!closed) {
+            closed = true;
+            clearTimeout(fallback);
+            finishClose(toggleStatus);
+        }
+    };
+    const fallback = setTimeout(close, DISCONNECT_FALLBACK_MS);
+    if (mspHelper) {
+        mspHelper.setArmingEnabled(true, false, close);
+    } else {
+        close();
+    }
 }
 
 // Disconnect when the FC is rebooting: identical to beginDisconnect but WITHOUT the
