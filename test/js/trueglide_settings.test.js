@@ -141,7 +141,7 @@ describe("TrueGlide vol sans GPS (télémètre et flux optique)", async () => {
         expect(byName("landing_assist").type).toBe("onoff");
         const firmware = {
             landing_assist_slow_alt: [30, 500],
-            landing_assist_min_rate: [10, 100],
+            landing_assist_min_rate: [30, 100],
             landing_assist_touch_alt: [2, 50],
             landing_assist_touch_time: [2, 30],
         };
