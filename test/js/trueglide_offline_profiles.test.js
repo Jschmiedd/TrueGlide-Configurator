@@ -110,3 +110,57 @@ describe("Carte hors ligne : réglages de chaque profil", () => {
         expect(b.cli("profile 6")[0]).toMatch(/inexistant \(0 à 5\)/);
     });
 });
+
+describe("Carte hors ligne : dump all dans l'ordre réel du firmware (simulateur TRUEGLIDE)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const path = await import("node:path");
+    const dump = readFileSync(path.resolve(__dirname, "fixtures/trueglide_sitl_dump_all.txt"), "utf8").split("\n");
+    const { profileSections } = await import("../../src/js/trueglide/offline/profiles.js");
+
+    const realRecording = () => {
+        const rec = emptyRecording();
+        rec.carte = { profil: 0, profilRate: 0 };
+        rec.cli["dump all"] = [...dump];
+        rec.cli["get vbat_min_cell_voltage"] = ["vbat_min_cell_voltage = 330"];
+        rec.cli["get p_roll"] = ["p_roll = 45"];
+        return rec;
+    };
+
+    it("les réglages des profils batterie ne sont ni PID ni rates", () => {
+        const { scope, values } = profileSections(realRecording());
+        expect(scope.vbat_min_cell_voltage).toBeUndefined();
+        expect(scope.bat_capacity).toBeUndefined();
+        expect(scope.p_roll).toBe("profile");
+        expect(scope.roll_rc_rate).toBe("rateprofile");
+        expect(Object.keys(values).filter((k) => k.startsWith("profile "))).toHaveLength(6);
+        expect(values["rateprofile 5"].vbat_min_cell_voltage).toBeUndefined();
+    });
+
+    it("après « rateprofile 2 » (pas l'actif), un réglage batterie modifie bien ce que lit l'onglet", () => {
+        const rec = realRecording();
+        const b = board(rec);
+        b.cli("rateprofile 2");
+        b.cli("set vbat_min_cell_voltage = 340");
+        expect(rec.cli["get vbat_min_cell_voltage"][0]).toBe("vbat_min_cell_voltage = 340");
+        expect(b.cli("get vbat_min_cell_voltage")[0]).toBe("vbat_min_cell_voltage = 340");
+    });
+
+    it("profil 5 réglé hors ligne, relu après l'envoi dans la section « profile 5 » du dump réel", async () => {
+        const rec = realRecording();
+        const b = board(rec);
+        b.cli("profile 5");
+        b.cli("set p_roll = 77");
+        const commands = [...rec.writes, ...restoreCommands(rec, rec.writes)].map((w) => w.cli);
+        expect(commands).toEqual(["profile 5", "set p_roll = 77", "profile 0"]);
+        // le firmware écrit « p_roll = 77 » dans la section profile 5 du diff relu
+        const at = dump.indexOf("profile 5");
+        const after = dump.map((l, i) =>
+            i > at && l.startsWith("set p_roll = ") && i < dump.indexOf("profile 0", at) ? "set p_roll = 77" : l,
+        );
+        expect(await verifySent(commands, after, async () => [])).toMatchObject({
+            checked: 1,
+            mismatches: [],
+            unchecked: 0,
+        });
+    });
+});

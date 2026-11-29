@@ -5,6 +5,8 @@
 // ce profil, et l'envoi remet à la fin le profil actif de la carte récoltée.
 
 const SWITCH = /^(profile|rateprofile)\s+(\d+)$/i;
+// autres profils du dump all (batterie, OSD) : ils ferment la section précédente, leurs réglages ne sont ni PID ni rates
+const OTHER_PROFILE = /^(battery_profile|osd_profile)\s+\d+$/i;
 // sans dump all récolté : 4 profils, comme le firmware (PID_PROFILE_COUNT, CONTROL_RATE_PROFILE_COUNT)
 export const PROFILE_COUNT = 4;
 
@@ -63,6 +65,10 @@ export function profileSections(rec) {
         if (sw) {
             section = `${sw[1].toLowerCase()} ${sw[2]}`;
             values[section] ??= {};
+            continue;
+        }
+        if (OTHER_PROFILE.test(line)) {
+            section = null;
             continue;
         }
         const set = line.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
