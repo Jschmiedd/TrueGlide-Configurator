@@ -1569,6 +1569,36 @@
     "trueglideSetting_poshold_opticalflow_max_rangeHelp": {
         "message": "Above this height, optical flow is no longer used to hold position."
     },
+    "trueglideSetting_landing_assist": {
+        "message": "Rangefinder landing assist"
+    },
+    "trueglideSetting_landing_assistHelp": {
+        "message": "During the return-home landing, the rangefinder measures the real height above the ground: the descent slows down near the ground, then the motors stop once touchdown is confirmed. Without a rangefinder, or when it measures nothing, the landing stays Betaflight's."
+    },
+    "trueglideSetting_landing_assist_slow_alt": {
+        "message": "Slow-down height"
+    },
+    "trueglideSetting_landing_assist_slow_altHelp": {
+        "message": "Below this height measured by the rangefinder, the descent slows down gradually to the ground rate."
+    },
+    "trueglideSetting_landing_assist_min_rate": {
+        "message": "Descent rate at the ground"
+    },
+    "trueglideSetting_landing_assist_min_rateHelp": {
+        "message": "Descent rate just before touching the ground."
+    },
+    "trueglideSetting_landing_assist_touch_alt": {
+        "message": "Touchdown height"
+    },
+    "trueglideSetting_landing_assist_touch_altHelp": {
+        "message": "The rangefinder reads this height or less when the quad is on the ground. It depends on the rangefinder and where it is mounted."
+    },
+    "trueglideSetting_landing_assist_touch_time": {
+        "message": "Touchdown time"
+    },
+    "trueglideSetting_landing_assist_touch_timeHelp": {
+        "message": "Time on the ground, still, before the motors stop."
+    },
     "trueglideSetting_ap_max_velocity": {
         "message": "Maximum navigation speed"
     },
