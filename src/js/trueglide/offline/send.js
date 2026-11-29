@@ -24,7 +24,7 @@ import { findBoardIndex, loadBoard, saveBoard, setActiveBoard } from "./store.js
 import { boardChanged } from "./harvest_state.js";
 import { cliRefused } from "../studio_tab.js";
 import { forbiddenWrite } from "./safety.js";
-import { restoreCommands } from "./profiles.js";
+import { harvestedProfiles, restoreCommands } from "./profiles.js";
 
 // TrueGlide (22/11/2026) : résultat d'un envoi réussi, avec tout le résultat de la relecture (relecture en attente,
 // réglages contrôlés, réglages relus avec une autre valeur) ; sinon l'écran disait « non relue » au lieu de « relue à
@@ -97,9 +97,20 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
     // changements à risque (moteurs, mélangeur, failsafe, armement, orientation) : confirmation à part, avec la valeur
     // d'avant (contre-audit N4)
     const cliCommands = writes.filter((w) => w.cli !== undefined).map((w) => w.cli);
+    // profil PID de chaque écriture : le profil actif récolté, puis chaque « profile N » gardé, dans l'ordre (les PID
+    // envoyés sont comparés à la valeur de ce profil, pas à celle d'un autre)
+    const startProfile = harvestedProfiles(rec)?.profile ?? null;
+    let running = startProfile;
+    const profileOf = writes.map((w) => {
+        const m = String(w.cli ?? "").match(/^profile\s+(\d+)$/i);
+        if (m) {
+            running = Number(m[1]);
+        }
+        return running;
+    });
     const riskyCodes = new Set(RISKY_MSP_NAMES.map((n) => MSPCodes[n]).filter((c) => c !== undefined));
     const risky = [
-        ...riskyChanges(cliCommands, backup.lines),
+        ...riskyChanges(cliCommands, backup.lines, startProfile),
         ...writes
             .filter((w) => w.cli === undefined && riskyCodes.has(Number(w.code)))
             .map((w) => ({
@@ -107,9 +118,11 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
                 before: "onglet",
             })),
         // PID changés fortement depuis l'onglet PID (audit du 07/11/2026)
-        ...writes
-            .filter((w) => w.cli === undefined && Number(w.code) === MSPCodes.MSP_SET_PID)
-            .flatMap((w) => pidMspRisky([...fromHex(w.payload)], backup.lines)),
+        ...writes.flatMap((w, i) =>
+            w.cli === undefined && Number(w.code) === MSPCodes.MSP_SET_PID
+                ? pidMspRisky([...fromHex(w.payload)], backup.lines, profileOf[i])
+                : [],
+        ),
     ];
     if (risky.length && !risksOk) {
         return { ok: false, reason: "risque", risky, file: backup.file, backup };

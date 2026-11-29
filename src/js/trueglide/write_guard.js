@@ -161,9 +161,42 @@ export const PID_DEFAULTS = {
     pidsum_limit: 500,
     pidsum_limit_yaw: 400,
 };
-// valeur d'avant d'un PID : la ligne de la sauvegarde, sinon la valeur par défaut du firmware
-function pidBefore(name, before) {
-    const line = before.find((l) => new RegExp(`^set\\s+${name}\\s*=`, "i").test(l)) ?? null;
+// TrueGlide (29/11/2026, audit) : les PID sont propres à chaque profil. Lignes de la sauvegarde (diff all) du profil
+// PID « profile N » seulement ; profil null : toutes les lignes (ancien comportement).
+const PROFILE_HEADER = /^(profile|rateprofile|battery_profile|osd_profile)\s+(\d+)$/i;
+function profileSectionLines(before, profile) {
+    if (!Number.isInteger(profile)) {
+        return before;
+    }
+    const out = [];
+    let inside = false;
+    for (const l of before) {
+        const h = l.match(PROFILE_HEADER);
+        if (h) {
+            inside = h[1].toLowerCase() === "profile" && Number(h[2]) === profile;
+            continue;
+        }
+        if (inside) {
+            out.push(l);
+        }
+    }
+    return out;
+}
+// profil PID actif d'après la sauvegarde : la dernière ligne « profile N » (« restore original profile selection »)
+export function activePidProfile(before) {
+    let active = null;
+    for (const l of before) {
+        const h = l.match(PROFILE_HEADER);
+        if (h && h[1].toLowerCase() === "profile") {
+            active = Number(h[2]);
+        }
+    }
+    return active;
+}
+// valeur d'avant d'un PID : la ligne de la sauvegarde (dans le profil donné), sinon la valeur par défaut du firmware
+function pidBefore(name, before, profile = null) {
+    const lines = profileSectionLines(before, profile);
+    const line = lines.find((l) => new RegExp(`^set\\s+${name}\\s*=`, "i").test(l)) ?? null;
     if (line) {
         return { line, value: Number(line.split("=")[1]) };
     }
@@ -187,8 +220,9 @@ export function pidChangeIsLarge(before, after) {
 
 // MSP_SET_PID (onglet PID, carte hors ligne) : 3 octets P, I, D par axe (roulis, tangage, lacet). Comparé aux
 // « set p_/i_/d_<axe> » de la sauvegarde ; même seuil que les commandes CLI.
-export function pidMspRisky(bytes, backupLines) {
+export function pidMspRisky(bytes, backupLines, profile = null) {
     const before = settingLines(backupLines);
+    const inProfile = Number.isInteger(profile) ? profile : activePidProfile(before);
     const axes = ["roll", "pitch", "yaw"];
     const terms = ["p", "i", "d"];
     const out = [];
@@ -199,7 +233,7 @@ export function pidMspRisky(bytes, backupLines) {
                 return;
             }
             const name = `${t}_${axis}`;
-            const b = pidBefore(name, before);
+            const b = pidBefore(name, before, inProfile);
             if (pidChangeIsLarge(b.value, value)) {
                 out.push({ command: `set ${name} = ${value} (onglet PID)`, before: b.line });
             }
@@ -208,16 +242,23 @@ export function pidMspRisky(bytes, backupLines) {
     return out;
 }
 
-export function riskyChanges(commands, backupLines) {
+export function riskyChanges(commands, backupLines, startProfile = null) {
     const before = settingLines(backupLines);
     const out = [];
+    // profil PID où vont les « set » suivants : celui de départ (actif), puis chaque « profile N » de la liste
+    let profile = Number.isInteger(startProfile) ? startProfile : activePidProfile(before);
     for (const command of commands ?? []) {
         const c = String(command).trim();
+        const sw = c.match(/^profile\s+(\d+)$/i);
+        if (sw) {
+            profile = Number(sw[1]);
+            continue;
+        }
         let previous = null;
         const set = c.match(/^set\s+(\w+)\s*=/i);
         const pid = c.match(PID_SET);
         if (pid) {
-            const b = pidBefore(pid[1].toLowerCase(), before);
+            const b = pidBefore(pid[1].toLowerCase(), before, profile);
             previous = b.line;
             if (!pidChangeIsLarge(b.value, Number(pid[2]))) {
                 continue;

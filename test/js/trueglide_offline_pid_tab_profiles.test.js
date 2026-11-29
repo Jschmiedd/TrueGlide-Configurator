@@ -142,3 +142,65 @@ describe("Récolte des profils non actifs", () => {
         expect(profileKeys(rec.msp, MSPCodes, "rate")).toEqual([key(C.MSP_RC_TUNING, "")]);
     });
 });
+
+describe("Audit 3989d1b : PID forts par profil, filtres communs à tous les profils", async () => {
+    const { pidMspRisky, riskyChanges } = await import("../../src/js/trueglide/write_guard.js");
+    const { shareCommonBytes } = await import("../../src/js/trueglide/offline/profile_harvest.js");
+    // sauvegarde de la vraie carte : profil actif P = 45 (défaut), profil 2 P = 100
+    const backup = [
+        "profile 0",
+        "profile 1",
+        "profile 2",
+        "set p_roll = 100",
+        "profile 3",
+        "rateprofile 0",
+        "profile 0",
+    ];
+
+    it("CLI : après « profile 2 », P = 110 est comparé au P du profil 2 (pas d'alerte), P = 200 alerte", () => {
+        expect(riskyChanges(["profile 2", "set p_roll = 110"], backup, 0)).toEqual([]);
+        expect(riskyChanges(["profile 2", "set p_roll = 200"], backup, 0)).toHaveLength(1);
+        // sur le profil actif (45), 110 est un grand écart : alerte
+        expect(riskyChanges(["set p_roll = 110"], backup, 0)).toHaveLength(1);
+        // profil actif lu dans la sauvegarde quand il n'est pas donné
+        expect(riskyChanges(["profile 2", "set p_roll = 110"], backup)).toEqual([]);
+    });
+
+    it("onglet PID (MSP_SET_PID) : comparé au profil de l'écriture", () => {
+        const pid = (p) => [p, 80, 30, 47, 84, 34, 45, 80, 0];
+        expect(pidMspRisky(pid(110), backup, 2)).toEqual([]);
+        expect(pidMspRisky(pid(200), backup, 2)).toHaveLength(1);
+        expect(pidMspRisky(pid(110), backup, 0)).toHaveLength(1);
+    });
+
+    it("filtre gyro changé sur le profil 2 : vu aussi sur le profil actif ; le filtre D-term reste propre au profil", () => {
+        const rec = recording();
+        const k = key(C.MSP_FILTER_CONFIG, "");
+        // octet 0 : filtre gyro (commun) ; octets 1-2 : filtre D-term (profil)
+        rec.msp[k] = `64` + `9600${  "00".repeat(46)}`;
+        rec.profils.pid[2][k] = `64` + `c800${  "00".repeat(46)}`;
+        const b = board(rec);
+        ask(b, C.MSP_SELECT_SETTING, [2]);
+        const written = `78` + `c800${  "00".repeat(46)}`;
+        expect(
+            ask(
+                b,
+                C.MSP_SET_FILTER_CONFIG,
+                written.match(/../g).map((x) => parseInt(x, 16)),
+            ).error,
+        ).toBe(false);
+        expect(ask(b, C.MSP_FILTER_CONFIG).payload.slice(0, 6)).toBe("78c800");
+        ask(b, C.MSP_SELECT_SETTING, [0]);
+        // gyro 0x78 partout, D-term du profil actif inchangé (0x96)
+        expect(ask(b, C.MSP_FILTER_CONFIG).payload.slice(0, 6)).toBe("789600");
+        // puis une écriture des filtres sur le profil actif ne remet pas l'ancien gyro dans le profil 2
+        ask(
+            b,
+            C.MSP_SET_FILTER_CONFIG,
+            (`82` + `9600${  "00".repeat(46)}`).match(/../g).map((x) => parseInt(x, 16)),
+        );
+        ask(b, C.MSP_SELECT_SETTING, [2]);
+        expect(ask(b, C.MSP_FILTER_CONFIG).payload.slice(0, 6)).toBe("82c800");
+        expect(typeof shareCommonBytes).toBe("function");
+    });
+});

@@ -9,7 +9,7 @@ import { isSettingCommand } from "../cli_safety.js";
 import { FrameReader, encodeCli, encodeResponse, fromHex, hex } from "./frames.js";
 import { applyCliSet, applyWrite } from "./writes.js";
 import { profileGet, profileSwitch, setOutsideActive } from "./profiles.js";
-import { applyToViewedProfile, profileResponse, selectProfile } from "./profile_harvest.js";
+import { applyToViewedProfile, profileResponse, selectProfile, shareCommonBytes } from "./profile_harvest.js";
 
 export const FORMAT = "trueglide-carte";
 export const VERSION = 1;
@@ -199,6 +199,9 @@ export class OfflineBoard {
                 : null;
             if (names && !(onProfile ?? applyWrite(this.rec, names, m.code, m.payload))) {
                 this.rec.notReread = [...new Set([...(this.rec.notReread ?? []), m.code])];
+            }
+            if (names) {
+                shareCommonBytes(this.rec, names);
             }
             return { reply: encodeResponse(m.version, m.code) };
         }

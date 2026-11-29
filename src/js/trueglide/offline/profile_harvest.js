@@ -155,3 +155,51 @@ export function applyToViewedProfile(rec, names, apply) {
     }
     return ok;
 }
+
+// Octets propres au profil PID dans les lectures qui mélangent réglages du profil et réglages communs (src/main/msp/
+// msp.c) : MSP_FILTER_CONFIG (filtres D-term du profil ; filtres gyro, encoches, RPM : communs) et MSP_SIMPLIFIED_TUNING
+// (PID et D-term simplifiés du profil : octets 0 à 34 ; gyro simplifié : commun). Les autres octets sont communs à
+// tous les profils.
+const FILTER_PROFILE_BYTES = [1, 2, 3, 4, 9, 10, 11, 12, 17, 26, 27, 28, 33, 34, 35, 36, 47];
+const SIMPLIFIED_PROFILE_BYTES = Array.from({ length: 35 }, (_, i) => i);
+
+function profileBytes(names, code) {
+    if (code === names.MSP_FILTER_CONFIG) {
+        return new Set(FILTER_PROFILE_BYTES);
+    }
+    if (code === names.MSP_SIMPLIFIED_TUNING) {
+        return new Set(SIMPLIFIED_PROFILE_BYTES);
+    }
+    return null;
+}
+
+// Après une écriture : les réglages communs (filtres gyro…) sont recopiés dans la réponse de chaque profil, pour que
+// changer de profil ne les remette pas à l'ancienne valeur. source : profils affichés au moment de l'écriture.
+export function shareCommonBytes(rec, names) {
+    if (!rec?.profils) {
+        return;
+    }
+    for (const k of Object.keys(rec.msp)) {
+        const own = profileBytes(names, Number(k.split(":")[0]));
+        if (!own) {
+            continue;
+        }
+        const shown = profileResponse(rec, names, k) ?? rec.msp[k];
+        const src = shown.match(/../g) ?? [];
+        const copy = (target) => {
+            const t = target.match(/../g) ?? [];
+            for (let i = 0; i < Math.min(t.length, src.length); i++) {
+                if (!own.has(i)) {
+                    t[i] = src[i];
+                }
+            }
+            return t.join("");
+        };
+        rec.msp[k] = copy(rec.msp[k]);
+        for (const n of Object.keys(rec.profils.pid ?? {})) {
+            if (rec.profils.pid[n][k] !== undefined) {
+                rec.profils.pid[n][k] = copy(rec.profils.pid[n][k]);
+            }
+        }
+    }
+}
