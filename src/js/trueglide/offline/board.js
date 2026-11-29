@@ -8,6 +8,7 @@
 import { isSettingCommand } from "../cli_safety.js";
 import { FrameReader, encodeCli, encodeResponse, fromHex, hex } from "./frames.js";
 import { applyCliSet, applyWrite } from "./writes.js";
+import { profileGet, profileSwitch, setOutsideActive } from "./profiles.js";
 
 export const FORMAT = "trueglide-carte";
 export const VERSION = 1;
@@ -212,21 +213,38 @@ export class OfflineBoard {
 
     cli(command) {
         const c = command.trim();
+        // réglage d'un autre profil que l'actif : valeur du dump all récolté et des réglages gardés pour ce profil
+        const fromProfile = profileGet(this.rec, c);
+        if (fromProfile) {
+            return fromProfile;
+        }
         if (c in this.rec.cli) {
             return this.rec.cli[c];
+        }
+        // changement de profil : gardé pour l'envoi, les « set » suivants vont dans ce profil
+        const sw = profileSwitch(this.rec, c);
+        if (sw) {
+            if (sw.ok) {
+                this.rec.writes.push({ cli: c.toLowerCase().replace(/\s+/g, " ") });
+            }
+            return sw.reply;
         }
         if (!c || CLI_READ.test(c)) {
             return [`# ${c}`, "# (carte hors ligne : pas de réponse récoltée pour cette commande)"];
         }
-        if (/^(save|exit|defaults|bl|dfu|reboot|flash_erase)\b|^(profile|rateprofile|battery_profile)\s+\d/i.test(c)) {
+        if (/^(save|exit|defaults|bl|dfu|reboot|flash_erase)\b|^battery_profile\s+\d/i.test(c)) {
             return [`# ${c} : impossible hors ligne`];
         }
         // seulement des réglages : jamais une commande qui agit tout de suite sur la carte (moteurs, passerelle…)
         if (!isSettingCommand(c)) {
             return [`# ${c} : refusée hors ligne (seuls les réglages sont gardés pour l'envoi)`];
         }
+        const set = c.match(/^set\s+(\w+)\s*=/i);
         this.rec.writes.push({ cli: c });
-        applyCliSet(this.rec, c);
+        // les onglets montrent le profil actif : un réglage d'un autre profil ne change pas leur affichage
+        if (!set || !setOutsideActive(this.rec, set[1])) {
+            applyCliSet(this.rec, c);
+        }
         return [`# ${c}`];
     }
 }

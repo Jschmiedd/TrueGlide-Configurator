@@ -24,6 +24,7 @@ import { findBoardIndex, loadBoard, saveBoard, setActiveBoard } from "./store.js
 import { boardChanged } from "./harvest_state.js";
 import { cliRefused } from "../studio_tab.js";
 import { forbiddenWrite } from "./safety.js";
+import { restoreCommands } from "./profiles.js";
 
 // TrueGlide (22/11/2026) : résultat d'un envoi réussi, avec tout le résultat de la relecture (relecture en attente,
 // réglages contrôlés, réglages relus avec une autre valeur) ; sinon l'écran disait « non relue » au lieu de « relue à
@@ -53,7 +54,7 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
     // carte simulée : commandes du CLI tirées des « dump all » ; sinon, écritures gardées par la carte hors ligne
     const writes = rec?.simulee?.commandes?.length
         ? rec.simulee.commandes.map((cli) => ({ cli }))
-        : (rec?.writes ?? []);
+        : [...(rec?.writes ?? []), ...restoreCommands(rec, rec?.writes)];
     if (!writes.length) {
         return { ok: false, reason: "vide" };
     }
