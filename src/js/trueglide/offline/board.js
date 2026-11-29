@@ -9,6 +9,7 @@ import { isSettingCommand } from "../cli_safety.js";
 import { FrameReader, encodeCli, encodeResponse, fromHex, hex } from "./frames.js";
 import { applyCliSet, applyWrite } from "./writes.js";
 import { profileGet, profileSwitch, setOutsideActive } from "./profiles.js";
+import { applyToViewedProfile, profileResponse, selectProfile } from "./profile_harvest.js";
 
 export const FORMAT = "trueglide-carte";
 export const VERSION = 1;
@@ -86,8 +87,8 @@ export const LIVE_CODE_NAMES = [
     "MSP2_SEND_DSHOT_COMMAND",
 ];
 
-// Changement, copie ou remise à zéro d'un profil : la récolte ne connaît que le profil actif, la carte hors ligne ne
-// peut pas montrer les autres. Refusées hors ligne (le logiciel affiche l'erreur habituelle).
+// Copie ou remise à zéro d'un profil : refusées hors ligne (le logiciel affiche l'erreur habituelle). Le changement de
+// profil (MSP_SELECT_SETTING) est accepté si la récolte a lu chaque profil (profile_harvest.js), refusé sinon.
 export const OFFLINE_REFUSED_NAMES = ["MSP_SELECT_SETTING", "MSP_COPY_PROFILE", "MSP_SET_RESET_CURR_PID"];
 
 const HASH = 0x23;
@@ -173,6 +174,15 @@ export class OfflineBoard {
     msp(m) {
         const k = key(m.code, m.payload);
         const { writes, live, eepromWrite, reboot } = this.codes;
+        // changement de profil dans l'onglet « Réglages de PID » : gardé pour l'envoi comme « profile N »
+        if (m.code === this.codes.names?.MSP_SELECT_SETTING) {
+            const sel = selectProfile(this.rec, m.payload?.[0] ?? 0);
+            if (sel.ok) {
+                this.rec.writes.push({ cli: sel.cli });
+                return { reply: encodeResponse(m.version, m.code) };
+            }
+            return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
+        }
         if (this.codes.refused?.has(m.code)) {
             return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
         }
@@ -183,7 +193,11 @@ export class OfflineBoard {
         if (writes.has(m.code) && !live.has(m.code)) {
             this.rec.writes.push({ code: m.code, payload: hex(m.payload) });
             // la lecture correspondante rend la nouvelle valeur ; sinon, elle est notée (affichage pas à jour)
-            if (this.codes.names && !applyWrite(this.rec, this.codes.names, m.code, m.payload)) {
+            const names = this.codes.names;
+            const onProfile = names
+                ? applyToViewedProfile(this.rec, names, (r) => applyWrite(r, names, m.code, m.payload))
+                : null;
+            if (names && !(onProfile ?? applyWrite(this.rec, names, m.code, m.payload))) {
                 this.rec.notReread = [...new Set([...(this.rec.notReread ?? []), m.code])];
             }
             return { reply: encodeResponse(m.version, m.code) };
@@ -191,6 +205,10 @@ export class OfflineBoard {
         if (live.has(m.code)) {
             const event = m.code === reboot ? "reboot" : m.code === eepromWrite ? "save" : null;
             return { reply: encodeResponse(m.version, m.code), event };
+        }
+        const shown = this.codes.names ? profileResponse(this.rec, this.codes.names, k) : undefined;
+        if (shown !== undefined) {
+            return { reply: encodeResponse(m.version, m.code, fromHex(shown)) };
         }
         if (k in this.rec.msp) {
             return { reply: encodeResponse(m.version, m.code, fromHex(this.rec.msp[k])) };

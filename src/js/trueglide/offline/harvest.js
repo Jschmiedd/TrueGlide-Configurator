@@ -14,6 +14,11 @@ import { addBoard } from "./store.js";
 import { harvestTabs } from "./harvest_tabs.js";
 import { boardIdentity } from "./identity.js";
 import { boardChanged, offlineState } from "./harvest_state.js";
+import MSP from "../../msp.js";
+import MSPCodes from "../../msp/MSPCodes.js";
+import { fromHex } from "./frames.js";
+import { profileCount } from "./profiles.js";
+import { harvestProfiles } from "./profile_harvest.js";
 
 function wait(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -75,6 +80,37 @@ export async function harvest() {
         recording.date = new Date().toISOString();
         recording.carte = boardIdentity(FC.CONFIG);
         recording.writes = [];
+        // profils PID et rates non actifs, pour l'onglet « Réglages de PID » hors ligne (mémoire vive seulement)
+        const active = { pid: recording.carte.profil, rate: recording.carte.profilRate };
+        if (Number.isInteger(active.pid) && Number.isInteger(active.rate)) {
+            recording.profils = await harvestProfiles({
+                msp: recording.msp,
+                names: MSPCodes,
+                active,
+                counts: {
+                    pid: FC.CONFIG.numProfiles || profileCount(recording, "profile"),
+                    rate: profileCount(recording, "rateprofile"),
+                },
+                io: {
+                    select: (value) => MSP.promise(MSPCodes.MSP_SELECT_SETTING, [value]),
+                    read: async (code, param) => {
+                        await MSP.promise(code, param ? fromHex(param) : undefined);
+                        const k = `${code}:${param}`;
+                        return serial.recorder.data.unsupported[k] ? null : (serial.recorder.data.msp[k] ?? null);
+                    },
+                },
+            });
+            // les lectures du profil actif reviennent dans l'enregistreur (pour une prochaine récolte)
+            for (const k of Object.keys(recording.msp)) {
+                if (
+                    Object.values(recording.profils.pid).some((v) => k in v) ||
+                    Object.values(recording.profils.rate).some((v) => k in v)
+                ) {
+                    const [code, param] = k.split(":");
+                    await MSP.promise(Number(code), param ? fromHex(param) : undefined);
+                }
+            }
+        }
         // la récolte remplace la carte du même drone (même numéro unique), sinon prend une place libre
         addBoard(recording);
         offlineState.done = recording.carte.drone || recording.carte.nom || "?";

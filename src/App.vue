@@ -22,7 +22,7 @@
                     <betaflight-logo
                         :configurator-version="CONFIGURATOR.getDisplayVersion()"
                         :firmware-version="FC.CONFIG.flightControllerVersion"
-                        :firmware-id="FC.CONFIG.flightControllerIdentifier"
+                        :firmware-id="FC.CONFIG.firmwareDisplayName || FC.CONFIG.flightControllerIdentifier"
                         :hardware-id="FC.CONFIG.hardwareName"
                     ></betaflight-logo>
                     <ConnectButton v-if="isCompactBreakpoint" />

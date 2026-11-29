@@ -233,6 +233,10 @@ async function loadFeatures() {
         // TrueGlide has (Betaflight also answers gps_rescue_* and failsafe_procedure)
         readInstalled();
         installed.value.isTrueGlide = versionModel !== null || "power_guard_current" in values;
+        // the version bubble on the logo names the same firmware as this box (the MSP identifier stays « BTFL »)
+        if (FC.CONFIG && installed.value.isTrueGlide) {
+            FC.CONFIG.firmwareDisplayName = modelName(installed.value.model);
+        }
         rememberConnectedBoard(installed.value);
     } catch (error) {
         console.error("TrueGlide dashboard:", error);
