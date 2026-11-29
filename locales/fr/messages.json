@@ -1584,6 +1584,36 @@
     "trueglideSetting_poshold_opticalflow_max_rangeHelp": {
         "message": "Au-dessus de cette hauteur, le flux optique n'est plus utilisé pour tenir la position."
     },
+    "trueglideSetting_landing_assist": {
+        "message": "Atterrissage assisté par le télémètre"
+    },
+    "trueglideSetting_landing_assistHelp": {
+        "message": "Pendant l'atterrissage du retour au départ, le télémètre mesure la vraie hauteur au-dessus du sol : la descente ralentit près du sol, puis les moteurs s'arrêtent quand le contact est confirmé. Sans télémètre, ou s'il ne mesure rien, l'atterrissage reste celui de Betaflight."
+    },
+    "trueglideSetting_landing_assist_slow_alt": {
+        "message": "Hauteur où la descente ralentit"
+    },
+    "trueglideSetting_landing_assist_slow_altHelp": {
+        "message": "Sous cette hauteur mesurée par le télémètre, la descente ralentit peu à peu jusqu'à la vitesse au sol."
+    },
+    "trueglideSetting_landing_assist_min_rate": {
+        "message": "Vitesse de descente au sol"
+    },
+    "trueglideSetting_landing_assist_min_rateHelp": {
+        "message": "Vitesse de descente juste avant le contact avec le sol."
+    },
+    "trueglideSetting_landing_assist_touch_alt": {
+        "message": "Hauteur de contact"
+    },
+    "trueglideSetting_landing_assist_touch_altHelp": {
+        "message": "Le télémètre lit cette hauteur ou moins quand le drone est posé. Elle dépend du télémètre et de sa place sous le drone."
+    },
+    "trueglideSetting_landing_assist_touch_time": {
+        "message": "Durée de contact"
+    },
+    "trueglideSetting_landing_assist_touch_timeHelp": {
+        "message": "Temps posé et immobile avant l'arrêt des moteurs."
+    },
     "trueglideSetting_ap_max_velocity": {
         "message": "Vitesse maximale en navigation"
     },

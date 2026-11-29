@@ -93,6 +93,11 @@ export const SECTIONS = [
             { name: "poshold_position_source", type: "choice", values: ["AUTO", "GPS_ONLY", "OPTICALFLOW_ONLY"] },
             { name: "poshold_opticalflow_quality_min", type: "number", min: 0, max: 100, unit: "%" },
             { name: "poshold_opticalflow_max_range", type: "number", min: 50, max: 1000, scale: 100, unit: "m" },
+            { name: "landing_assist", type: "onoff" },
+            { name: "landing_assist_slow_alt", type: "number", min: 30, max: 500, scale: 100, unit: "m" },
+            { name: "landing_assist_min_rate", type: "number", min: 10, max: 100, unit: "cm/s" },
+            { name: "landing_assist_touch_alt", type: "number", min: 2, max: 50, unit: "cm" },
+            { name: "landing_assist_touch_time", type: "number", min: 2, max: 30, scale: 10, unit: "s" },
         ],
     },
     {
@@ -147,6 +152,7 @@ export const GET_COMMANDS = [
     "get opticalflow",
     "get altitude_source",
     "get poshold_",
+    "get landing_assist",
 ];
 
 // Firmware value (string) <-> displayed value. A scaled setting shows e.g. cm/s as m/s.

@@ -136,6 +136,27 @@ describe("TrueGlide vol sans GPS (télémètre et flux optique)", async () => {
         }
     });
 
+    // TrueGlide (29/11/2026) : atterrissage assisté, mêmes limites que src/main/cli/settings.c (landing_assist_*)
+    it("atterrissage assisté : limites du firmware, hauteur en m, durée en s", () => {
+        expect(byName("landing_assist").type).toBe("onoff");
+        const firmware = {
+            landing_assist_slow_alt: [30, 500],
+            landing_assist_min_rate: [10, 100],
+            landing_assist_touch_alt: [2, 50],
+            landing_assist_touch_time: [2, 30],
+        };
+        for (const [name, [min, max]] of Object.entries(firmware)) {
+            expect([byName(name).min, byName(name).max]).toEqual([min, max]);
+        }
+        const slow = byName("landing_assist_slow_alt");
+        expect(toDisplay(slow, "150")).toBe(1.5);
+        expect(toRaw(slow, 2)).toBe("200");
+        const time = byName("landing_assist_touch_time");
+        expect(toDisplay(time, "5")).toBe(0.5);
+        expect(toRaw(time, 1)).toBe("10");
+        expect(validate(time, toRaw(time, 0.1))).toBe(false);
+    });
+
     it("shows heights in m and writes cm back, refusing values outside 0.5 - 10 m", () => {
         const s = byName("poshold_opticalflow_max_range");
         expect(toDisplay(s, "300")).toBe(3);
