@@ -466,6 +466,21 @@ describe("serial_backend disconnect convergence", () => {
         }
     });
 
+    // TrueGlide (29/11/2026) : l'onglet ESC ouvre sa propre connexion USB ; il ne s'ouvre qu'une fois le port fermé
+    it("passage à l'onglet ESC : l'onglet s'ouvre seulement après la fermeture du port", async () => {
+        establishConnection();
+        switchTab.mockClear();
+        let closePort;
+        serial.disconnect.mockImplementationOnce(() => new Promise((resolve) => (closePort = resolve)));
+        GUI.pendingTab = "esc";
+        disconnect();
+        mspHelperInstance.setArmingEnabled.mock.calls.at(-1)[2]();
+        expect(switchTab.mock.calls.map((c) => c[0])).not.toContain("esc");
+        closePort(true);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(switchTab.mock.calls.map((c) => c[0])).toContain("esc");
+    });
+
     it("a FAILED open does not mark the module connected (reconnect retries keep working)", () => {
         connectDisconnect();
         expect(serial.connect).toHaveBeenCalled();

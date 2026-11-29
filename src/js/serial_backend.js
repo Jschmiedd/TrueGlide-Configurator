@@ -583,6 +583,9 @@ function defaultDisplayForTag(tag) {
 // two cannot drift. Deliberately scoped to the steps finishClose adds on top of
 // resetConnection() — it must NOT repeat resetConnection's work (listeners,
 // connectionValid/cli flags, live-data timer, devicePickerDisabled).
+// Close of the USB port in progress (finishClose), or null.
+let portClosing = null;
+
 function teardownConnectionUi() {
     MSP.disconnect_cleanup();
     PortUsage.reset();
@@ -613,6 +616,10 @@ function teardownConnectionUi() {
             console.warn("unmountVueTab failed:", e);
         }
     }
+    if (target === "esc" && portClosing) {
+        portClosing.then(() => switchTab(target, { mode: "disconnected" }));
+        return;
+    }
     switchTab(target, { mode: "disconnected" });
 }
 
@@ -624,7 +631,11 @@ function finishClose(finishedCallback) {
         document.getElementById("dialogResetToCustomDefaults")?.close();
     }
 
-    serial.disconnect();
+    // TrueGlide (29/11/2026) : the ESC tab opens its own USB connection; it must wait until this one has really
+    // closed the port (WebSerial closes it asynchronously), or it finds the port « already in use ».
+    portClosing = Promise.resolve(serial.disconnect()).finally(() => {
+        portClosing = null;
+    });
 
     if (CONFIGURATOR.virtualMode) {
         onClosed(true);
