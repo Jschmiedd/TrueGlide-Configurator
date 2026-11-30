@@ -617,7 +617,13 @@ function teardownConnectionUi() {
         }
     }
     if (target === "esc" && portClosing) {
-        portClosing.then(() => switchTab(target, { mode: "disconnected" }));
+        // open the ESC tab once the port is closed, unless the user has chosen another tab meanwhile
+        const tabBefore = GUI.active_tab;
+        portClosing.then(() => {
+            if (GUI.active_tab === tabBefore) {
+                switchTab(target, { mode: "disconnected" });
+            }
+        });
         return;
     }
     switchTab(target, { mode: "disconnected" });
@@ -633,9 +639,18 @@ function finishClose(finishedCallback) {
 
     // TrueGlide (29/11/2026) : the ESC tab opens its own USB connection; it must wait until this one has really
     // closed the port (WebSerial closes it asynchronously), or it finds the port « already in use ».
-    portClosing = Promise.resolve(serial.disconnect()).finally(() => {
-        portClosing = null;
-    });
+    // A failed close (port already lost after a board reboot) still lets the ESC tab open.
+    let closing;
+    try {
+        closing = Promise.resolve(serial.disconnect());
+    } catch (e) {
+        closing = Promise.reject(e);
+    }
+    portClosing = closing
+        .catch(() => false)
+        .finally(() => {
+            portClosing = null;
+        });
 
     if (CONFIGURATOR.virtualMode) {
         onClosed(true);

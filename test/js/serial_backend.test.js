@@ -481,6 +481,31 @@ describe("serial_backend disconnect convergence", () => {
         expect(switchTab.mock.calls.map((c) => c[0])).toContain("esc");
     });
 
+    it("passage à l'onglet ESC : fermeture du port en échec → l'onglet ESC s'ouvre quand même", async () => {
+        establishConnection();
+        switchTab.mockClear();
+        serial.disconnect.mockImplementationOnce(() => Promise.reject(new Error("port perdu")));
+        GUI.pendingTab = "esc";
+        disconnect();
+        mspHelperInstance.setArmingEnabled.mock.calls.at(-1)[2]();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(switchTab.mock.calls.map((c) => c[0])).toContain("esc");
+    });
+
+    it("passage à l'onglet ESC : un autre onglet choisi entre-temps n'est pas remplacé", async () => {
+        establishConnection();
+        switchTab.mockClear();
+        let closePort;
+        serial.disconnect.mockImplementationOnce(() => new Promise((resolve) => (closePort = resolve)));
+        GUI.pendingTab = "esc";
+        disconnect();
+        mspHelperInstance.setArmingEnabled.mock.calls.at(-1)[2]();
+        GUI.active_tab = "firmware_flasher";
+        closePort(true);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(switchTab.mock.calls.map((c) => c[0])).not.toContain("esc");
+    });
+
     it("a FAILED open does not mark the module connected (reconnect retries keep working)", () => {
         connectDisconnect();
         expect(serial.connect).toHaveBeenCalled();
