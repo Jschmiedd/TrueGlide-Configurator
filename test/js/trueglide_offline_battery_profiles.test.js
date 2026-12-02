@@ -2,6 +2,9 @@
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
 // Carte hors ligne : profils batterie (onglet « Alimentation et batterie » et CLI), 02/12/2026.
 import { describe, expect, it } from "vitest";
+import "../../src/js/injected_methods";
+import MspHelper from "../../src/js/msp/MSPHelper.js";
+import FC from "../../src/js/fc.js";
 import MSPCodes from "../../src/js/msp/MSPCodes.js";
 import { OfflineBoard, emptyRecording, key, writeCodes } from "../../src/js/trueglide/offline/board.js";
 import { FrameReader, hex } from "../../src/js/trueglide/offline/frames.js";
@@ -18,9 +21,29 @@ const BATT_ACTIVE = "212b23dc0501014a01ae015e01";
 const BATT_P2 = "1e2b238a0201012c01ae015e01";
 const STATE_ACTIVE = "04dc05";
 const STATE_P2 = "048a02";
-// 17 octets, 0 octet de modes en plus, blocages (1 + 4), état, température (2), 6 profils de rates, 3 profils batterie,
-// profil batterie actif 0
-const STATUS_EX = `${"00".repeat(17)}00${"00".repeat(5)}00000006` + `0300`;
+// MSP_STATUS_EX dans l'ordre exact du firmware (src/main/msp/msp.c), avec 1 octet de modes en plus (n = 1) :
+// cycle, i2c, capteurs (2 + 2 + 2), modes (4), profil PID 0 (octet 10), charge (2), 6 profils PID, profil de rates 0,
+// n = 1 (octet 15), 1 octet de modes, blocages : nombre (1) + drapeaux (4, non nuls), état, température (2),
+// 6 profils de rates, 3 profils batterie, profil batterie actif 0 (octet 26 + n = 27)
+const STATUS_EX =
+    "7d00" +
+    "0000" +
+    "2300" +
+    "00000000" +
+    "00" +
+    "0500" +
+    "06" +
+    "00" +
+    "01" +
+    "00" +
+    "1a" +
+    "04000000" +
+    "00" +
+    "2a00" +
+    "06" +
+    "03" +
+    "00";
+const BATTERY_BYTE = 27;
 
 function recording() {
     const rec = emptyRecording();
@@ -54,6 +77,19 @@ function recording() {
 const board = (rec) => new OfflineBoard(rec, writeCodes(MSPCodes));
 const bytes = (h) => h.match(/../g).map((x) => parseInt(x, 16));
 
+// décode une réponse MSP_STATUS_EX avec la vraie lecture de l'appli (MSPHelper.process_data)
+function decodeStatusEx(payload) {
+    FC.CONFIG.apiVersion = "1.48.0";
+    const helper = new MspHelper();
+    helper.process_data({
+        code: C.MSP_STATUS_EX,
+        dataView: new DataView(Uint8Array.from(payload).buffer),
+        crcError: false,
+        callbacks: [],
+    });
+    return FC.CONFIG;
+}
+
 function ask(b, code, payload = []) {
     const { reply } = b.msp({ version: 1, code, payload: Uint8Array.from(payload) });
     const [m] = new FrameReader("response").feed(reply);
@@ -67,10 +103,18 @@ describe("Carte hors ligne : profils batterie", () => {
         expect(ask(b, C.MSP_SELECT_SETTING, [2 | 0x40]).error).toBe(false);
         expect(ask(b, C.MSP_BATTERY_CONFIG).payload).toBe(BATT_P2);
         expect(ask(b, C.MSP_BATTERY_STATE).payload).toBe(STATE_P2);
-        // dernier octet de MSP_STATUS_EX : profil batterie affiché ; profils PID et rates inchangés
-        const st = ask(b, C.MSP_STATUS_EX).payload;
-        expect(st.slice(-2)).toBe("02");
-        expect(st.slice(20, 22)).toBe("00");
+        // octet 26 + n de MSP_STATUS_EX : profil batterie affiché ; le reste de la réponse est inchangé
+        const st = bytes(ask(b, C.MSP_STATUS_EX).payload);
+        const expected = bytes(STATUS_EX);
+        expected[BATTERY_BYTE] = 2;
+        expect(st).toEqual(expected);
+        // lue par l'appli (MSPHelper) : profil batterie 2, profils PID et rates 0, blocages d'armement intacts
+        const config = decodeStatusEx(st);
+        expect(config.batteryProfile).toBe(2);
+        expect(config.numberOfBatteryProfiles).toBe(3);
+        expect(config.profile).toBe(0);
+        expect(config.rateProfile).toBe(0);
+        expect(config.armingDisableFlags).toBe(4);
         expect(rec.writes).toEqual([{ cli: "battery_profile 2" }]);
     });
 

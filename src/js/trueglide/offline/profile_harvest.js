@@ -24,10 +24,11 @@ const CLI_NAME = { pid: "profile", rate: "rateprofile", battery: "battery_profil
 // MSP_STATUS / MSP_STATUS_EX : place du profil PID (10) et du profil de rates (14, MSP_STATUS_EX seulement)
 const STATUS_PID_BYTE = 10;
 const STATUS_RATE_BYTE = 14;
-// MSP_STATUS_EX (src/main/msp/msp.c) : octet 17 = nombre n d'octets de modes en plus, puis n octets, 1 + 4 (blocages
-// d'armement), 1 (état), 2 (température), 1 (nombre de profils de rates), 1 (nombre de profils batterie), 1 (profil
-// batterie actif). Betaflight s'arrête avant le nombre de profils batterie.
-const STATUS_EX_EXTRA_COUNT = 17;
+// MSP_STATUS_EX (src/main/msp/msp.c) : 2 + 2 + 2 + 4, profil PID (10), charge (11-12), nombre de profils PID (13),
+// profil de rates (14), puis octet 15 = nombre n d'octets de modes en plus, n octets, 1 + 4 (blocages d'armement),
+// 1 (état), 2 (température), 1 (nombre de profils de rates), 1 (nombre de profils batterie), 1 (profil batterie
+// actif) : octet 26 + n. Betaflight s'arrête avant le nombre de profils batterie. (Audit 0f2f802 : 15, pas 17.)
+const STATUS_EX_EXTRA_COUNT = 15;
 
 function statusBatteryByte(b) {
     if (b.length <= STATUS_EX_EXTRA_COUNT) {
