@@ -80,8 +80,12 @@ export async function harvest() {
         recording.date = new Date().toISOString();
         recording.carte = boardIdentity(FC.CONFIG);
         recording.writes = [];
-        // profils PID et rates non actifs, pour l'onglet « Réglages de PID » hors ligne (mémoire vive seulement)
-        const active = { pid: recording.carte.profil, rate: recording.carte.profilRate };
+        // profils PID, rates et batterie non actifs, pour les onglets hors ligne (mémoire vive seulement)
+        const active = {
+            pid: recording.carte.profil,
+            rate: recording.carte.profilRate,
+            battery: recording.carte.profilBatterie,
+        };
         if (Number.isInteger(active.pid) && Number.isInteger(active.rate)) {
             recording.profils = await harvestProfiles({
                 msp: recording.msp,
@@ -90,6 +94,7 @@ export async function harvest() {
                 counts: {
                     pid: FC.CONFIG.numProfiles || profileCount(recording, "profile"),
                     rate: profileCount(recording, "rateprofile"),
+                    battery: FC.CONFIG.numberOfBatteryProfiles || profileCount(recording, "battery_profile"),
                 },
                 io: {
                     select: (value) => MSP.promise(MSPCodes.MSP_SELECT_SETTING, [value]),
@@ -103,8 +108,9 @@ export async function harvest() {
             // les lectures du profil actif reviennent dans l'enregistreur (pour une prochaine récolte)
             for (const k of Object.keys(recording.msp)) {
                 if (
-                    Object.values(recording.profils.pid).some((v) => k in v) ||
-                    Object.values(recording.profils.rate).some((v) => k in v)
+                    ["pid", "rate", "battery"].some((kind) =>
+                        Object.values(recording.profils[kind] ?? {}).some((v) => k in v),
+                    )
                 ) {
                     const [code, param] = k.split(":");
                     await MSP.promise(Number(code), param ? fromHex(param) : undefined);

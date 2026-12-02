@@ -14,6 +14,11 @@ export function boardIdentity(config) {
         // profils actifs : les réglages PID et rates s'écrivent dans le profil actif de la carte
         profil: Number.isInteger(config.profile) ? config.profile : null,
         profilRate: Number.isInteger(config.rateProfile) ? config.rateProfile : null,
+        // TrueGlide (02/12/2026) : profil batterie actif, seulement si le firmware a des profils batterie
+        profilBatterie:
+            config.numberOfBatteryProfiles > 0 && Number.isInteger(config.batteryProfile)
+                ? config.batteryProfile
+                : null,
     };
 }
 
@@ -36,7 +41,9 @@ export function sameBoard(prepared, connected) {
         !Number.isInteger(prepared.profil) ||
         !Number.isInteger(prepared.profilRate) ||
         prepared.profil !== connected.profil ||
-        prepared.profilRate !== connected.profilRate
+        prepared.profilRate !== connected.profilRate ||
+        // profil batterie connu à la récolte : la vraie carte doit être sur le même
+        (Number.isInteger(prepared.profilBatterie) && prepared.profilBatterie !== connected.profilBatterie)
     ) {
         return { ok: false, reason: "profil" };
     }

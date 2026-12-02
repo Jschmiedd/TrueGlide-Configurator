@@ -18,6 +18,7 @@ const TEXT_SPACE = {
     3: MAX_PROFILE_NAME_LENGTH,
     4: MAX_PROFILE_NAME_LENGTH,
     5: 8,
+    11: 8, // nom du profil batterie (MAX_BATTERY_PROFILE_NAME_LENGTH)
 };
 const TEXT_CRAFT_NAME = 2;
 
@@ -151,8 +152,10 @@ function specialHandlers(C) {
                 }
             }),
         // une écriture = un compteur (repéré par son id) dans la liste des sous-trames de la lecture
-        [C.MSP_SET_VOLTAGE_METER_CONFIG]: (s, p) => patchMeter(s, C.MSP_VOLTAGE_METER_CONFIG, 5, p[0], p.slice(1, 4), 2),
-        [C.MSP_SET_CURRENT_METER_CONFIG]: (s, p) => patchMeter(s, C.MSP_CURRENT_METER_CONFIG, 6, p[0], p.slice(1, 5), 2),
+        [C.MSP_SET_VOLTAGE_METER_CONFIG]: (s, p) =>
+            patchMeter(s, C.MSP_VOLTAGE_METER_CONFIG, 5, p[0], p.slice(1, 4), 2),
+        [C.MSP_SET_CURRENT_METER_CONFIG]: (s, p) =>
+            patchMeter(s, C.MSP_CURRENT_METER_CONFIG, 6, p[0], p.slice(1, 5), 2),
         [C.MSP_SET_NAME]: (s, p) => {
             const name = p.slice(0, MAX_NAME_LENGTH);
             const done = s.patch(C.MSP_NAME, () => Uint8Array.from(name));

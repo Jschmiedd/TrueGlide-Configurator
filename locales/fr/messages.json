@@ -1041,6 +1041,9 @@
     "tfOfflineSendProfileRates": {
         "message": "profil de rates $1"
     },
+    "tfOfflineSendProfileBattery": {
+        "message": "profil batterie $1"
+    },
     "tfOfflineSendProfiles": {
         "message": "Attention : après l'envoi, la vraie carte sera sur le $1 (choisi hors ligne). Annuler pour revenir au bon profil hors ligne, puis enregistrer."
     },

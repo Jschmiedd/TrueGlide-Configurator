@@ -18,7 +18,7 @@ describe("question avant l'envoi des changements préparés", () => {
 
     it("carte simulée : profil choisi hors ligne signalé (numéroté comme dans le logiciel)", () => {
         const rec = { carte: { profil: 3, profilRate: 3 }, simulee: { commandes: ["rateprofile 0", "set roll_srate = 55"] } };
-        expect(describePrepared(rec, MSPCodes).profils).toEqual({ pid: null, rates: 1 });
+        expect(describePrepared(rec, MSPCodes).profils).toEqual({ pid: null, rates: 1, batterie: null });
     });
 
     it("réglage d'un autre profil puis retour au profil actif : pas d'alerte", () => {

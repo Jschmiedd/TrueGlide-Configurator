@@ -8,40 +8,71 @@
 import { currentProfiles, harvestedProfiles } from "./profiles.js";
 
 export const RATE_FLAG = 0x80;
+// TrueGlide (02/12/2026) : profils batterie (firmware TRUEGLIDE, BATTERYPROFILE_MASK de MSP_SELECT_SETTING)
+export const BATTERY_FLAG = 0x40;
+const KINDS = ["pid", "rate", "battery"];
 // lectures qui dépendent du profil PID ou du profil de rates (src/main/msp/msp.c : currentPidProfile,
 // currentControlRateProfile) ; MSP2_GET_TEXT seulement pour les noms de profil
 const PID_READS = ["MSP_PID", "MSP_PID_ADVANCED", "MSP_FILTER_CONFIG", "MSP_SIMPLIFIED_TUNING"];
 const RATE_READS = ["MSP_RC_TUNING"];
-const TEXT_PID_NAME = "03";
-const TEXT_RATE_NAME = "04";
+// currentBatteryProfile : tensions et capacité (MSP_BATTERY_CONFIG), capacité (MSP_BATTERY_STATE)
+const BATTERY_READS = ["MSP_BATTERY_CONFIG", "MSP_BATTERY_STATE"];
+const READS = { pid: PID_READS, rate: RATE_READS, battery: BATTERY_READS };
+// MSP2_GET_TEXT : 3 nom du profil PID, 4 nom du profil de rates, 11 nom du profil batterie
+const TEXT_NAME = { pid: "03", rate: "04", battery: "0b" };
+const CLI_NAME = { pid: "profile", rate: "rateprofile", battery: "battery_profile" };
 // MSP_STATUS / MSP_STATUS_EX : place du profil PID (10) et du profil de rates (14, MSP_STATUS_EX seulement)
 const STATUS_PID_BYTE = 10;
 const STATUS_RATE_BYTE = 14;
+// MSP_STATUS_EX (src/main/msp/msp.c) : octet 17 = nombre n d'octets de modes en plus, puis n octets, 1 + 4 (blocages
+// d'armement), 1 (état), 2 (température), 1 (nombre de profils de rates), 1 (nombre de profils batterie), 1 (profil
+// batterie actif). Betaflight s'arrête avant le nombre de profils batterie.
+const STATUS_EX_EXTRA_COUNT = 17;
+
+function statusBatteryByte(b) {
+    if (b.length <= STATUS_EX_EXTRA_COUNT) {
+        return null;
+    }
+    const at = STATUS_EX_EXTRA_COUNT + 1 + b[STATUS_EX_EXTRA_COUNT] + 1 + 4 + 1 + 2 + 1 + 1;
+    return b.length > at ? at : null;
+}
 
 // Clés « code:paramètres » des lectures d'un genre de profil, parmi celles récoltées.
 export function profileKeys(msp, names, kind) {
-    const codes = (kind === "pid" ? PID_READS : RATE_READS).map((n) => names[n]).filter((c) => c !== undefined);
+    const codes = READS[kind].map((n) => names[n]).filter((c) => c !== undefined);
     const text = names.MSP2_GET_TEXT;
-    const textParam = kind === "pid" ? TEXT_PID_NAME : TEXT_RATE_NAME;
+    const textParam = TEXT_NAME[kind];
     return Object.keys(msp).filter((k) => {
         const [code, param] = k.split(":");
         return codes.includes(Number(code)) || (Number(code) === text && param === textParam);
     });
 }
 
-// Récolte des profils non actifs. io : { select(value), read(code, paramHex) -> hex | null }. counts : { pid, rate }.
-// Rend { nb: { pid, rate }, pid: { n: { clé: hex } }, rate: { n: { clé: hex } } } ; les profils actifs sont remis
-// même en cas d'erreur.
+function selectValue(kind, n) {
+    return kind === "pid" ? n : n | (kind === "rate" ? RATE_FLAG : BATTERY_FLAG);
+}
+
+// Récolte des profils non actifs. io : { select(value), read(code, paramHex) -> hex | null }. counts : { pid, rate,
+// battery } ; profils batterie seulement si le firmware en a (counts.battery > 0 et active.battery connu).
+// Rend { nb: { pid, rate, battery }, pid: { n: { clé: hex } }, rate: {…}, battery: {…} } ; les profils actifs sont
+// remis même en cas d'erreur.
 export async function harvestProfiles({ msp, names, active, counts, io }) {
-    const out = { nb: { pid: counts.pid, rate: counts.rate }, pid: {}, rate: {} };
+    const withBattery = Number.isInteger(active.battery) && counts.battery > 0;
+    const kinds = withBattery ? KINDS : ["pid", "rate"];
+    const out = {
+        nb: { pid: counts.pid, rate: counts.rate, battery: withBattery ? counts.battery : 0 },
+        pid: {},
+        rate: {},
+        battery: {},
+    };
     try {
-        for (const kind of ["pid", "rate"]) {
+        for (const kind of kinds) {
             const keys = profileKeys(msp, names, kind);
             for (let n = 0; n < counts[kind]; n++) {
                 if (n === active[kind]) {
                     continue;
                 }
-                await io.select(kind === "pid" ? n : n | RATE_FLAG);
+                await io.select(selectValue(kind, n));
                 const values = {};
                 for (const k of keys) {
                     const [code, param] = k.split(":");
@@ -52,37 +83,40 @@ export async function harvestProfiles({ msp, names, active, counts, io }) {
                 }
                 out[kind][n] = values;
             }
-            await io.select(kind === "pid" ? active.pid : active.rate | RATE_FLAG);
+            await io.select(selectValue(kind, active[kind]));
         }
     } finally {
-        await io.select(active.pid);
-        await io.select(active.rate | RATE_FLAG);
+        for (const kind of kinds) {
+            await io.select(selectValue(kind, active[kind]));
+        }
     }
     return out;
 }
 
-// Profils affichés hors ligne : { pid, rate } (actifs récoltés, puis les changements gardés pour l'envoi).
+// Profils affichés hors ligne : { pid, rate, battery } (actifs récoltés, puis les changements gardés pour l'envoi).
 export function viewedProfiles(rec) {
     const c = currentProfiles(rec);
-    return c ? { pid: c.profile, rate: c.rateprofile } : null;
+    return c ? { pid: c.profile, rate: c.rateprofile, battery: c.battery_profile } : null;
 }
 
 function activeProfiles(rec) {
     const a = harvestedProfiles(rec);
-    return a ? { pid: a.profile, rate: a.rateprofile } : null;
+    return a ? { pid: a.profile, rate: a.rateprofile, battery: a.battery_profile } : null;
 }
 
 // Changement de profil demandé par l'onglet : { ok, cli } ou { ok: false }.
 export function selectProfile(rec, value) {
-    if (!rec?.profils?.nb || !activeProfiles(rec)) {
+    const active = activeProfiles(rec);
+    if (!rec?.profils?.nb || !active) {
         return { ok: false };
     }
-    const kind = value & RATE_FLAG ? "rate" : "pid";
-    const n = value & ~RATE_FLAG;
-    if (n >= rec.profils.nb[kind]) {
+    // même ordre que le firmware : bit batterie d'abord, puis bit rates
+    const kind = value & BATTERY_FLAG ? "battery" : value & RATE_FLAG ? "rate" : "pid";
+    const n = kind === "battery" ? value & ~BATTERY_FLAG : value & ~RATE_FLAG;
+    if (!(n < (rec.profils.nb[kind] ?? 0)) || !Number.isInteger(active[kind])) {
         return { ok: false };
     }
-    return { ok: true, cli: `${kind === "pid" ? "profile" : "rateprofile"} ${n}` };
+    return { ok: true, cli: `${CLI_NAME[kind]} ${n}` };
 }
 
 // Réponse vue hors ligne pour la clé k (hex), selon les profils affichés ; undefined : réponse habituelle.
@@ -105,9 +139,13 @@ export function profileResponse(rec, names, k) {
         if (code === names.MSP_STATUS_EX && b.length > STATUS_RATE_BYTE) {
             b[STATUS_RATE_BYTE] = view.rate;
         }
+        const at = statusBatteryByte(b);
+        if (code === names.MSP_STATUS_EX && at !== null && Number.isInteger(view.battery) && rec.profils.nb?.battery) {
+            b[at] = view.battery;
+        }
         return b.map((x) => x.toString(16).padStart(2, "0")).join("");
     }
-    for (const kind of ["rate", "pid"]) {
+    for (const kind of ["battery", "rate", "pid"]) {
         if (view[kind] !== active[kind]) {
             const v = rec.profils[kind]?.[view[kind]]?.[k];
             if (v !== undefined) {
@@ -123,11 +161,11 @@ export function profileResponse(rec, names, k) {
 export function applyToViewedProfile(rec, names, apply) {
     const view = viewedProfiles(rec);
     const active = activeProfiles(rec);
-    if (!view || !active || !rec.profils || (view.pid === active.pid && view.rate === active.rate)) {
+    if (!view || !active || !rec.profils || KINDS.every((kind) => view[kind] === active[kind])) {
         return null;
     }
     const owner = {};
-    for (const kind of ["pid", "rate"]) {
+    for (const kind of KINDS) {
         for (const k of profileKeys(rec.msp, names, kind)) {
             owner[k] = kind;
         }
@@ -162,13 +200,23 @@ export function applyToViewedProfile(rec, names, apply) {
 // tous les profils.
 const FILTER_PROFILE_BYTES = [1, 2, 3, 4, 9, 10, 11, 12, 17, 26, 27, 28, 33, 34, 35, 36, 47];
 const SIMPLIFIED_PROFILE_BYTES = Array.from({ length: 35 }, (_, i) => i);
+// MSP_BATTERY_CONFIG : octets 5 et 6 (sources de la mesure de tension et de courant) communs à tous les profils
+// batterie ; MSP_BATTERY_STATE : seule la capacité (octets 1-2) est propre au profil, le reste est la mesure.
+const BATTERY_CONFIG_PROFILE_BYTES = [0, 1, 2, 3, 4, 7, 8, 9, 10, 11, 12];
+const BATTERY_STATE_PROFILE_BYTES = [1, 2];
 
 function profileBytes(names, code) {
     if (code === names.MSP_FILTER_CONFIG) {
-        return new Set(FILTER_PROFILE_BYTES);
+        return { kind: "pid", own: new Set(FILTER_PROFILE_BYTES) };
     }
     if (code === names.MSP_SIMPLIFIED_TUNING) {
-        return new Set(SIMPLIFIED_PROFILE_BYTES);
+        return { kind: "pid", own: new Set(SIMPLIFIED_PROFILE_BYTES) };
+    }
+    if (code === names.MSP_BATTERY_CONFIG) {
+        return { kind: "battery", own: new Set(BATTERY_CONFIG_PROFILE_BYTES) };
+    }
+    if (code === names.MSP_BATTERY_STATE) {
+        return { kind: "battery", own: new Set(BATTERY_STATE_PROFILE_BYTES) };
     }
     return null;
 }
@@ -180,10 +228,11 @@ export function shareCommonBytes(rec, names) {
         return;
     }
     for (const k of Object.keys(rec.msp)) {
-        const own = profileBytes(names, Number(k.split(":")[0]));
-        if (!own) {
+        const bytes = profileBytes(names, Number(k.split(":")[0]));
+        if (!bytes) {
             continue;
         }
+        const { kind, own } = bytes;
         const shown = profileResponse(rec, names, k) ?? rec.msp[k];
         const src = shown.match(/../g) ?? [];
         const copy = (target) => {
@@ -196,9 +245,9 @@ export function shareCommonBytes(rec, names) {
             return t.join("");
         };
         rec.msp[k] = copy(rec.msp[k]);
-        for (const n of Object.keys(rec.profils.pid ?? {})) {
-            if (rec.profils.pid[n][k] !== undefined) {
-                rec.profils.pid[n][k] = copy(rec.profils.pid[n][k]);
+        for (const n of Object.keys(rec.profils[kind] ?? {})) {
+            if (rec.profils[kind][n][k] !== undefined) {
+                rec.profils[kind][n][k] = copy(rec.profils[kind][n][k]);
             }
         }
     }

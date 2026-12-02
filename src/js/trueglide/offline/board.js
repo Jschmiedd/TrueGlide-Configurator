@@ -253,7 +253,7 @@ export class OfflineBoard {
         if (!c || CLI_READ.test(c)) {
             return [`# ${c}`, "# (carte hors ligne : pas de réponse récoltée pour cette commande)"];
         }
-        if (/^(save|exit|defaults|bl|dfu|reboot|flash_erase)\b|^battery_profile\s+\d/i.test(c)) {
+        if (/^(save|exit|defaults|bl|dfu|reboot|flash_erase)\b/i.test(c)) {
             return [`# ${c} : impossible hors ligne`];
         }
         // seulement des réglages : jamais une commande qui agit tout de suite sur la carte (moteurs, passerelle…)

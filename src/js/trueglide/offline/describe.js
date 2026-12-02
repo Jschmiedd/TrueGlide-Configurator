@@ -5,10 +5,10 @@
 //  - carte hors ligne qui rejoue la récolte : les écritures MSP, par leur nom.
 
 const MAX_LIGNES = 40;
-const PROFIL = /^(profile|rateprofile)\s+(\d+)$/;
+const PROFIL = /^(profile|rateprofile|battery_profile)\s+(\d+)$/;
 
 /**
- * @returns {{ lignes: string[], reste: number, profils: { pid: number|null, rates: number|null } | null }}
+ * @returns {{ lignes: string[], reste: number, profils: { pid: number|null, rates: number|null, batterie: number|null } | null }}
  * profils : profils actifs de la vraie carte après l'envoi (numérotés à partir de 1 comme dans le logiciel), quand
  * les commandes en changent ; null sinon.
  */
@@ -21,21 +21,30 @@ export function describePrepared(rec, MSPCodes) {
         // profil actif à la fin : la dernière sélection de chaque sorte
         let pid = null;
         let rates = null;
+        let batterie = null;
         for (const c of commandes) {
             const m = PROFIL.exec(c.trim());
             if (m) {
                 if (m[1] === "profile") {
                     pid = Number(m[2]);
-                } else {
+                } else if (m[1] === "rateprofile") {
                     rates = Number(m[2]);
+                } else if (m[1] === "battery_profile") {
+                    batterie = Number(m[2]);
                 }
             }
         }
         const avant = rec?.carte ?? {};
         const pidChange = pid !== null && Number.isInteger(avant.profil) && pid !== avant.profil;
         const ratesChange = rates !== null && Number.isInteger(avant.profilRate) && rates !== avant.profilRate;
-        if (pidChange || ratesChange) {
-            profils = { pid: pidChange ? pid + 1 : null, rates: ratesChange ? rates + 1 : null };
+        const batterieChange =
+            batterie !== null && Number.isInteger(avant.profilBatterie) && batterie !== avant.profilBatterie;
+        if (pidChange || ratesChange || batterieChange) {
+            profils = {
+                pid: pidChange ? pid + 1 : null,
+                rates: ratesChange ? rates + 1 : null,
+                batterie: batterieChange ? batterie + 1 : null,
+            };
         }
     } else {
         const noms = Object.fromEntries(Object.entries(MSPCodes ?? {}).map(([k, v]) => [v, k]));

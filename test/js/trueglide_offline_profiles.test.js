@@ -126,10 +126,11 @@ describe("Carte hors ligne : dump all dans l'ordre réel du firmware (simulateur
         return rec;
     };
 
-    it("les réglages des profils batterie ne sont ni PID ni rates", () => {
+    // 02/12/2026 : les profils batterie sont gérés hors ligne (leur propre section, ni PID ni rates)
+    it("les réglages des profils batterie vont dans leur profil batterie, ni PID ni rates", () => {
         const { scope, values } = profileSections(realRecording());
-        expect(scope.vbat_min_cell_voltage).toBeUndefined();
-        expect(scope.bat_capacity).toBeUndefined();
+        expect(scope.vbat_min_cell_voltage).toBe("battery_profile");
+        expect(scope.bat_capacity).toBe("battery_profile");
         expect(scope.p_roll).toBe("profile");
         expect(scope.roll_rc_rate).toBe("rateprofile");
         expect(Object.keys(values).filter((k) => k.startsWith("profile "))).toHaveLength(6);

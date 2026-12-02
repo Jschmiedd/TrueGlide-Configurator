@@ -163,7 +163,8 @@ const portsProblem = computed(() =>
 const profileText = computed(() => {
     const c = board.value?.carte;
     const n = (v) => (Number.isInteger(v) ? v + 1 : "?");
-    return `PID ${n(c?.profil)}, rates ${n(c?.profilRate)}`;
+    const battery = Number.isInteger(c?.profilBatterie) ? `, batterie ${c.profilBatterie + 1}` : "";
+    return `PID ${n(c?.profil)}, rates ${n(c?.profilRate)}${battery}`;
 });
 const date = computed(() => (board.value?.date ? new Date(board.value.date).toLocaleString() : "?"));
 
@@ -199,6 +200,9 @@ function sendQuestion() {
         }
         if (d.profils.rates !== null) {
             parts.push(msg("tfOfflineSendProfileRates", [d.profils.rates]));
+        }
+        if (d.profils.batterie !== null && d.profils.batterie !== undefined) {
+            parts.push(msg("tfOfflineSendProfileBattery", [d.profils.batterie]));
         }
         text += `\n\n${msg("tfOfflineSendProfiles", [parts.join(", ")])}`;
     }

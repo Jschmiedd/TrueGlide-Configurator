@@ -4,9 +4,11 @@
 // valeurs de chaque profil : le CLI hors ligne peut donc changer de profil (« profile N », « rateprofile N »), régler
 // ce profil, et l'envoi remet à la fin le profil actif de la carte récoltée.
 
-const SWITCH = /^(profile|rateprofile)\s+(\d+)$/i;
-// autres profils du dump all (batterie, OSD) : ils ferment la section précédente, leurs réglages ne sont ni PID ni rates
-const OTHER_PROFILE = /^(battery_profile|osd_profile)\s+\d+$/i;
+// TrueGlide (02/12/2026) : profils batterie aussi (firmware TRUEGLIDE ; Betaflight n'en a pas)
+const SWITCH = /^(profile|rateprofile|battery_profile)\s+(\d+)$/i;
+// autre profil du dump all (OSD) : il ferme la section précédente, ses réglages ne sont d'aucun profil géré ici
+const OTHER_PROFILE = /^(osd_profile)\s+\d+$/i;
+const KIND_LABEL = { profile: "profil PID", rateprofile: "profil de rates", battery_profile: "profil batterie" };
 // sans dump all récolté : 4 profils, comme le firmware (PID_PROFILE_COUNT, CONTROL_RATE_PROFILE_COUNT)
 export const PROFILE_COUNT = 4;
 
@@ -14,8 +16,13 @@ export const PROFILE_COUNT = 4;
 // profile selection »), sinon du dump all. null si la récolte ne les donne pas.
 export function harvestedProfiles(rec) {
     // profils lus par MSP à la récolte (les mêmes que l'envoi contrôle sur la vraie carte)
+    // profil batterie : lu à la récolte (firmware avec profils batterie), sinon absent
     if (Number.isInteger(rec?.carte?.profil) && Number.isInteger(rec?.carte?.profilRate)) {
-        return { profile: rec.carte.profil, rateprofile: rec.carte.profilRate };
+        const out = { profile: rec.carte.profil, rateprofile: rec.carte.profilRate };
+        if (Number.isInteger(rec.carte.profilBatterie)) {
+            out.battery_profile = rec.carte.profilBatterie;
+        }
+        return out;
     }
     const found = {};
     for (const name of ["diff all", "dump all"]) {
@@ -32,6 +39,10 @@ export function harvestedProfiles(rec) {
         }
         found.profile ??= last.profile;
         found.rateprofile ??= last.rateprofile;
+        found.battery_profile ??= last.battery_profile;
+    }
+    if (found.battery_profile === undefined) {
+        delete found.battery_profile;
     }
     return found.profile === undefined || found.rateprofile === undefined ? null : found;
 }
@@ -82,11 +93,15 @@ export function profileSections(rec) {
 }
 
 // Nombre de profils de la carte : sections du dump all récolté (4 dans Betaflight, plus si le firmware en a plus).
+// Profils batterie : 0 si le dump all n'en a pas (Betaflight).
 export function profileCount(rec, kind) {
     const numbers = Object.keys(profileSections(rec).values)
         .filter((k) => k.startsWith(`${kind} `))
         .map((k) => Number(k.split(" ")[1]));
-    return numbers.length ? Math.max(...numbers) + 1 : PROFILE_COUNT;
+    if (numbers.length) {
+        return Math.max(...numbers) + 1;
+    }
+    return kind === "battery_profile" ? 0 : PROFILE_COUNT;
 }
 
 // Commande « profile N » / « rateprofile N » tapée hors ligne : { ok, reply } (reply : lignes du CLI).
@@ -97,13 +112,17 @@ export function profileSwitch(rec, command) {
     }
     const kind = m[1].toLowerCase();
     const n = Number(m[2]);
-    if (!harvestedProfiles(rec)) {
+    const active = harvestedProfiles(rec);
+    if (!active || !Number.isInteger(active[kind])) {
         return {
             ok: false,
             reply: [`# ${command} : impossible hors ligne (profils actifs absents de la récolte : refaire la récolte)`],
         };
     }
     const count = profileCount(rec, kind);
+    if (count === 0) {
+        return { ok: false, reply: [`# ${command} : ce firmware n'a pas de profils batterie`] };
+    }
     if (n >= count) {
         return { ok: false, reply: [`# ${command} : profil inexistant (0 à ${count - 1})`] };
     }
@@ -112,7 +131,7 @@ export function profileSwitch(rec, command) {
         kind,
         reply: [
             `# ${kind} ${n}`,
-            `# (carte hors ligne : les réglages suivants vont dans le ${kind === "profile" ? "profil PID" : "profil de rates"} ${n} ; à l'envoi, la carte revient ensuite sur ses profils actifs)`,
+            `# (carte hors ligne : les réglages suivants vont dans le ${KIND_LABEL[kind]} ${n} ; à l'envoi, la carte revient ensuite sur ses profils actifs)`,
         ],
     };
 }
@@ -161,10 +180,7 @@ export function profileGet(rec, command) {
     if (value === undefined) {
         return null;
     }
-    return [
-        `${name} = ${value}`,
-        `# (${kind === "profile" ? "profil PID" : "profil de rates"} ${current[kind]}, d'après la récolte)`,
-    ];
+    return [`${name} = ${value}`, `# (${KIND_LABEL[kind]} ${current[kind]}, d'après la récolte)`];
 }
 
 // Lignes à ajouter à la fin d'un envoi qui change de profil : retour aux profils actifs de la carte récoltée.
@@ -182,5 +198,7 @@ export function restoreCommands(rec, writes) {
     if (!used.size || !active) {
         return [];
     }
-    return ["profile", "rateprofile"].filter((k) => used.has(k)).map((k) => ({ cli: `${k} ${active[k]}` }));
+    return ["profile", "rateprofile", "battery_profile"]
+        .filter((k) => used.has(k) && Number.isInteger(active[k]))
+        .map((k) => ({ cli: `${k} ${active[k]}` }));
 }
