@@ -1038,6 +1038,9 @@
     "tfOfflineSendProfileRates": {
         "message": "rate profile $1"
     },
+    "tfOfflineSendProfileBattery": {
+        "message": "battery profile $1"
+    },
     "tfOfflineSendProfiles": {
         "message": "Warning: after sending, the real board will be on $1 (chosen offline). Cancel to go back to the right profile offline, then save."
     },
