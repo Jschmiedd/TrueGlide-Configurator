@@ -38,8 +38,18 @@ describe("useFlightPlanUnits", () => {
         localStorage.clear();
     });
 
-    it("defaults to imperial and formats ft / mph / miles", async () => {
+    it("TrueGlide: defaults to metric, and the manual choice is kept after a reload", async () => {
         const units = await loadUnits();
+        expect(units.unitSystem.value).toBe("metric");
+        expect(units.formatAltitude(400)).toBe("122m");
+        units.setUnitSystem("imperial");
+        expect((await loadUnits()).unitSystem.value).toBe("imperial");
+        expect((await loadDisplayUnits()).unitSystem.value).toBe("imperial");
+    });
+
+    it("formats ft / mph / miles in imperial", async () => {
+        const units = await loadUnits();
+        units.setUnitSystem("imperial");
 
         expect(units.unitSystem.value).toBe("imperial");
         expect(units.formatAltitude(400)).toBe("400ft");
@@ -92,10 +102,10 @@ describe("useFlightPlanUnits", () => {
     it("ignores invalid stored or requested values", async () => {
         localStorage.setItem("flightPlanUnits", JSON.stringify({ flightPlanUnits: "furlongs" }));
         const units = await loadUnits();
-        expect(units.unitSystem.value).toBe("imperial");
+        expect(units.unitSystem.value).toBe("metric");
 
         units.setUnitSystem("furlongs");
-        expect(units.unitSystem.value).toBe("imperial");
+        expect(units.unitSystem.value).toBe("metric");
     });
 
     it("uses the existing Flight Plan preference and lets the new preference take precedence", async () => {
@@ -117,6 +127,7 @@ describe("useFlightPlanUnits", () => {
 
     it("formats weather and elevation consistently while preserving zero and missing readings", async () => {
         const units = await loadDisplayUnits();
+        units.setUnitSystem("imperial");
         expect(units.formatTemperature(0)).toBe("32°F");
         expect(units.formatTemperature(-40)).toBe("-40°F");
         expect(units.formatTemperature(null)).toBe("-");

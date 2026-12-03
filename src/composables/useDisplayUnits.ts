@@ -36,9 +36,10 @@ function loadUnitSystem(): DisplayUnitSystem {
         const stored = getConfig<unknown>(STORAGE_KEY)[STORAGE_KEY];
         if (isUnitSystem(stored)) return stored;
         const legacy = getConfig<unknown>(LEGACY_STORAGE_KEY)[LEGACY_STORAGE_KEY];
-        return isUnitSystem(legacy) ? legacy : "imperial";
+        // TrueGlide: metric by default (Johann, 03/12/2026); the manual choice is kept in ConfigStorage
+        return isUnitSystem(legacy) ? legacy : "metric";
     } catch {
-        return "imperial";
+        return "metric";
     }
 }
 

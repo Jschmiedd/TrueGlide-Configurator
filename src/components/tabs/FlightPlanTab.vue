@@ -7,6 +7,22 @@
                 <WikiButton docUrl="flight_plan" />
             </div>
 
+            <!-- TrueGlide: units chosen by hand here (metric by default), kept for the next visits -->
+            <div class="flex items-center gap-2 mb-3" data-testid="flight-plan-units">
+                <span>{{ $t("displayUnits") }}</span>
+                <USelect
+                    :model-value="unitSystem"
+                    :items="[
+                        { label: $t('displayUnitsMetric'), value: 'metric' },
+                        { label: $t('displayUnitsImperial'), value: 'imperial' },
+                        { label: $t('displayUnitsBritish'), value: 'british' },
+                    ]"
+                    :aria-label="$t('displayUnits')"
+                    class="min-w-40"
+                    @update:model-value="setUnitSystem"
+                />
+            </div>
+
             <div class="flex flex-col gap-[25px]">
                 <!-- Top row: Map and Waypoint List (stretch to matching heights) -->
                 <div class="grid grid-cols-1 xl:grid-cols-[1.15fr_1fr] gap-4">
@@ -89,8 +105,10 @@ import { useConnectionStore } from "@/stores/connection";
 import { useBuildOptions } from "@/composables/useBuildOptions";
 import { gui_log } from "@/js/gui_log";
 import { i18n } from "@/js/localization";
+import { useDisplayUnits } from "@/composables/useDisplayUnits";
 
 const { isSaving, runSave } = useSaving();
+const { unitSystem, setUnitSystem } = useDisplayUnits();
 
 const { loadFromFC, saveToFC, clearOnFC, clearPlan, loadPlan, waypoints } = useFlightPlan();
 const connectionStore = useConnectionStore();
