@@ -259,7 +259,7 @@ class WebSerial extends EventTarget {
         const displayName = vendorName || `VID:${portInfo.usbVendorId} PID:${portInfo.usbProductId}`;
         return {
             path: this.#getStablePortId(port),
-            displayName: `Betaflight ${displayName}`,
+            displayName: `TrueGlide ${displayName}`,
             vendorId: portInfo.usbVendorId,
             productId: portInfo.usbProductId,
             port: port,

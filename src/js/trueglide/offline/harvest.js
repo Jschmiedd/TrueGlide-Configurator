@@ -1,0 +1,137 @@
+// TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
+// Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
+// TrueGlide : récolte d'une carte branchée. Le logiciel ouvre chacun de ses onglets tout seul (il demande alors à la
+// carte tout ce qu'il affiche), puis lit « diff all » et « dump all ». Tout ce que la carte a répondu depuis la
+// connexion est gardé : hors ligne, la carte hors ligne rendra ces réponses. Rien n'est écrit dans la carte.
+
+import { useFlightControllerStore } from "../../../stores/fc";
+import { useNavigationStore } from "../../../stores/navigation";
+import { serial } from "../../serial";
+import { switchTab } from "../../tab_switch";
+import { sidebarItems } from "../../../components/sidebar/sidebar_items";
+import { send, isMspCliSupported, MIN_FC_VERSION_FOR_MSP_CLI } from "../../../composables/useMspCliSession";
+import { addBoard } from "./store.js";
+import { harvestTabs } from "./harvest_tabs.js";
+import { boardIdentity } from "./identity.js";
+import { boardChanged, offlineState } from "./harvest_state.js";
+import MSP from "../../msp";
+import MSPCodes from "../../msp/MSPCodes";
+import { fromHex } from "./frames.js";
+import { profileCount } from "./profiles.js";
+import { harvestProfiles } from "./profile_harvest.js";
+
+const fcConfig = () => useFlightControllerStore().config;
+const navigation = () => useNavigationStore();
+
+function wait(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Nombre de réponses différentes déjà récoltées.
+function harvested() {
+    const d = serial.recorder?.data;
+    return d ? Object.keys(d.msp).length + Object.keys(d.unsupported).length + Object.keys(d.cli).length : 0;
+}
+
+// Attend que l'onglet soit affiché, puis qu'aucune réponse nouvelle n'arrive pendant un moment. Les demandes
+// répétées en continu (état, capteurs) ne comptent pas : seules les réponses jamais vues relancent l'attente.
+async function settle({ quietMs = 1200, minMs = 1500, maxMs = 10000 } = {}) {
+    const start = Date.now();
+    let count = harvested();
+    let quietSince = Date.now();
+    while (Date.now() - start < maxMs) {
+        await wait(100);
+        const n = harvested();
+        if (navigation().tabSwitchInProgress || n !== count) {
+            count = n;
+            quietSince = Date.now();
+        } else if (Date.now() - start >= minMs && Date.now() - quietSince >= quietMs) {
+            return;
+        }
+    }
+}
+
+// Récolte de la carte branchée ; l'avancement est dans offlineState. Rend la récolte (déjà gardée dans ce navigateur).
+export async function harvest() {
+    if (offlineState.running) {
+        return null;
+    }
+    Object.assign(offlineState, { running: true, step: 0, total: 0, tab: "", done: "", error: "" });
+    try {
+        if (!serial.recorder) {
+            throw new Error("Pas de carte branchée à récolter.");
+        }
+        // TrueGlide (audit du 07/11/2026, mineur) : firmware sans CLI par MSP (Betaflight avant 4.5.4) : message clair
+        // au lieu d'un « Timed out » en anglais
+        if (!isMspCliSupported()) {
+            throw new Error(
+                `Firmware trop ancien pour la carte hors ligne (${fcConfig()?.flightControllerIdentifier ?? ""} ${fcConfig()?.flightControllerVersion ?? "?"}) : il faut Betaflight ${MIN_FC_VERSION_FOR_MSP_CLI} ou plus récent, ou TRUEGLIDE.`,
+            );
+        }
+        const tabs = harvestTabs(sidebarItems, navigation().allowedTabs);
+        offlineState.total = tabs.length + 1;
+        const startTab = navigation().activeTab;
+        for (let i = 0; i < tabs.length; i++) {
+            Object.assign(offlineState, { step: i + 1, tab: tabs[i].i18n });
+            switchTab(tabs[i].tab, { mode: tabs[i].mode });
+            await settle();
+        }
+        Object.assign(offlineState, { step: offlineState.total, tab: "tabCLI" });
+        await send("diff all", { timeoutMs: 20000 });
+        await send("dump all", { timeoutMs: 30000 });
+        const recording = structuredClone(serial.recorder.data);
+        recording.date = new Date().toISOString();
+        recording.carte = boardIdentity(fcConfig());
+        recording.writes = [];
+        // profils PID, rates et batterie non actifs, pour les onglets hors ligne (mémoire vive seulement)
+        const active = {
+            pid: recording.carte.profil,
+            rate: recording.carte.profilRate,
+            battery: recording.carte.profilBatterie,
+        };
+        if (Number.isInteger(active.pid) && Number.isInteger(active.rate)) {
+            recording.profils = await harvestProfiles({
+                msp: recording.msp,
+                names: MSPCodes,
+                active,
+                counts: {
+                    pid: fcConfig().numProfiles || profileCount(recording, "profile"),
+                    rate: profileCount(recording, "rateprofile"),
+                    battery: fcConfig().numberOfBatteryProfiles || profileCount(recording, "battery_profile"),
+                },
+                io: {
+                    select: (value) => MSP.promise(MSPCodes.MSP_SELECT_SETTING, [value]),
+                    read: async (code, param) => {
+                        await MSP.promise(code, param ? fromHex(param) : undefined);
+                        const k = `${code}:${param}`;
+                        return serial.recorder.data.unsupported[k] ? null : (serial.recorder.data.msp[k] ?? null);
+                    },
+                },
+            });
+            // les lectures du profil actif reviennent dans l'enregistreur (pour une prochaine récolte)
+            for (const k of Object.keys(recording.msp)) {
+                if (
+                    ["pid", "rate", "battery"].some((kind) =>
+                        Object.values(recording.profils[kind] ?? {}).some((v) => k in v),
+                    )
+                ) {
+                    const [code, param] = k.split(":");
+                    await MSP.promise(Number(code), param ? fromHex(param) : undefined);
+                }
+            }
+        }
+        // la récolte remplace la carte du même drone (même numéro unique), sinon prend une place libre
+        addBoard(recording);
+        offlineState.done = recording.carte.drone || recording.carte.nom || "?";
+        boardChanged();
+        if (startTab) {
+            switchTab(startTab, { mode: "connected" });
+        }
+        return recording;
+    } catch (e) {
+        offlineState.error = String(e?.message ?? e);
+        return null;
+    } finally {
+        offlineState.running = false;
+    }
+}

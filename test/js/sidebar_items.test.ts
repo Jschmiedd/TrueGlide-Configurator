@@ -20,7 +20,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { sidebarItems, isItemVisible, type SidebarItem } from "../../src/components/sidebar/sidebar_items";
+import { sidebarItems, isItemVisible, groupItems, type SidebarItem } from "../../src/components/sidebar/sidebar_items";
 
 describe("sidebarItems ordering", () => {
     it("places firmware_flasher at index 1 (immediately after landing)", () => {
@@ -169,5 +169,33 @@ describe("isItemVisible", () => {
             hideInSidebar: true,
         };
         expect(isItemVisible(item, { expertMode: false })).toBe(true);
+    });
+});
+
+describe("TrueGlide sidebar groups", () => {
+    it("groups consecutive items and keeps the order", () => {
+        const groups = groupItems([
+            { key: "a", group: "g1" },
+            { key: "b", group: "g1" },
+            { key: "c", group: "g2" },
+            { key: "d" },
+        ]);
+        expect(groups.map((g) => g.group)).toEqual(["g1", "g2", null]);
+        expect(groups[0].items.map((i) => i.key)).toEqual(["a", "b"]);
+    });
+
+    it("puts the dashboard first once connected, outside the groups", () => {
+        const connected = sidebarItems.filter((i) => ["connected", "cli"].includes(i.mode) && !i.hideInSidebar);
+        expect(connected[0].key).toBe("dashboard");
+        expect(connected[0].group).toBeUndefined();
+    });
+
+    it("gives every other connected tab shown in the sidebar a group, each group in one block", () => {
+        const connected = sidebarItems.filter(
+            (i) => ["connected", "cli"].includes(i.mode) && !i.hideInSidebar && i.key !== "dashboard",
+        );
+        expect(connected.every((i) => i.group)).toBe(true);
+        const order = groupItems(connected).map((g) => g.group);
+        expect(new Set(order).size).toBe(order.length);
     });
 });

@@ -1620,7 +1620,7 @@ export class UsbDfuProtocol extends EventTarget {
 
     private showProgrammingNotification(bodyKey: string): void {
         if (getConfig("showNotifications").showNotifications) {
-            NotificationManager.showNotification("Betaflight App", {
+            NotificationManager.showNotification("TrueGlide Configurator", {
                 body: i18n.getMessage(bodyKey),
                 icon: "/images/pwa/favicon.ico",
             });

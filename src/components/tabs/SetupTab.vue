@@ -8,6 +8,39 @@
                 <div id="interactive_block">
                     <div id="canvas_wrapper" class="background_paper" ref="canvasWrapper">
                         <canvas id="canvas" ref="canvasEl"></canvas>
+                        <!-- TrueGlide: top view markers (motor numbers, front), they follow the model -->
+                        <template v-if="topView">
+                            <span
+                                v-for="m in markers.motors"
+                                :key="m.motor"
+                                class="tg-motor-marker"
+                                :style="{ left: `${m.x}px`, top: `${m.y}px` }"
+                                >{{ m.motor }}</span
+                            >
+                            <span
+                                v-if="markers.front"
+                                class="tg-front-marker"
+                                :style="{ left: `${markers.front.x}px`, top: `${markers.front.y}px` }"
+                            >
+                                <span aria-hidden="true">▲</span>{{ $t("tgSetupFront") }}
+                            </span>
+                        </template>
+                        <div class="tg-view-toggle">
+                            <UButton
+                                :label="$t('tgSetupViewSide')"
+                                size="xs"
+                                :color="topView ? 'neutral' : 'primary'"
+                                :variant="topView ? 'subtle' : 'solid'"
+                                @click="setTopView(false)"
+                            />
+                            <UButton
+                                :label="$t('tgSetupViewTop')"
+                                size="xs"
+                                :color="topView ? 'primary' : 'neutral'"
+                                :variant="topView ? 'solid' : 'subtle'"
+                                @click="setTopView(true)"
+                            />
+                        </div>
                         <div class="attitude_info">
                             <dl>
                                 <dt>{{ $t("initialSetupHeading") }}</dt>
@@ -19,6 +52,7 @@
                             </dl>
                         </div>
                     </div>
+                    <!-- attitude and heading dials on every firmware: the horizon checks the gyro / accelerometer orientation -->
                     <div class="instruments-right">
                         <span id="attitude"></span>
                         <span id="heading"></span>
@@ -315,7 +349,15 @@ import { EventBus } from "@/components/eventBus";
 import { useInterval } from "../../composables/useInterval";
 import { have_sensor } from "../../js/sensor_helpers";
 import { useSetupData } from "../../composables/setup/useSetupData";
-import Model from "../../js/model";
+// TrueGlide: the throttle read (MSP_RC) that lifts the 3D model; no composable offers it yet
+// eslint-disable-next-line boundaries/dependencies
+import MSP from "../../js/msp";
+// eslint-disable-next-line boundaries/dependencies
+import MSPCodes from "../../js/msp/MSPCodes";
+import Model, { mixerList } from "../../js/model";
+import { TOP_VIEW_TILT, motorMarkers, frontMarker } from "../../js/trueglide/model_markers";
+import { nextLift } from "../../js/trueglide/model_lift";
+import { get as getConfig, set as setConfig } from "../../js/ConfigStorage";
 import { API_VERSION_1_45, API_VERSION_1_46, API_VERSION_1_47, API_VERSION_1_48 } from "../../js/data_storage";
 import { gui_log } from "../../js/gui_log";
 import { ispConnected } from "../../js/utils/connection";
@@ -329,6 +371,18 @@ const { formatTemperature, formatShortDistance } = useDisplayUnits();
 const yaw_fix = ref(0);
 
 let modelInstance: InstanceType<typeof Model> | null = null;
+let modelLift: number | null = null; // TrueGlide: model height shown, 0 (throttle low) to 1 (full throttle)
+
+/** TrueGlide additions to the 3D model (lift with the throttle, top view, projected markers). */
+interface TrueGlideModel {
+    model?: unknown;
+    onLoad?: () => void;
+    setLift?: (lift: number) => void;
+    setViewTilt?: (tilt: number) => void;
+    localBox?: () => { min: number[]; max: number[] };
+    projectPoints?: (points: unknown[]) => { x: number; y: number }[] | null;
+}
+const tgModel = () => modelInstance as unknown as TrueGlideModel | null;
 // Set by initializeInstruments(), called from the fast data poll.
 let updateInstruments: (() => void) | null = null;
 
@@ -417,6 +471,11 @@ const prepareDisarmFlags = function () {
 
     if (semver.gte(cfg.apiVersion, API_VERSION_1_48)) {
         addArrayElementsAfter(elements, "POSHOLD", ["AUTOPILOT"]);
+    }
+
+    // TrueGlide firmware: one more reason before ARM_SWITCH (battery_arm_min_cell_voltage)
+    if (cfg.armingDisableCount - 1 > elements.length) {
+        elements.push("LOW_BATTERY");
     }
 
     // Build arming flags state instead of manipulating DOM
@@ -652,10 +711,13 @@ function process_html() {
         state.batMahDrawing = t("initialSetupBatteryAValue", { 1: fcStore.analogData.amperage.toFixed(2) });
         state.rssi = t("initialSetupRSSIValue", { 1: ((fcStore.analogData.rssi / 1023) * 100).toFixed(0) });
 
-        if (semver.gte(fcStore.config.apiVersion, API_VERSION_1_46) && fcStore.config.cpuTemp) {
+        if (semver.lt(fcStore.config.apiVersion, API_VERSION_1_46)) {
+            state.cpuTemp = t("initialSetupCpuTempNotSupported");
+        } else if (fcStore.config.cpuTemp) {
             state.cpuTemp = formatTemperature(fcStore.config.cpuTemp);
         } else {
-            state.cpuTemp = t("initialSetupCpuTempNotSupported");
+            // recent firmware, but this board (or the simulator) gives no temperature
+            state.cpuTemp = t("initialSetupCpuTempUnavailable");
         }
 
         if (semver.gte(fcStore.config.apiVersion, API_VERSION_1_47)) {
@@ -711,6 +773,16 @@ function process_html() {
             }
         });
 
+        // TrueGlide: throttle stick position, to lift the 3D model (channel 4 = throttle, in µs)
+        MSP.send_message(MSPCodes.MSP_RC, false, false, function () {
+            const model = tgModel();
+            if (mountedFlag && model?.setLift) {
+                modelLift = nextLift(modelLift, fcStore.rc.channels[3]) as number;
+                model.setLift(modelLift);
+                updateMarkers();
+            }
+        });
+
         if (have_sensor(fcStore.config.activeSensors, "sonar")) {
             requestSonar(function () {
                 if (mountedFlag) {
@@ -744,8 +816,14 @@ function initModel() {
         console.warn("Model canvas or wrapper not found; skipping model initialization.");
         return;
     }
-    modelInstance = new Model(wrapperDom, canvasDom);
-    boundModelResize = modelInstance.resize.bind(modelInstance);
+    const instance = new Model(wrapperDom, canvasDom);
+    modelInstance = instance;
+    // the model loads asynchronously: apply the chosen view once it is there
+    (instance as unknown as TrueGlideModel).onLoad = applyView;
+    boundModelResize = () => {
+        instance.resize();
+        updateMarkers();
+    };
     window.addEventListener("resize", boundModelResize);
 }
 
@@ -757,6 +835,51 @@ function renderModel() {
     const y = (fcStore.sensorData.kinematics[2] * -1 - yaw_fix.value) * 0.017453292519943295;
     const z = fcStore.sensorData.kinematics[0] * -1 * 0.017453292519943295;
     modelInstance.rotateTo(x, y, z);
+    updateMarkers();
+}
+
+// TrueGlide: side view (Betaflight's, the default) or top view with motor numbers and the front of the craft
+const topView = ref(Boolean(getConfig("tgSetupTopView", false).tgSetupTopView));
+interface MarkerPoint {
+    x: number;
+    y: number;
+}
+const markers = reactive<{ motors: (MarkerPoint & { motor: number })[]; front: MarkerPoint | null }>({
+    motors: [],
+    front: null,
+});
+
+function setTopView(enabled: boolean) {
+    topView.value = enabled;
+    setConfig({ tgSetupTopView: enabled });
+    applyView();
+}
+
+function applyView() {
+    const model = tgModel();
+    if (!model?.model || !model.setViewTilt) {
+        return;
+    }
+    model.setViewTilt(topView.value ? TOP_VIEW_TILT : 0);
+    updateMarkers();
+}
+
+function updateMarkers() {
+    const model = tgModel();
+    if (!topView.value || !model?.model || !model.localBox || !model.projectPoints) {
+        return;
+    }
+    const motors = motorMarkers(mixerList[fcStore.mixerConfig.mixer - 1]?.name) as {
+        motor: number;
+        position: unknown;
+    }[];
+    const box = model.localBox();
+    const points = model.projectPoints([...motors.map((m) => m.position), frontMarker(box)]);
+    if (!points) {
+        return;
+    }
+    markers.motors = motors.map((m, i) => ({ motor: m.motor, ...points[i] }));
+    markers.front = points[points.length - 1];
 }
 
 function cleanup(callback?: () => void) {
@@ -769,6 +892,7 @@ function cleanup(callback?: () => void) {
             modelInstance.dispose();
         }
         modelInstance = null;
+        modelLift = null;
     }
 
     // clear intervals used by this tab
@@ -868,6 +992,47 @@ function openBuildOptionsDialog() {
     #canvas {
         width: 100% !important;
         height: 100% !important;
+    }
+    // TrueGlide: view toggle and top view markers
+    .tg-view-toggle {
+        position: absolute;
+        inset-inline-start: 1rem;
+        bottom: 1rem;
+        display: flex;
+        gap: 0.25rem;
+        z-index: 100;
+    }
+    .tg-motor-marker {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        width: 1.6rem;
+        height: 1.6rem;
+        border-radius: 50%;
+        /* TrueGlide badge look: dark disc, brand-yellow number and ring, whatever the theme */
+        background: var(--color-neutral-850);
+        color: var(--color-primary-500);
+        border: 2px solid var(--color-primary-500);
+        font-weight: 700;
+        font-size: 0.9rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+    }
+    .tg-front-marker {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        color: var(--primary-500);
+        font-weight: 800;
+        font-size: 0.95rem;
+        letter-spacing: 0.05em;
+        text-align: center;
+        line-height: 1.1;
+        pointer-events: none;
+        span {
+            display: block;
+            font-size: 1.2rem;
+        }
     }
     .attitude_info {
         position: absolute;

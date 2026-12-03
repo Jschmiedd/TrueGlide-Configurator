@@ -86,6 +86,8 @@ export const RATES_TYPE = {
 const INITIAL_CONFIG: FcState["config"] = {
     apiVersion: "0.0.0",
     flightControllerIdentifier: "",
+    // TrueGlide : nom du firmware affiché (« TRUEGLIDE »), lu par le Tableau de bord ; vide pour Betaflight
+    firmwareDisplayName: "",
     // Valid semver default so consumers (e.g. CLI autocomplete) that call semver.*
     // on it before MSP_FC_VERSION arrives don't throw "Invalid Version".
     flightControllerVersion: "0.0.0",

@@ -30,6 +30,7 @@ import { useConnectionStore } from "../stores/connection";
 import { useNavigationStore } from "../stores/navigation";
 import { useAuthStore } from "../stores/auth";
 import { confirmLeaveTab } from "./unsaved_changes";
+import { requestEscRelease } from "./trueglide/esc_tab.js";
 
 export interface SwitchTabOptions {
     /**
@@ -40,6 +41,8 @@ export interface SwitchTabOptions {
     mode?: string;
     /** Shown in the "upgrade required" message; defaults to the tab's sidebar label. */
     label?: string;
+    /** TrueGlide: the ESC tab has already released the USB port. */
+    escReleased?: boolean;
 }
 
 function defaultLabel(tabKey: string): string {
@@ -65,18 +68,19 @@ function canSwitchTab(requiresConnection: boolean): boolean {
 }
 
 function handleDisallowedTab(tabKey: string, tabLabel: string): void {
-    if (tabKey !== "firmware_flasher") {
+    if (tabKey !== "firmware_flasher" && tabKey !== "esc") {
         gui_log(i18n.getMessage("tabSwitchUpgradeRequired", [tabLabel]));
         return;
     }
     const connectionStore = useConnectionStore();
     if (connectionStore.connectedTo || connectionStore.connectingTo) {
-        useNavigationStore().pendingTab = "firmware_flasher";
+        // TrueGlide: one USB connection at a time; the ESC tab connects by itself once the board is free
+        useNavigationStore().pendingTab = tabKey;
         // Dynamic import: serial_backend.ts imports this module statically, so a static
         // import back would cycle.
         void import("./serial_backend").then(({ connectDisconnect }) => connectDisconnect());
     } else {
-        switchTab("firmware_flasher", { mode: "disconnected", label: tabLabel });
+        switchTab(tabKey, { mode: "disconnected", label: tabLabel });
     }
 }
 
@@ -121,6 +125,18 @@ export function switchTab(tabKey: string, options: SwitchTabOptions = {}): boole
     const navigationStore = useNavigationStore();
     const alreadyMounted = navigationStore.activeTab === tabKey && vueTabState.activeTabName === tabKey;
     if (alreadyMounted || navigationStore.tabSwitchInProgress) {
+        return false;
+    }
+
+    // TrueGlide: leave the ESC tab only once it has released the USB port (never during an ESC flash)
+    if (navigationStore.activeTab === "esc" && tabKey !== "esc" && !options.escReleased) {
+        void requestEscRelease().then((result) => {
+            if (result === "busy") {
+                gui_log(i18n.getMessage("tfEscBusy"));
+            } else {
+                switchTab(tabKey, { ...options, escReleased: true });
+            }
+        });
         return false;
     }
 
@@ -196,9 +212,12 @@ export function selectDefaultTabWhenConnected(): void {
     const result = getConfig(["rememberLastTab", "lastTab"]);
     const lastTab = typeof result.lastTab === "string" ? result.lastTab.substring(4) : "";
     const tabKey =
-        result.rememberLastTab && lastTab && navigationStore.allowedTabs.includes(lastTab) ? lastTab : "setup";
+        result.rememberLastTab && lastTab && navigationStore.allowedTabs.includes(lastTab) ? lastTab : "dashboard";
+
+    // TrueGlide: guided setup progress of the board that just connected
+    void import("./trueglide/setup_progress.js").then(({ loadSetupProgress }) => loadSetupProgress());
 
     if (!switchTab(tabKey, { mode: "connected" })) {
-        switchTab("setup", { mode: "connected" });
+        switchTab("dashboard", { mode: "connected" });
     }
 }

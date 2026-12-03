@@ -100,6 +100,10 @@ export function usePortsRules() {
     if (fcStore.config && semver.gte(fcStore.config.apiVersion, API_VERSION_1_45)) {
         ruleDefinitions.push({ name: "VTX_MSP", groups: ["peripherals"], sharableWith: ["msp"], maxPorts: 1 });
     }
+    // TrueGlide: Caddx GM3 camera gimbal (not reported in the build options: absent on F411 and TRUENAV_LIGHT)
+    if (fcStore.config && semver.gte(fcStore.config.apiVersion, API_VERSION_1_47)) {
+        ruleDefinitions.push({ name: "GIMBAL", groups: ["peripherals"], maxPorts: 1 });
+    }
 
     const functionRules: PortFunctionRule[] = ruleDefinitions.map((rule) => ({
         ...rule,

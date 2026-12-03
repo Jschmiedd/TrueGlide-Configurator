@@ -41,6 +41,11 @@ export interface BuildRequestDetail {
     };
 }
 
+// TrueGlide: the build server belongs to Betaflight (cloud builds of Betaflight firmware, sponsors, device
+// filters, support uploads). TrueGlide never contacts it: every request answers null, which callers already
+// handle as "server unavailable" (device filters then come from the local cache / built-in list).
+export const TRUEGLIDE_NO_BETAFLIGHT_SERVERS = true;
+
 /**
  * Client for build.betaflight.com. The JSON readers return the parsed body as the type the
  * endpoint is documented to send; nothing is validated, so callers that need to trust a field
@@ -53,6 +58,13 @@ export default class BuildApi {
 
     constructor(loginApi: LoginApi | null = new LoginApi()) {
         this._loginApi = loginApi;
+        if (TRUEGLIDE_NO_BETAFLIGHT_SERVERS) {
+            for (const name of Object.getOwnPropertyNames(BuildApi.prototype)) {
+                if (name !== "constructor" && name !== "isSuccessCode") {
+                    (this as unknown as Record<string, unknown>)[name] = async () => null;
+                }
+            }
+        }
     }
 
     isSuccessCode(code: number): boolean {

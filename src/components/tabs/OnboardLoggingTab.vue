@@ -617,7 +617,7 @@ export default defineComponent({
                     getConfig("showNotifications").showNotifications &&
                     NotificationManager.checkPermission() === "granted"
                 ) {
-                    NotificationManager.showNotification("Betaflight App", {
+                    NotificationManager.showNotification("TrueGlide Configurator", {
                         body: i18n.getMessage("flashEraseDoneNotification"),
                         icon: "/images/pwa/favicon.ico",
                     });
@@ -730,7 +730,7 @@ export default defineComponent({
             }
 
             if (getConfig("showNotifications").showNotifications) {
-                NotificationManager.showNotification("Betaflight App", {
+                NotificationManager.showNotification("TrueGlide Configurator", {
                     body: i18n.getMessage("flashDownloadDoneNotification"),
                     icon: "/images/pwa/favicon.ico",
                 });

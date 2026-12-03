@@ -172,8 +172,16 @@ describe("debug modes against the firmware source", () => {
         });
 
         it("is what getDebugModes returns for each generated version", () => {
+            // TrueGlide: its firmware appends POWER_GUARD and MOTOR_HEALTH to the Betaflight base of API 1.48 (2026.6,
+            // which ends at AUTOPILOT_STOP) and API 1.49 (2026.12)
+            const trueglide = (apiVersion: string, modes: string[]) => {
+                if (apiVersion === "1.48.0") {
+                    return [...modes.slice(0, modes.indexOf("AUTOPILOT_STOP") + 1), "POWER_GUARD", "MOTOR_HEALTH"];
+                }
+                return apiVersion === "1.49.0" ? [...modes, "POWER_GUARD", "MOTOR_HEALTH"] : modes;
+            };
             for (const apiVersion of generatedVersions) {
-                expect(getDebugModes(apiVersion)).toEqual([...FIRMWARE_DEBUG_MODES[apiVersion]]);
+                expect(getDebugModes(apiVersion)).toEqual(trueglide(apiVersion, [...FIRMWARE_DEBUG_MODES[apiVersion]]));
             }
         });
 

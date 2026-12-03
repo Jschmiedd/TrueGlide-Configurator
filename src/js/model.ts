@@ -68,6 +68,14 @@ export const mixerList: Mixer[] = [
     //{ name: "Car", pos: 27, model: "car", image: "car", motors: 1, servos: true }, //  reserved for upcoming feature work
 ];
 
+// TrueGlide: an X8 (coaxial quad X) looks like a quad X from above
+export function modelFileFor(mixer: number): string | undefined {
+    if (mixerList[mixer - 1]?.name === "Octo X8") {
+        return "quad_x";
+    }
+    return mixerList[mixer - 1]?.model;
+}
+
 /**
  * GLTF stem for the attitude/preview mesh.
  *
@@ -100,6 +108,11 @@ export function resolveMixerModelFile(mixerIndex?: number | null, motorCount?: n
         return entry.model;
     }
 
+    // TrueGlide: an X8 (coaxial quad X) looks like a quad X from above
+    if (entry.name === "Octo X8") {
+        return "quad_x";
+    }
+
     // Dedicated custom variants: prefer the craft type over a motor-count guess.
     if (entry.pos === 24) {
         return "tricopter";
@@ -126,6 +139,8 @@ export function resolveMixerModelFile(mixerIndex?: number | null, motorCount?: n
             return "fallback";
     }
 }
+
+const LIFT_TRAVEL = 0.5; // TrueGlide: share of the view height between throttle low and full throttle
 
 function getContentBoxSize(element: HTMLElement): { width: number; height: number } {
     const style = globalThis.getComputedStyle(element);
@@ -175,6 +190,13 @@ class Model {
     readonly camera: THREE.PerspectiveCamera;
     model?: THREE.Object3D | null;
     private _lastPct?: number;
+    /** TrueGlide: GLTF stem loaded for this mixer. */
+    modelFile: string;
+    /** TrueGlide: called once the model is loaded and first rendered. */
+    onLoad?: () => void;
+    /** TrueGlide: throttle lift, 0 (low in the view) to 1 (high); undefined until setLift() is called. */
+    lift?: number;
+    private levelBox?: { min: number[]; max: number[] };
 
     constructor(wrapper: HTMLElement, canvas: HTMLCanvasElement) {
         this.useWebGLRenderer = this.canUseWebGLRenderer();
@@ -200,6 +222,7 @@ class Model {
         this.renderer.setSize(width, height);
 
         const model_file = resolveMixerModelFile();
+        this.modelFile = model_file;
 
         // Setup scene
         this.scene = new THREE.Scene();
@@ -234,6 +257,7 @@ class Model {
             this.scene.add(this.modelWrapper);
 
             this.render();
+            this.onLoad?.();
         });
     }
 
@@ -424,8 +448,81 @@ class Model {
         this.renderer!.setSize(width, height);
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();
+        if (this.lift !== undefined) {
+            this.applyLift(); // TrueGlide: keep the throttle lift after a resize
+        }
 
         this.render();
+    }
+
+    // TrueGlide: lift the model with the throttle (0 = low in the view, 1 = high), display only. The image is shifted
+    // (camera view offset), not the model: the viewing angle stays the same, and projectPoints() follows the shift.
+    applyLift(): void {
+        const { width, height } = getContentBoxSize(this.wrapper);
+        if (!width || !height) {
+            return;
+        }
+        const shift = (0.5 - (this.lift ?? 0.5)) * LIFT_TRAVEL * height;
+        this.camera.setViewOffset(width, height, 0, -shift, width, height);
+        this.camera.updateProjectionMatrix();
+    }
+
+    setLift(fraction: number): void {
+        this.lift = Math.min(1, Math.max(0, fraction));
+        this.applyLift();
+        this.render();
+    }
+
+    // TrueGlide: tilt the whole model towards the user (radians, 0 = side view). rotateTo() never touches
+    // modelWrapper.rotation.x, so the tilt stays while the attitude updates.
+    setViewTilt(tilt: number): void {
+        this.modelWrapper.rotation.x = tilt;
+        this.render();
+    }
+
+    // TrueGlide: model bounding box in model units (before scale), or null until the model is loaded.
+    // Measured once with the model level and untilted, so the attitude never enlarges it.
+    localBox(): { min: number[]; max: number[] } | null {
+        const model = this.model;
+        if (!model) {
+            return null;
+        }
+        if (!this.levelBox) {
+            const box = new THREE.Box3();
+            model.traverse((child) => {
+                const mesh = child as THREE.Mesh;
+                if (mesh.isMesh) {
+                    mesh.geometry.computeBoundingBox();
+                    const childBox = mesh.geometry.boundingBox!.clone();
+                    // transform from the mesh up to the model only (no attitude, no view tilt)
+                    const toModel = new THREE.Matrix4();
+                    for (let node: THREE.Object3D | null = mesh; node && node !== model; node = node.parent) {
+                        node.updateMatrix();
+                        toModel.premultiply(node.matrix);
+                    }
+                    box.union(childBox.applyMatrix4(toModel));
+                }
+            });
+            this.levelBox = { min: box.min.toArray(), max: box.max.toArray() };
+        }
+        return this.levelBox;
+    }
+
+    // TrueGlide: position (CSS pixels from the wrapper's top left corner) of points given in model units,
+    // following the current attitude and view tilt. Returns null until the model is loaded.
+    projectPoints(points: readonly (readonly [number, number, number])[]): { x: number; y: number }[] | null {
+        const model = this.model;
+        if (!model) {
+            return null;
+        }
+        this.updateMatrices();
+        const { width, height } = getContentBoxSize(this.wrapper);
+        const left = this.canvas.offsetLeft;
+        const top = this.canvas.offsetTop;
+        return points.map(([x, y, z]) => {
+            const v = new THREE.Vector3(x, y, z).applyMatrix4(model.matrixWorld).project(this.camera);
+            return { x: left + ((v.x + 1) / 2) * width, y: top + ((1 - v.y) / 2) * height };
+        });
     }
 
     dispose(): void {

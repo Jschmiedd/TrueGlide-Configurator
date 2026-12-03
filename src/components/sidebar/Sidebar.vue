@@ -7,40 +7,46 @@
         :ui="navMenuUi"
         class="sidebar-nav pb-2"
     />
-    <div
-        class="flex flex-row gap-1 border-t border-default pt-2 mt-auto items-center flex-wrap"
-        :class="{ 'sidebar-footer--compact': isCompact }"
-    >
-        <UTooltip :text="`${t('settingsSearchTitle')} (Ctrl/Cmd + K)`" :delay-duration="300">
-            <UButton
-                icon="i-lucide-search"
-                variant="ghost"
-                color="neutral"
-                square
-                :aria-label="t('settingsSearchTitle')"
-                @click="settingsSearchOpen = true"
-                size="xs"
-                :class="{ 'mr-auto': !isCompact }"
-            />
-        </UTooltip>
-        <UTooltip :text="$t('sidebarSettingsMenu')" :delay-duration="300">
-            <UDropdownMenu
-                :items="settingsMenuItems"
-                :content="{ side: 'top', align: isCompact ? 'start' : 'end' }"
-                :ui="{ content: 'z-3001' }"
-            >
+    <!-- TrueGlide: on desktop the tools sit in the top bar, next to the connection -->
+    <Teleport defer to="#tf-topbar-tools" :disabled="!topbarActive">
+        <div
+            class="flex flex-row gap-1 items-center flex-wrap"
+            :class="{
+                'sidebar-footer--compact': isCompact && !topbarActive,
+                'border-t border-default pt-2 mt-auto': !topbarActive,
+            }"
+        >
+            <UTooltip :text="`${t('settingsSearchTitle')} (Ctrl/Cmd + K)`" :delay-duration="300">
                 <UButton
-                    icon="i-lucide-settings"
+                    icon="i-lucide-search"
                     variant="ghost"
                     color="neutral"
                     square
-                    :aria-label="$t('sidebarSettingsMenu')"
-                    size="xs"
+                    :aria-label="t('settingsSearchTitle')"
+                    @click="settingsSearchOpen = true"
+                    :size="toolSize"
+                    :class="{ 'mr-auto': !isCompact && !topbarActive }"
                 />
-            </UDropdownMenu>
-        </UTooltip>
-        <UserSession :is-compact="isCompact" />
-    </div>
+            </UTooltip>
+            <UTooltip :text="$t('sidebarSettingsMenu')" :delay-duration="300">
+                <UDropdownMenu
+                    :items="settingsMenuItems"
+                    :content="{ side: topbarActive ? 'bottom' : 'top', align: isCompact ? 'start' : 'end' }"
+                    :ui="{ content: 'z-3001' }"
+                >
+                    <UButton
+                        icon="i-lucide-settings"
+                        variant="ghost"
+                        color="neutral"
+                        square
+                        :aria-label="$t('sidebarSettingsMenu')"
+                        :size="toolSize"
+                    />
+                </UDropdownMenu>
+            </UTooltip>
+            <!-- TrueGlide: no online account, so no account button -->
+        </div>
+    </Teleport>
     <SettingsSearch v-model="settingsSearchOpen" :expert-mode="expertModeOn" @select="onSettingSelected" />
     <OptionsDialog v-model="optionsOpen" />
 </template>
@@ -48,9 +54,10 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, onUnmounted, ref, watch } from "vue";
 import { useTranslation } from "i18next-vue";
-import UserSession from "@/components/user-session/UserSession.vue";
-import type { DropdownMenuItem } from "@nuxt/ui";
+import type { DropdownMenuItem, NavigationMenuItem } from "@nuxt/ui";
 import { useVisibleTabs } from "./useVisibleTabs";
+import type { SidebarItem } from "./sidebar_items";
+import { useConnectionStore } from "@/stores/connection";
 import { useNavigationStore } from "@/stores/navigation";
 import { vueTabState } from "@/js/vue_tab_mounter.js";
 import { navigateToTab } from "@/js/tab_switch.js";
@@ -60,6 +67,8 @@ import { get as getConfig, set as setConfig } from "@/js/ConfigStorage";
 import { applyExpertMode } from "@/js/utils/applyExpertMode";
 import { isExpertModeEnabled } from "@/js/utils/isExpertModeEnabled";
 import { EventBus } from "@/components/eventBus";
+import { SETUP_STEPS } from "@/js/trueglide/dashboard.js";
+import { setupProgress, currentProgress } from "@/js/trueglide/setup_progress.js";
 import OptionsDialog from "@/components/dialogs/OptionsDialog.vue";
 import SettingsSearch from "@/components/settings-search/SettingsSearch.vue";
 import type { SettingsSearchEntry } from "virtual:settings-search-index";
@@ -74,6 +83,7 @@ function onSettingsSearchShortcut(event: KeyboardEvent) {
     }
 }
 const sidebarExpanded = inject("sidebarExpanded", ref(true));
+const topbarActive = inject("topbarActive", ref(false));
 const closeMobileSidebar = inject("closeMobileSidebar", () => {});
 const isCompact = computed(() => !sidebarExpanded.value);
 const navMenuUi = computed(() => {
@@ -84,19 +94,55 @@ const navMenuUi = computed(() => {
 });
 const activeItems = useVisibleTabs();
 
-const visibleItems = computed(() =>
-    activeItems.value.map((item) => ({
-        label: t(item.i18n),
-        icon: item.icon,
-        active: vueTabState.activeTabName === (item.tab ?? item.key),
-        tooltip: { text: t(item.i18n) },
-        onSelect: (event?: Event) => {
-            event?.preventDefault?.();
-            void navigateToTab(item.tab ?? item.key, { mode: item.mode, label: t(item.i18n) });
-            closeMobileSidebar();
-        },
-    })),
-);
+const connectionStore = useConnectionStore();
+const toolSize = computed(() => (topbarActive.value ? "lg" : "xs"));
+
+const isSetupStep = (key: string) => (SETUP_STEPS as { tab: string }[]).some((s) => s.tab === key);
+
+const toMenuItem = (item: SidebarItem): NavigationMenuItem => ({
+    label: t(item.i18n),
+    icon: item.icon,
+    // TrueGlide guided setup: a check on the steps validated for this board
+    ...(connectionStore.connectionValid && isSetupStep(item.key) && setupProgress.done[item.key]
+        ? { trailingIcon: "i-lucide-circle-check" }
+        : {}),
+    active: vueTabState.activeTabName === (item.tab ?? item.key),
+    tooltip: { text: t(item.i18n) },
+    onSelect: (event?: Event) => {
+        event?.preventDefault?.();
+        void navigateToTab(item.tab ?? item.key, { mode: item.mode, label: t(item.i18n) });
+        closeMobileSidebar();
+    },
+});
+
+// TrueGlide: consecutive items of the same group (sidebar_items "group" key) go together
+function groupItems(items: SidebarItem[]) {
+    const groups: { group: string | null; items: SidebarItem[] }[] = [];
+    for (const item of items) {
+        const group = (item as SidebarItem & { group?: string }).group ?? null;
+        const last = groups.at(-1);
+        if (last && last.group === group) {
+            last.items.push(item);
+        } else {
+            groups.push({ group, items: [item] });
+        }
+    }
+    return groups;
+}
+
+// TrueGlide: once connected, the tabs are shown in titled groups (setup, tuning, TrueGlide, navigation...)
+const visibleItems = computed<NavigationMenuItem[] | NavigationMenuItem[][]>(() => {
+    if (!connectionStore.connectionValid) {
+        return activeItems.value.map(toMenuItem);
+    }
+    const progress = currentProgress() as { count: number; total: number };
+    const groupLabel = (group: string) =>
+        group === "sidebarGroupSetup" ? `${t(group)} · ${progress.count}/${progress.total}` : t(group);
+    return groupItems(activeItems.value).map(({ group, items }) => [
+        ...(group ? [{ type: "label" as const, label: groupLabel(group) }] : []),
+        ...items.map(toMenuItem),
+    ]);
+});
 
 // Options dialog
 const optionsOpen = ref(false);

@@ -173,7 +173,7 @@ const VirtualFC = {
         ];
         fcStore.config.buildOptions = buildOptions;
 
-        fcStore.config.craftName = "BetaFlight";
+        fcStore.config.craftName = "TrueGlide";
         fcStore.config.pilotName = "BF pilot";
 
         fcStore.features.features = new Features(fcStore.config);

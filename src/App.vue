@@ -6,30 +6,45 @@
             <div v-if="isLandingTab" class="mobile-topbar" :class="{ 'mobile-topbar--hidden': topbarHidden }">
                 <div class="mobile-topbar__logo" :title="logoTooltip" aria-hidden="true"></div>
             </div>
-            <UserSession is-compact class="floating-account" />
+            <!-- TrueGlide: no online account, so no account button -->
             <div id="tab-content-container" :class="{ 'has-mobile-topbar': isLandingTab }">
                 <div class="tab_container" :class="{ reveal: isMobileSidebarOpen }">
                     <betaflight-logo
                         :configurator-version="appInfo.displayVersion"
                         :firmware-version="fcStore.config.flightControllerVersion"
-                        :firmware-id="fcStore.config.flightControllerIdentifier"
+                        :firmware-id="firmwareId"
                         :hardware-id="fcStore.config.hardwareName"
                     ></betaflight-logo>
+                    <!-- TrueGlide: on phones the connect button floats; on desktop it sits in the top bar -->
                     <Teleport to=".floating-connect" :disabled="!isCompactBreakpoint">
-                        <ConnectButton />
+                        <ConnectButton v-if="isCompactBreakpoint" />
                     </Teleport>
                     <Sidebar />
                     <div class="clear-both"></div>
                 </div>
-                <div id="content" @scroll.passive="onContentScroll">
-                    <keep-alive :include="keptAliveTabs">
-                        <component
-                            :is="activeTabComponent"
-                            v-if="activeTabComponent"
-                            :key="activeTabKey"
-                            ref="activeTabInstance"
+                <div class="tf-main" :class="{ 'tf-main--topbar-hidden': topbarHidden }">
+                    <!-- TrueGlide: connection and tools at the top right (desktop) -->
+                    <div v-show="!isCompactBreakpoint" class="tf-topbar">
+                        <div id="tf-topbar-tools" class="tf-topbar__tools"></div>
+                        <ConnectButton
+                            v-if="!isCompactBreakpoint"
+                            class="tf-topbar__connect"
+                            menu-side="bottom"
+                            round
                         />
-                    </keep-alive>
+                    </div>
+                    <SetupGuideBar />
+                    <TrueGlideOfflineBar />
+                    <div id="content" @scroll.passive="onContentScroll">
+                        <keep-alive :include="keptAliveTabs">
+                            <component
+                                :is="activeTabComponent"
+                                v-if="activeTabComponent"
+                                :key="activeTabKey"
+                                ref="activeTabInstance"
+                            />
+                        </keep-alive>
+                    </div>
                 </div>
             </div>
             <status-bar
@@ -62,6 +77,8 @@ import ConnectButton from "./components/device-picker/ConnectButton.vue";
 import GlobalDialogs from "./components/dialogs/GlobalDialogs.vue";
 import LogPanel from "./components/log/LogPanel.vue";
 import Sidebar from "./components/sidebar/Sidebar.vue";
+import SetupGuideBar from "./components/trueglide/SetupGuideBar.vue";
+import TrueGlideOfflineBar from "./components/trueglide/TrueGlideOfflineBar.vue";
 import PortUsageModule from "./js/port_usage";
 import { i18n } from "./js/localization";
 import { useUiLocale } from "./composables/useUiLocale";
@@ -107,6 +124,11 @@ function currentVm() {
 const fcStore = useFlightControllerStore();
 const connectionStore = useConnectionStore();
 const appInfo = useAppInfoStore();
+// TrueGlide: show the TrueGlide model name when the firmware gives one
+const firmwareId = computed(() => {
+    const cfg = fcStore.config as typeof fcStore.config & { firmwareDisplayName?: string };
+    return cfg.firmwareDisplayName || cfg.flightControllerIdentifier;
+});
 const PortUsage = computed(() => currentVm()?.PortUsage ?? PortUsageModule);
 const CONNECTION = computed(() => currentVm()?.CONNECTION ?? connectionFallback);
 
@@ -197,6 +219,10 @@ provide("toggleMobileSidebar", () => {
     isRevealed.value = !isRevealed.value;
 });
 provide("sidebarExpanded", isSidebarExpanded);
+provide(
+    "topbarActive",
+    computed(() => !isCompactBreakpoint.value),
+);
 provide("closeMobileSidebar", () => {
     if (isCompactBreakpoint.value) {
         isRevealed.value = false;
@@ -253,6 +279,27 @@ watch(
     flex-direction: column;
     height: 100%;
     min-height: 0; /* Allow flex children to shrink below content size */
+}
+
+/* TrueGlide: content column with the top bar (connection, tools) above the tab */
+.tf-main {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+.tf-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    background-color: var(--surface-100);
+    border-bottom: 1px solid var(--surface-200);
+}
+.tf-topbar__connect {
+    width: auto;
 }
 
 /* Legacy cache node is required by some code paths but should never be visible in Vue UI */
@@ -321,13 +368,13 @@ watch(
     flex: 1;
     min-width: 0;
     height: 2.5rem;
-    background-image: url(./images/bf_logo_white.svg);
+    background-image: url(./images/tf_logo_clair.png);
     background-repeat: no-repeat;
     background-position: center;
     background-size: auto 100%;
 }
 .dark .mobile-topbar__logo {
-    background-image: url(./images/bf_logo_black.svg);
+    background-image: url(./images/tf_logo_sombre.png);
 }
 @media all and (max-width: 575px), all and (max-width: 950px) and (max-height: 500px) and (orientation: landscape) {
     .mobile-topbar {
@@ -341,6 +388,16 @@ watch(
     #content {
         padding-top: calc(3rem + var(--bf-inset-top));
         padding-bottom: calc(5.75rem + var(--bf-inset-bottom));
+    }
+    /* TrueGlide: the guided setup bar sits below the fixed top bar, the content right under it */
+    .tf-guide {
+        margin-top: calc(3rem + var(--bf-inset-top));
+    }
+    .tf-guide + #content {
+        padding-top: 0;
+    }
+    .tf-main--topbar-hidden .tf-guide {
+        margin-top: var(--bf-inset-top);
     }
 }
 </style>

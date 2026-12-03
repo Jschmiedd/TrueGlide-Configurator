@@ -1811,7 +1811,7 @@ function buildFullCalCliLines() {
     if (r.preset === 9) {
         if (!isFirmwareCustomMagAlignCapable(fcStore.config?.flightControllerVersion)) {
             lines.push(
-                `# WARNING: firmware ${fcStore.config?.flightControllerVersion || "?"} predates betaflight#14849 (${MIN_FC_VERSION_FOR_CUSTOM_MAG_ALIGN}+): it would apply the INVERSE of these angles. Update the firmware before using CUSTOM alignment.`,
+                `# WARNING: firmware ${fcStore.config?.flightControllerVersion || "?"} predates firmware PR #14849 (${MIN_FC_VERSION_FOR_CUSTOM_MAG_ALIGN}+): it would apply the INVERSE of these angles. Update the firmware before using CUSTOM alignment.`,
             );
         }
         lines.push(

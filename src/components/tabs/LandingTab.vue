@@ -1,137 +1,168 @@
 <template>
     <BaseTab tab-name="landing">
-        <div class="content_wrapper">
-            <div class="content_top">
-                <div class="logowrapper">
-                    <img src="/images/bf_logo_white.svg" alt="" />
-                    <div v-html="$t('defaultWelcomeIntro')"></div>
+        <div class="content_wrapper tf-landing">
+            <!-- TrueGlide home page (no drone connected): light band with the logo, colored band with three columns -->
+            <header class="tf-hero">
+                <img src="/images/tf_logo_accueil_clair.png" alt="TrueGlide" class="tf-logo tf-logo-clair" />
+                <img src="/images/tf_logo_accueil_sombre.png" alt="TrueGlide" class="tf-logo tf-logo-sombre" />
+                <!-- same width as the logo, so the text lines up with it -->
+                <div class="tf-hero-text">
+                    <p class="tf-intro" v-html="$t('defaultWelcomeIntro')"></p>
                 </div>
-            </div>
-            <SponsorTile sponsor-type="landing" />
-            <div class="content_mid grid-row">
-                <div class="column third_left text1 grid-col col4">
-                    <div class="socialMediaParagraph">
-                        <h2 v-html="$t('defaultCommunityHead')"></h2>
-                        <div class="logoSocialMedia">
-                            <img src="/images/discord-logo-color.svg" alt="Discord" class="socialMediaLogo" />
+                <!-- the tagline may be wider than the logo, to stay on one line -->
+                <p class="tf-tagline">{{ $t("tfLandingTagline") }}</p>
+            </header>
+
+            <section class="tf-band">
+                <!-- the three firmware models at the top; safety and hardware frames at the bottom, like the right column -->
+                <div class="tf-col tf-col-left">
+                    <div>
+                        <h2>{{ $t("tfLandingModelsHead") }}</h2>
+                        <ul class="tf-models">
+                            <li v-for="m in models" :key="m.key">
+                                <UIcon :name="m.icon" class="size-4 shrink-0 mt-0.5" />
+                                <span>
+                                    <strong>{{ $t(`tfLandingModel_${m.key}`) }}</strong>
+                                    {{ $t(`tfLandingModel_${m.key}Text`) }}
+                                </span>
+                            </li>
+                        </ul>
+                        <p class="mt-2">{{ $t("tfLandingModelsNote") }}</p>
+                    </div>
+                    <div class="flex flex-col gap-4">
+                        <div class="tf-card">
+                            <h2>{{ $t("tfSafetyHead") }}</h2>
+                            <p>{{ $t("tfSafetyNotice") }}</p>
                         </div>
-                        <div class="socialMediaText" v-html="$t('defaultDiscordText')"></div>
-                    </div>
-                    <div class="socialMediaParagraph">
-                        <div class="logoSocialMedia">
-                            <img src="/images/reddit-logo.svg" alt="Reddit" class="socialMediaLogo" />
+                        <div class="tf-card">
+                            <h2>{{ $t("defaultHardwareHead") }}</h2>
+                            <div class="tf-landing-html" v-html="$t('tfLandingHardwareText')"></div>
                         </div>
-                        <div class="socialMediaText" v-html="$t('defaultRedditText')"></div>
-                    </div>
-                    <div class="socialMediaParagraph">
-                        <div class="logoSocialMedia">
-                            <img src="/images/flogo_RGB_HEX-1024.svg" alt="Facebook" class="socialMediaLogo" />
-                        </div>
-                        <div class="socialMediaText" v-html="$t('defaultFacebookText')"></div>
                     </div>
                 </div>
-                <div class="column third_center text3 grid-col col4">
-                    <div class="wrap2">
-                        <h3 v-html="$t('defaultDonateHead')"></h3>
-                        <div v-html="$t('defaultDonateText')"></div>
-                        <div class="donate">
-                            <a
-                                href="https://paypal.me/betaflight"
-                                rel="noopener noreferrer"
-                                target="_blank"
-                                :title="$t('defaultDonate')"
-                            >
-                                <img src="/images/btn-donate.png" alt="Paypal" height="30" />
-                            </a>
-                        </div>
-                        <div v-html="$t('defaultDonateBottom')"></div>
+                <div class="tf-col">
+                    <h2>{{ $t("tfLandingFeaturesHead") }}</h2>
+                    <ul class="tf-features">
+                        <li v-for="f in features" :key="f.key">
+                            <UIcon :name="f.icon" class="size-4 shrink-0 mt-0.5" />
+                            <span>
+                                <strong>{{ $t(`tfLandingFeat_${f.key}`) }}</strong>
+                                {{ $t(`tfLandingFeat_${f.key}Text`) }}
+                            </span>
+                        </li>
+                    </ul>
+                    <p class="mt-2">{{ $t("tfLandingDefaultsOff") }}</p>
+                    <ul class="tf-links">
+                        <li v-for="l in links" :key="l.tab">
+                            <UIcon :name="l.icon" class="size-4 shrink-0 mt-0.5" />
+                            <span>
+                                <a href="#" @click.prevent="go(l.tab)">{{ $t(l.label) }}</a> :
+                                {{ $t(l.text) }}
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+                <div class="tf-col tf-col-right">
+                    <div>
+                        <h2>{{ $t("tfLandingStartHead") }}</h2>
+                        <ol class="tf-steps">
+                            <li v-for="(step, i) in steps" :key="step">
+                                <span class="tf-step-number">{{ i + 1 }}</span>
+                                <span>{{ $t(step) }}</span>
+                            </li>
+                        </ol>
+                    </div>
+                    <div class="tf-card">
+                        <h2>{{ $t("tfLandingFreeHead") }}</h2>
+                        <p>
+                            {{ $t("tfLandingCredit") }}
+                            <a :href="SOURCE_URL" target="_blank" rel="noopener noreferrer">{{ SOURCE_URL }}</a>
+                        </p>
+                        <p class="mt-1">{{ $t("tfLandingTrademarks") }}</p>
+                        <p class="mt-1">
+                            <a href="resources/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">{{
+                                $t("tfLandingNotices")
+                            }}</a>
+                        </p>
+                        <h2 class="mt-3">{{ $t("tfLandingPrivacyHead") }}</h2>
+                        <p>{{ $t("tfLandingPrivacyText") }}</p>
                     </div>
                 </div>
-                <div class="column third_right text2 list grid-col col4">
-                    <div class="wrap">
-                        <h2 v-html="$t('defaultContributingHead')"></h2>
-                        <div v-html="$t('defaultContributingText')"></div>
-                    </div>
-                </div>
-                <div class="column third_left text1 grid-col col4">
-                    <div class="wrap">
-                        <h2 v-html="$t('statisticsDisclaimerHead')"></h2>
-                        <div class="statsCollection" v-html="$t('statisticsDisclaimer')"></div>
-                    </div>
-                </div>
-                <div class="column third_center text2 grid-col col4">
-                    <div class="wrap">
-                        <h2 v-html="$t('defaultSoftwareHead')"></h2>
-                        <div v-html="$t('defaultSoftwareText')"></div>
-                    </div>
-                </div>
-                <div class="column third_right text1 list grid-col col4">
-                    <div class="wrap">
-                        <h2 v-html="$t('defaultHardwareHead')"></h2>
-                        <div v-html="$t('defaultHardwareText')"></div>
-                    </div>
-                </div>
-            </div>
-            <div class="content_foot">
-                <div class="languageSwitcher">
-                    <span>{{ $t("language_choice_message") }}</span
-                    ><br />
-                    <div class="language-links">
-                        <a
-                            v-for="lang in availableLanguages"
-                            :key="lang"
-                            href="#"
-                            :lang="lang"
-                            :class="{ selected_language: lang === selectedLanguage }"
-                            @click.prevent="changeLanguage(lang)"
-                        >
-                            {{
-                                $t(`language_${lang}`, {
-                                    systemLanguage: i18n.getMessage(`language_${i18n.getSystemLocale()}`),
-                                })
-                            }}
-                        </a>
-                    </div>
-                </div>
-            </div>
+            </section>
+
+            <footer class="tf-foot">
+                <span>{{ $t("language_choice_message") }}</span>
+                <USelect
+                    :model-value="selectedLanguage"
+                    :items="languageItems"
+                    size="sm"
+                    class="min-w-48"
+                    @update:model-value="changeLanguage"
+                />
+            </footer>
         </div>
     </BaseTab>
 </template>
 
-<script lang="ts">
-import { defineComponent, ref } from "vue";
+<script setup lang="ts">
+import { computed, ref } from "vue";
 import BaseTab from "./BaseTab.vue";
-import SponsorTile from "../sponsor/SponsorTile.vue";
 import { i18n } from "../../js/localization";
 
-export default defineComponent({
-    name: "LandingTab",
-    components: {
-        BaseTab,
-        SponsorTile,
-    },
-    setup() {
-        const availableLanguages = ref(["DEFAULT", ...i18n.getLanguagesAvailables()]);
-        const selectedLanguage = ref(i18n.selectedLanguage);
+const links = [
+    { tab: "help", icon: "i-lucide-book-open", label: "tabHelp", text: "tfLandingLinkHelp" },
+    { tab: "firmware_flasher", icon: "i-lucide-zap", label: "tabFirmwareFlasher", text: "tfLandingLinkFlasher" },
+    { tab: "preflight", icon: "i-lucide-clipboard-check", label: "tabPreflight", text: "tfLandingLinkPreflight" },
+    { tab: "blackbox_viewer", icon: "i-lucide-line-chart", label: "tabBlackboxViewer", text: "tfLandingLinkBlackbox" },
+];
 
-        function changeLanguage(lang: string) {
-            if (i18n.selectedLanguage !== lang) {
-                i18n.changeLanguage(lang);
-                selectedLanguage.value = lang;
-            }
-        }
+// licence text and source code of the published version (GPL-3.0 §5d / §6)
+const SOURCE_URL = "https://github.com/Jschmiedd/TrueGlide-Configurator";
 
-        return {
-            availableLanguages,
-            selectedLanguage,
-            changeLanguage,
-            i18n,
-        };
-    },
-});
+// the three TrueGlide firmware models (file prefixes trueglide_, truenav_, truenav_light_)
+const models = [
+    { key: "standard", icon: "i-lucide-zap" },
+    { key: "truenav", icon: "i-lucide-map-pinned" },
+    { key: "leger", icon: "i-lucide-navigation" },
+];
+
+const steps = ["tfLandingStep1", "tfLandingStep2", "tfLandingStep3", "tfLandingStep4"];
+
+const features = [
+    { key: "power", icon: "i-lucide-thermometer" },
+    { key: "motor", icon: "i-lucide-fan" },
+    { key: "speeder", icon: "i-lucide-gauge" },
+    { key: "assistant", icon: "i-lucide-wand-sparkles" },
+    { key: "nav", icon: "i-lucide-map-pin" },
+    { key: "camera", icon: "i-lucide-camera" },
+];
+
+const availableLanguages = ["DEFAULT", ...i18n.getLanguagesAvailables()];
+const selectedLanguage = ref(i18n.selectedLanguage);
+const languageItems = computed(() =>
+    availableLanguages.map((lang) => ({ label: i18n.getMessage(`language_${lang}`), value: lang })),
+);
+
+function changeLanguage(lang: string) {
+    if (i18n.selectedLanguage !== lang) {
+        i18n.changeLanguage(lang);
+        selectedLanguage.value = lang;
+    }
+}
+
+function go(tab: string) {
+    void import("@/js/tab_switch").then(({ switchTab }) =>
+        switchTab(tab, { mode: tab === "blackbox_viewer" ? "shared" : "disconnected" }),
+    );
+}
 </script>
 
 <style lang="less">
+/* TrueGlide: one logo per theme */
+.dark .tf-logo-clair,
+html:not(.dark) .tf-logo-sombre {
+    display: none;
+}
 .tab-landing {
     display: flex;
     min-height: 100%;
@@ -139,193 +170,171 @@ export default defineComponent({
     background-size: 300px;
     overflow: hidden;
 }
-</style>
+.tf-landing {
+    display: flex;
+    flex-direction: column;
+    height: unset;
+    overflow-y: auto;
+    padding: 0;
 
-<style lang="less">
-.tab-landing {
-    .content_wrapper {
-        display: flex;
-        flex-direction: column;
-        padding: 0;
-        height: unset;
-        overflow-y: auto;
-    }
-
-    .content_top {
-        height: 140px;
-        padding: 20px;
-        margin-bottom: 15px;
-    }
-
-    .text1,
-    .text2,
-    .text3 {
-        margin-top: 15px;
-        margin-bottom: 15px;
-        font-weight: normal;
-        font-size: 12px;
-    }
-
-    .content_mid {
-        background-color: var(--surface-100);
-        overflow: hidden;
-        padding: 0 15px;
-        margin-top: auto;
-
-        .column {
-            .wrap2 {
-                padding: 10px;
-            }
-        }
-
-        h2 {
-            margin-bottom: 5px;
-            font-size: 13px;
-        }
-
-        h3 {
-            font-size: 12px;
-            margin-bottom: 5px;
-        }
-
-        .list {
-            ul {
-                margin-top: 2px;
-                padding-inline-start: 20px;
-                list-style: inside;
-            }
-            li {
-                padding: 2px 0;
-                list-style-type: disc;
-                margin-inline-start: 0;
-                display: list-item;
-            }
-        }
-
-        .text3 {
-            .wrap2 {
-                border: 3px solid var(--surface-300);
-                border-radius: 5px;
-                min-height: 187px;
-                font-size: 11px;
-            }
-            .donate {
-                margin-top: 10px;
-                text-align: center;
-            }
-        }
-    }
-
-    .donate {
-        img {
-            height: 2rem;
-            display: inline-block;
-        }
-    }
-
-    .content_foot {
-        clear: both;
-        padding: 10px 0 5px;
-    }
-
-    .logowrapper {
+    .tf-hero {
         display: flex;
         flex-direction: column;
         align-items: center;
-        margin-inline-start: auto;
-        margin-inline-end: auto;
-        margin-top: 5px;
-        color: var(--text);
-        font-size: 14px;
+        text-align: center;
+        gap: 10px;
+        padding: 28px 20px 24px;
+    }
+    .tf-logo {
+        width: 480px;
+        max-width: 100%;
+        /* the word TRUEGLIDE sits right of the round badge: shift the image so the word is centred on the page */
+        transform: translateX(-12.5%);
+    }
+    .tf-hero-text {
+        width: 480px;
+        max-width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        text-align: center;
+    }
+    .tf-intro {
+        font-size: 15px;
         font-weight: 300;
-        text-align: center;
-
-        > div {
-            text-align: center;
-        }
-
-        img {
-            width: 600px;
-            margin: 5px;
-        }
-
-        span {
-            font-size: 22px;
-            font-weight: 300;
-        }
     }
-
-    .socialMediaParagraph {
-        margin-bottom: 15px;
-
-        .logoSocialMedia {
-            float: inline-start;
-            width: 30px;
-
-            img {
-                height: 20px;
-                width: 20px;
-            }
-        }
-
-        .socialMediaLogo {
-            padding-top: 3px;
-        }
-
-        .socialMediaText {
-            margin-top: 0;
-            margin-inline-start: 35px;
-            display: block;
-            font-weight: normal;
-            font-size: 12px;
-        }
+    .tf-tagline {
+        font-size: 17px;
+        font-weight: 600;
     }
+    .tf-steps {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
 
-    .languageSwitcher {
-        margin-inline-start: auto;
-        margin-inline-end: auto;
-        text-align: center;
-
-        .selected_language {
-            font-weight: bold;
-        }
-
-        .language-links {
+        li {
             display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
             gap: 8px;
+            align-items: flex-start;
+        }
+    }
+    .tf-col-left {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 16px;
+    }
+    .tf-models li {
+        display: flex;
+        gap: 8px;
+        padding: 3px 0;
+    }
+    .tf-col-right {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 16px;
+    }
+    .tf-step-number {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 1.6rem;
+        height: 1.6rem;
+        border-radius: 999px;
+        border: 2px solid currentColor;
+        font-weight: 700;
+        font-size: 0.8rem;
+    }
+
+    /* colored band, like the Betaflight home page: text in the background color for contrast */
+    .tf-band {
+        display: grid;
+        grid-template-columns: 1.1fr 1.4fr 1fr;
+        gap: 24px;
+        padding: 24px;
+        background-color: var(--ui-primary);
+        color: var(--ui-bg);
+        font-size: 13px;
+
+        h2 {
+            font-size: 15px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        a {
+            color: inherit;
+            font-weight: 700;
+            text-decoration: underline;
+        }
+    }
+    /* small black frame at the bottom of the right column */
+    .tf-card {
+        font-size: 12px;
+        background-color: var(--ui-bg);
+        color: var(--ui-text);
+        border-radius: 6px;
+        padding: 10px 14px;
+
+        h2 {
+            font-size: 13px;
+            margin-bottom: 4px;
         }
 
         a {
-            font-weight: normal;
-            white-space: nowrap;
-
-            &:not(:last-child) {
-                &:after {
-                    content: ", ";
-                    font-weight: normal;
-                }
-            }
+            color: var(--ui-primary);
         }
     }
+    .tf-features li {
+        display: flex;
+        gap: 8px;
+        padding: 3px 0;
+    }
+    .tf-landing-html ul {
+        margin-top: 6px;
+        padding-left: 18px;
+        list-style: disc;
+    }
+    .tf-landing-html li {
+        padding: 2px 0;
+    }
+    .tf-links {
+        margin-top: 10px;
 
-    @media all and (max-width: 575px) {
-        .logowrapper {
-            width: auto;
-            img {
-                width: auto;
-            }
+        li {
+            display: flex;
+            gap: 8px;
+            padding: 3px 0;
         }
     }
-
-    @media all and (max-width: 575px), all and (max-width: 950px) and (max-height: 500px) and (orientation: landscape) {
-        .content_top {
-            height: auto;
-            padding: 10px 20px;
+    .tf-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 16px;
+        font-size: 13px;
+    }
+}
+@media all and (max-width: 1100px) {
+    .tf-landing {
+        .tf-band {
+            grid-template-columns: 1fr 1fr;
         }
-        .logowrapper img {
+        .tf-col-right {
+            grid-column: 1 / -1;
+        }
+    }
+}
+@media all and (max-width: 575px), all and (max-width: 950px) and (max-height: 500px) and (orientation: landscape) {
+    .tf-landing {
+        .tf-logo {
             display: none;
+        }
+        .tf-band {
+            grid-template-columns: 1fr;
         }
     }
 }

@@ -204,29 +204,34 @@ export default defineConfig({
                 { src: normalizePath(path.resolve(import.meta.dirname, "locales")), dest: "." },
                 { src: normalizePath(path.resolve(import.meta.dirname, "resources")), dest: "." },
                 { src: normalizePath(path.resolve(import.meta.dirname, "src/images")), dest: "." },
+                // TrueGlide: TrueGlide Studio page (copied by scripts/sync-trueglide-studio.mjs), shown by the Studio tab
+                { src: normalizePath(path.resolve(import.meta.dirname, "studio")), dest: "." },
+                // TrueGlide: simulated boards, the board's exact firmware for the browser (scripts/sync-trueglide-simulee.mjs)
+                { src: normalizePath(path.resolve(import.meta.dirname, "simulee")), dest: "." },
             ],
         }).filter((plugin) => plugin.name === "vite-plugin-static-copy:build"),
         VitePWA({
             registerType: "prompt",
             workbox: {
-                globPatterns: ["**/*.{js,css,html,ico,png,svg,json,mcm,gltf}"],
-                // 5MB
-                maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+                // TrueGlide: fonts and the OSD preview background too, so the installed app works fully offline
+                globPatterns: ["**/*.{js,css,html,ico,png,svg,json,mcm,gltf,jpg,woff,woff2,txt,wasm}"],
+                // 8MB (the main bundle carries the built-in docs and icons)
+                maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
             },
             includeAssets: ["favicon.ico", "apple-touch-icon.png"],
             manifest: {
                 name: pkg.displayName,
                 short_name: pkg.productName,
                 description: pkg.description,
-                theme_color: "#ffffff",
+                theme_color: "#0d0d0d",
                 icons: [
                     {
-                        src: "/images/pwa/pwa-192-192.png",
+                        src: "images/pwa/pwa-192-192.png", // relative: the app may live in a sub-folder (GitHub Pages)
                         sizes: "192x192",
                         type: "image/png",
                     },
                     {
-                        src: "/images/pwa/pwa-512-512.png",
+                        src: "images/pwa/pwa-512-512.png",
                         sizes: "512x512",
                         type: "image/png",
                     },

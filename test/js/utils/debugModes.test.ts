@@ -61,13 +61,15 @@ describe("debugModes helper", () => {
             // AUTOPILOT_POSITION was removed from the firmware enum in 1.48.
             expect(modes).not.toContain("AUTOPILOT_POSITION");
             // Tail must match the firmware debug_mode_e enum order exactly:
-            // AUTOPILOT_PID(99), POSITION_NAV(100), AUTOPILOT_STOP(101), PITOT(102).
+            // AUTOPILOT_PID(99), POSITION_NAV(100), AUTOPILOT_STOP(101), then the TrueGlide modes.
             expect(getDebugModeIndex("AUTOPILOT_PID", API_VERSION_1_48)).toBe(99);
             expect(getDebugModeIndex("POSITION_NAV", API_VERSION_1_48)).toBe(100);
             expect(getDebugModeIndex("AUTOPILOT_STOP", API_VERSION_1_48)).toBe(101);
-            expect(getDebugModeIndex("PITOT", API_VERSION_1_48)).toBe(102);
-            // PITOT is the last entry.
-            expect(modes.indexOf("PITOT")).toBe(modes.length - 1);
+            // TrueGlide: POWER_GUARD(102) and MOTOR_HEALTH(103) follow, AUTOPILOT_STOP is the last Betaflight entry
+            // (no PITOT in a 1.48 release).
+            expect(getDebugModeIndex("POWER_GUARD", API_VERSION_1_48)).toBe(102);
+            expect(getDebugModeIndex("MOTOR_HEALTH", API_VERSION_1_48)).toBe(103);
+            expect(modes.indexOf("MOTOR_HEALTH")).toBe(modes.length - 1);
         });
 
         it("resolves an API version newer than the generated table to the newest entry", () => {

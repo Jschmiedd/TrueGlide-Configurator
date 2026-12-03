@@ -13,7 +13,7 @@
     "exclude": ["src/dist", "dist", "node_modules"],
     "compilerOptions": {
         "strict": true,
-        "allowJs": false,
+        "allowJs": true,
         "checkJs": false,
         "noEmit": true,
         "skipLibCheck": true,

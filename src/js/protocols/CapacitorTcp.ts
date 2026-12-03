@@ -155,7 +155,7 @@ class CapacitorTcp extends EventTarget {
         this.address = url;
         return {
             path: url,
-            displayName: `Betaflight TCP`,
+            displayName: `TrueGlide TCP`,
             vendorId: 0,
             productId: 0,
             port: 0,
@@ -165,7 +165,7 @@ class CapacitorTcp extends EventTarget {
     getConnectedDevice(): CapacitorTcpDevice {
         return {
             path: this.address,
-            displayName: `Betaflight TCP`,
+            displayName: `TrueGlide TCP`,
             vendorId: 0,
             productId: 0,
             port: 0,

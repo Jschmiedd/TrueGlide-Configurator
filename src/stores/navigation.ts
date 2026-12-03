@@ -33,10 +33,14 @@ export const DEFAULT_ALLOWED_TABS_WHEN_DISCONNECTED: readonly string[] = [
     "flight_plan",
     "autotune",
     "blackbox_viewer",
+    "esc", // TrueGlide
+    "studio", // TrueGlide
 ];
 
 /** Tabs every connected flight controller gets. */
 export const DEFAULT_ALLOWED_TABS: readonly string[] = [
+    "dashboard", // TrueGlide: home page once connected
+    "help", // TrueGlide: Memo & Wiki also reachable once connected
     "setup",
     "failsafe",
     "power",
@@ -50,11 +54,18 @@ export const DEFAULT_ALLOWED_TABS: readonly string[] = [
     "modes",
     "motors",
     "pid_tuning",
+    "tf_protections",
+    "tf_speeder",
+    "tf_navigation",
+    "tf_camera",
+    "tf_radio",
+    "trueglide_tune",
     "autotune",
     "ports",
     "receiver",
     "sensors",
     "blackbox_viewer",
+    "studio",
 ];
 
 /** Tabs that depend on a cloud build option, shown only when the firmware was built with it. */

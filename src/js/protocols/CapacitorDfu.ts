@@ -192,7 +192,7 @@ class CapacitorDfu extends EventTarget {
         const serialNumber = device.serialNumber || device.deviceId;
         return {
             path: `usb_${serialNumber}`,
-            displayName: `Betaflight ${device.productName || "DFU Device"}`,
+            displayName: `TrueGlide ${device.productName || "DFU Device"}`,
             vendorId: device.vendorId,
             productId: device.productId,
             manufacturerName: device.manufacturerName,

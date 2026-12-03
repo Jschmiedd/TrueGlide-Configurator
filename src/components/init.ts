@@ -25,6 +25,7 @@ import "../js/localization";
 import i18next from "i18next";
 import { createApp, reactive } from "vue";
 import ui from "@nuxt/ui/vue-plugin";
+import "../js/trueglide/offline_icons.js";
 import I18NextVue from "i18next-vue";
 import { publishLog } from "../js/log_window";
 import DeviceHandler from "../js/device_handler";

@@ -70,7 +70,7 @@ class LoginManager {
      * Initialize the login manager and set up UI handlers
      */
     async initialize(): Promise<void> {
-        await this.fetchUserProfile();
+        // TrueGlide: no online account (the login server belongs to Betaflight), nothing to fetch at startup
     }
 
     /**

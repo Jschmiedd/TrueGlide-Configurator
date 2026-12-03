@@ -1,115 +1,65 @@
 <template>
-    <UiBox class="flasher-flash-tab release_info col-span-1 mt-4">
+    <UiBox :title="$t('tfFlasherFirmwareTitle')" class="flasher-flash-tab release_info col-span-1 mt-4">
+        <p class="tf-intro mb-3">{{ $t("tfFlasherIntro") }}</p>
         <div class="release_info_grid">
-            <!-- Target Row -->
+            <!-- TrueGlide: loaded file -->
             <div class="info_row">
-                <strong>{{ $t("firmwareFlasherReleaseTarget") }}</strong>
-                <span class="target">{{ state.targetSpanText }}</span>
-                <div class="board_support">
-                    <UButton size="xs" variant="soft" :to="state.targetSupportUrl" target="_blank">{{
-                        $t("betaflightSupportButton")
-                    }}</UButton>
+                <strong>{{ $t("tfFlasherFileLabel") }}</strong>
+                <span v-if="state.firmwareLoadedName" class="tf-filename">{{ state.firmwareLoadedName }}</span>
+                <span v-else class="tf-muted">{{ $t("tfFlasherNoFileLoaded") }}</span>
+                <div>
+                    <UButton
+                        size="xs"
+                        variant="soft"
+                        icon="i-lucide-hard-drive-download"
+                        :disabled="state.loadFileButtonDisabled"
+                        @click="onLoadFirmware"
+                        >{{ $t("tfFlasherButtonLoadShort") }}</UButton
+                    >
                 </div>
             </div>
 
-            <!-- Manufacturer Row (conditional) -->
-            <div v-if="state.manufacturerInfoVisible" class="info_row">
-                <strong>{{ $t("firmwareFlasherReleaseManufacturer") }}</strong>
-                <span id="manufacturer">{{ state.manufacturerSpanText }}</span>
-                <div></div>
-            </div>
+            <template v-if="state.firmwareLoadedName">
+                <div class="info_row">
+                    <strong>{{ $t("tfFlasherSizeLabel") }}</strong>
+                    <span>{{ state.firmwareLoadedSize }}</span>
+                    <div></div>
+                </div>
 
-            <!-- Version Row -->
-            <div class="info_row">
-                <strong>{{ $t("firmwareFlasherReleaseVersion") }}</strong>
-                <a
-                    :title="$t('firmwareFlasherReleaseVersionUrl')"
-                    class="name"
-                    :href="state.releaseNameLink"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >{{ state.releaseNameText }}</a
-                >
-                <div></div>
-            </div>
-
-            <!-- MCU Row -->
-            <div class="info_row">
-                <strong>{{ $t("firmwareFlasherReleaseMCU") }}</strong>
-                <span id="targetMCU">{{ state.targetMCUText }}</span>
-                <div></div>
-            </div>
-
-            <!-- Date Row -->
-            <div class="info_row">
-                <strong>{{ $t("firmwareFlasherReleaseDate") }}</strong>
-                <span class="date">{{ cloudBuild.state.cloudBuildCommitDate || state.releaseDateText }}</span>
-                <div></div>
-            </div>
-
-            <!-- Commit Row -->
-            <div v-if="cloudBuild.state.cloudBuildCommitHash" class="info_row">
-                <strong>{{ $t("firmwareFlasherReleaseCommit") }}</strong>
-                <a
-                    class="commit"
-                    :href="`https://github.com/betaflight/betaflight/commit/${cloudBuild.state.cloudBuildCommitHash}`"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >{{ cloudBuild.state.cloudBuildCommitHash }}</a
-                >
-                <div></div>
-            </div>
+                <template v-if="check && check.isTrueGlide">
+                    <div class="info_row">
+                        <strong>{{ $t("tfFlasherModelLabel") }}</strong>
+                        <span>{{ modelLabelKey ? $t(modelLabelKey) : "" }}</span>
+                        <div></div>
+                    </div>
+                    <div v-if="check.version" class="info_row">
+                        <strong>{{ $t("firmwareFlasherReleaseVersion") }}</strong>
+                        <span>{{ check.version }}</span>
+                        <div></div>
+                    </div>
+                    <div v-if="check.mcu" class="info_row">
+                        <strong>{{ $t("firmwareFlasherReleaseMCU") }}</strong>
+                        <span>{{ check.mcu }}</span>
+                        <div></div>
+                    </div>
+                    <div v-if="check.board" class="info_row">
+                        <strong>{{ $t("tfFlasherBoardLabel") }}</strong>
+                        <span>{{ check.board }}</span>
+                        <div></div>
+                    </div>
+                </template>
+                <div v-if="check && check.connectedBoard" class="info_row">
+                    <strong>{{ $t("tfFlasherConnectedBoardLabel") }}</strong>
+                    <span>{{ check.connectedBoard }}</span>
+                    <div></div>
+                </div>
+            </template>
 
             <!-- Configuration File Row -->
             <div v-if="configFilenameVisible" class="info_row">
                 <strong>{{ $t("firmwareFlasherConfigurationFile") }}</strong>
                 <span class="configFilename">{{ state.isConfigLocal ? state.configFilename : "[default]" }}</span>
                 <div></div>
-            </div>
-
-            <!-- Cloud Details Row -->
-            <div
-                v-if="state.cloudTargetInfoVisible && !flashStatusLive && cloudBuild.state.cloudTargetLogText"
-                class="info_row"
-            >
-                <strong>{{ $t("firmwareFlasherCloudBuildDetails") }}</strong>
-                <a
-                    :title="$t('firmwareFlasherCloudBuildLogUrl')"
-                    id="cloudTargetLog"
-                    :href="cloudBuild.state.cloudTargetLogUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >{{ cloudBuild.state.cloudTargetLogText }}</a
-                >
-                <div></div>
-            </div>
-
-            <!-- Cloud Build Status Row -->
-            <div v-if="state.cloudTargetInfoVisible && !flashStatusLive" class="info_row">
-                <strong>{{ $t("firmwareFlasherCloudBuildStatus") }}</strong>
-                <div class="status_ring_wrapper">
-                    <ProgressRing
-                        :value="cloudBuild.state.cloudBuildProgress"
-                        :size="48"
-                        :stroke-width="4"
-                        :color="cloudBuild.state.cloudBuildProgress >= 100 ? 'success' : 'primary'"
-                        :label="$t('firmwareFlasherCloudBuildStatus')"
-                    />
-                    <div class="status_text">
-                        <span id="cloudTargetStatus">
-                            {{ cloudBuild.state.cloudTargetStatusText }}
-                        </span>
-                    </div>
-                </div>
-                <div>
-                    <UButton
-                        v-if="!cloudBuild.state.cancelBuildButtonDisabled"
-                        size="xs"
-                        variant="soft"
-                        @click="cloudBuild.handleCancelBuild"
-                        >{{ $t("cancel") }}</UButton
-                    >
-                </div>
             </div>
 
             <!-- Flash Status Row — live during flash, preserved result after -->
@@ -147,29 +97,38 @@
                     </UButton>
                 </div>
             </div>
-
-            <!-- Firmware Loaded Rows (online only) -->
-            <div v-if="state.firmwareLoadedName && !state.firmwareLoadedIsLocal" class="info_row">
-                <strong>{{ $t("firmwareFlasherFirmwareLoaded") }}</strong>
-                <span>{{ state.firmwareLoadedSize }}</span>
-                <div>
-                    <UButton size="xs" variant="soft" @click="onSaveFirmware">{{ $t("save") }}</UButton>
-                </div>
-            </div>
         </div>
+    </UiBox>
+
+    <!-- TrueGlide: warnings about the loaded file (they do not block the flash, see the confirmation) -->
+    <UiBox
+        v-if="check && !check.isTrueGlide"
+        :title="$t('tfFlasherNotTrueGlideTitle')"
+        type="warning"
+        highlight
+        class="mt-2 tf-file-warning"
+        data-testid="tf-not-trueglide-warning"
+    >
+        <p>{{ $t("tfFlasherNotTrueGlideWarning", { filename: check.filename }) }}</p>
+    </UiBox>
+    <UiBox
+        v-if="check && check.boardMismatch"
+        :title="$t('tfFlasherBoardMismatchTitle')"
+        type="warning"
+        highlight
+        class="mt-2 tf-file-warning"
+        data-testid="tf-board-mismatch-warning"
+    >
+        <p>
+            {{ $t("tfFlasherBoardMismatchWarning", { fileBoard: check.board, connectedBoard: check.connectedBoard }) }}
+        </p>
     </UiBox>
 
     <div class="flasher-flash-tab flash-extras mt-4">
         <!-- Warning and Recovery panes -->
         <div class="grid-box col2 mt-2">
             <UiBox :title="$t('warningTitle')" type="error" highlight class="note-text-format">
-                <p>{{ $t("firmwareFlasherWarningShort") }}</p>
-                <a
-                    href="https://betaflight.com/docs/wiki/app/firmware-flasher-tab#basic-flashing-procedure"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >{{ $t("firmwareFlasherReadMore") }}</a
-                >
+                <p>{{ $t("tfFlasherWarningShort") }}</p>
             </UiBox>
             <UiBox
                 :title="$t('firmwareFlasherRecoveryHead')"
@@ -179,29 +138,26 @@
                 class="note-text-format"
             >
                 <p>{{ $t("firmwareFlasherRecoveryShort") }}</p>
-                <a
-                    href="https://betaflight.com/docs/wiki/app/firmware-flasher-tab#troubleshooting"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >{{ $t("firmwareFlasherReadMore") }}</a
-                >
             </UiBox>
         </div>
 
         <!-- Advanced (expert) options -->
-        <UiBox
-            v-if="state.expertOptionsVisible"
-            :title="$t('firmwareFlasherAdvancedTitle')"
-            type="neutral"
-            collapsible
-            class="mt-2"
-        >
+        <!-- TrueGlide: always shown (no expert-only cloud build options any more) -->
+        <UiBox :title="$t('firmwareFlasherAdvancedTitle')" type="neutral" collapsible class="mt-2">
             <SettingRow
                 :label="$t('firmwareFlasherNoReboot')"
                 :help="$t('firmwareFlasherNoRebootDescription')"
                 fullWidth
             >
                 <USwitch v-model="state.noRebootSequence" @change="onNoRebootChange" />
+            </SettingRow>
+            <SettingRow
+                v-if="state.flashOnConnectWrapperVisible"
+                :label="$t('firmwareFlasherFlashOnConnect')"
+                :help="$t('firmwareFlasherFlashOnConnectDescription')"
+                fullWidth
+            >
+                <USwitch v-model="state.flashOnConnect" />
             </SettingRow>
             <SettingRow
                 :label="$t('firmwareFlasherFullChipErase')"
@@ -255,12 +211,10 @@ import SettingRow from "@/components/elements/SettingRow.vue";
 import ProgressRing from "@/components/ProgressRing.vue";
 import { get as getConfig, set as setConfig } from "@/js/ConfigStorage";
 import { getLastBackupData } from "@/js/utils/AutoBackup";
-import type { useCloudBuild } from "@/composables/useCloudBuild";
-import { injectBoardSelection, injectFlasherState } from "./flasherState";
+import { injectFlasherState, type FlasherState } from "./flasherState";
 
 const props = defineProps({
-    cloudBuild: { type: Object as PropType<ReturnType<typeof useCloudBuild>>, required: true },
-    onSaveFirmware: { type: Function as PropType<() => void>, required: true },
+    onLoadFirmware: { type: Function as PropType<() => void>, required: true },
     flashRingColor: { type: String, required: true },
     onNoRebootChange: { type: Function as PropType<() => void>, required: true },
     onEraseChipChange: { type: Function as PropType<() => void>, required: true },
@@ -270,18 +224,35 @@ const props = defineProps({
     firmwareAcceptsConfig: { type: Boolean, required: true },
 });
 
-const state = injectFlasherState();
-const boardSelection = injectBoardSelection();
+/** TrueGlide: firmware file name check added to the state by FirmwareFlasherTab (js/trueglide/firmware_source.js). */
+interface TrueGlideFirmwareCheck {
+    filename: string;
+    isTrueGlide: boolean;
+    model: string | null;
+    version: string | null;
+    mcu: string | null;
+    board: string | null;
+    connectedBoard: string;
+    boardMismatch: boolean;
+}
+
+const state = injectFlasherState() as FlasherState & { tfFirmwareCheck?: TrueGlideFirmwareCheck | null };
+
+const check = computed(() => state.tfFirmwareCheck ?? null);
+
+const MODEL_LABEL_KEYS: Record<string, string> = {
+    STANDARD: "tfFlasherModelStandard",
+    TRUENAV: "tfFlasherModelTrueNav",
+    TRUENAV_LIGHT: "tfFlasherModelTrueNavLeger",
+};
+const modelLabelKey = computed(() => (check.value?.model ? (MODEL_LABEL_KEYS[check.value.model] ?? null) : null));
 
 const configFilenameVisible = computed(() => {
     if (state.isConfigLocal) {
         return true;
     }
-    if (state.localFirmwareLoaded) {
-        return props.firmwareAcceptsConfig && typeof state.config === "string" && state.config !== "";
-    }
-    const { firmwareVersionOptions, selectedFirmwareVersion } = boardSelection.state;
-    return firmwareVersionOptions.find((option) => option.release === selectedFirmwareVersion)?.unifiedConfig === true;
+    // TrueGlide: only local (or TrueGlide online update) files, no Betaflight release list
+    return props.firmwareAcceptsConfig && typeof state.config === "string" && state.config !== "";
 });
 
 // True while flash is actively running (progress updates flowing)
@@ -345,6 +316,19 @@ const showRestoreButton = computed(() => {
 
 <style lang="less">
 .flasher-flash-tab {
+    .tf-intro {
+        font-size: 0.85rem;
+    }
+
+    .tf-muted {
+        opacity: 0.7;
+    }
+
+    .tf-filename {
+        font-family: monospace;
+        word-break: break-all;
+    }
+
     .release_info_grid {
         display: grid;
         grid-template-columns: auto 1fr auto;

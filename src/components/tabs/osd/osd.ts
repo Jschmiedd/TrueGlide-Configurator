@@ -165,6 +165,8 @@ type OsdConstants = typeof OSD_CONSTANTS & {
     DISPLAY_FIELDS: OsdDisplayField[];
     STATISTIC_FIELDS: OsdLabel[];
     WARNINGS: OsdLabel[];
+    /** TrueGlide: warnings the TrueGlide firmware adds after the Betaflight ones (empty when not named). */
+    TRUEGLIDE_WARNINGS: OsdLabel[];
     TIMER_TYPES: string[];
 };
 
@@ -1842,8 +1844,12 @@ function decodeWarnings(view: OsdDataView, d: OsdData) {
         const enabled = (warningFlags & (1 << i)) !== 0;
 
         // Known warning field
+        const trueglideWarnings = OSD.constants.TRUEGLIDE_WARNINGS ?? [];
         if (i < OSD.constants.WARNINGS.length) {
             const warning = { ...OSD.constants.WARNINGS[i], enabled, index: i };
+            d.warnings.push(warning);
+        } else if (i - OSD.constants.WARNINGS.length < trueglideWarnings.length) {
+            const warning = { ...trueglideWarnings[i - OSD.constants.WARNINGS.length], enabled, index: i };
             d.warnings.push(warning);
 
             // Push Unknown Warning field
@@ -2136,6 +2142,14 @@ function chooseWarnings(fcStore: FcStore) {
     if (semver.gte(fcStore.config.apiVersion, API_VERSION_1_48)) {
         OSD.constants.WARNINGS = OSD.constants.WARNINGS.concat([W.AUTOPILOT_ABORT]);
     }
+
+    // TrueGlide adds its warnings after the Betaflight ones. Named only for the Betaflight bases TrueGlide is built on
+    // (API 1.48 = 2026.6, API 1.49 = 2026.12, both ending at AUTOPILOT_ABORT): there, extra warnings can only come
+    // from TrueGlide. Any other version keeps them "Unknown".
+    const apiMajor = semver.major(fcStore.config.apiVersion);
+    const apiMinor = semver.minor(fcStore.config.apiVersion);
+    OSD.constants.TRUEGLIDE_WARNINGS =
+        apiMajor === 1 && (apiMinor === 48 || apiMinor === 49) ? [W.POWER_GUARD, W.MOTOR_RESTART] : [];
 }
 
 // Apply the canvas size reported by the firmware via MSP_OSD_CANVAS to the grid size tables.

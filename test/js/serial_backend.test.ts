@@ -230,6 +230,7 @@ import {
     cancelRebootReconnect,
     connectDisconnect,
     disconnect,
+    DISCONNECT_FALLBACK_MS,
     initializeSerialBackend,
     reinitializeConnection,
 } from "../../src/js/serial_backend";
@@ -548,6 +549,68 @@ describe("serial_backend disconnect convergence", () => {
         serialHandlers.disconnect({ detail: true });
 
         expect(switchTab.mock.calls).toHaveLength(switchTabCallsAfterIntentional);
+    });
+
+    // TrueGlide (29/11/2026) : carte muette (redémarrée par « save » dans le CLI) : « Déconnecter » revient quand même
+    // à l'accueil, une seule fois, même si la réponse arrive après le délai de secours.
+    it("« Déconnecter » sur une liaison muette revient à l'accueil après le délai de secours, une seule fois", () => {
+        vi.useFakeTimers();
+        try {
+            establishConnection();
+            switchTab.mockClear();
+            mspHelperInstance.enableArming.mockClear();
+            disconnect();
+            expect(switchTab).not.toHaveBeenCalled();
+            vi.advanceTimersByTime(DISCONNECT_FALLBACK_MS);
+            const calls = switchTab.mock.calls.length;
+            expect(calls).toBeGreaterThanOrEqual(1);
+            expect(switchTab.mock.calls.at(-1)?.[0]).toBe("landing");
+            // réponse tardive de la carte : pas de deuxième fermeture
+            mspHelperInstance.enableArming.mock.calls[0][0]();
+            expect(switchTab.mock.calls.length).toBe(calls);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    // TrueGlide (29/11/2026) : l'onglet ESC ouvre sa propre connexion USB ; il ne s'ouvre qu'une fois le port fermé
+    it("passage à l'onglet ESC : l'onglet s'ouvre seulement après la fermeture du port", async () => {
+        establishConnection();
+        switchTab.mockClear();
+        let closePort: (value: boolean) => void = () => {};
+        serial.disconnect.mockImplementationOnce(() => new Promise((resolve) => (closePort = resolve)));
+        useNavigationStore().pendingTab = "esc";
+        disconnect();
+        mspHelperInstance.enableArming.mock.calls.at(-1)?.[0]?.();
+        expect(switchTab.mock.calls.map((c) => c[0])).not.toContain("esc");
+        closePort(true);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(switchTab.mock.calls.map((c) => c[0])).toContain("esc");
+    });
+
+    it("passage à l'onglet ESC : fermeture du port en échec → l'onglet ESC s'ouvre quand même", async () => {
+        establishConnection();
+        switchTab.mockClear();
+        serial.disconnect.mockImplementationOnce(() => Promise.reject(new Error("port perdu")));
+        useNavigationStore().pendingTab = "esc";
+        disconnect();
+        mspHelperInstance.enableArming.mock.calls.at(-1)?.[0]?.();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(switchTab.mock.calls.map((c) => c[0])).toContain("esc");
+    });
+
+    it("passage à l'onglet ESC : un autre onglet choisi entre-temps n'est pas remplacé", async () => {
+        establishConnection();
+        switchTab.mockClear();
+        let closePort: (value: boolean) => void = () => {};
+        serial.disconnect.mockImplementationOnce(() => new Promise((resolve) => (closePort = resolve)));
+        useNavigationStore().pendingTab = "esc";
+        disconnect();
+        mspHelperInstance.enableArming.mock.calls.at(-1)?.[0]?.();
+        useNavigationStore().activeTab = "firmware_flasher";
+        closePort(true);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(switchTab.mock.calls.map((c) => c[0])).not.toContain("esc");
     });
 
     it("a FAILED open does not mark the module connected (reconnect retries keep working)", () => {

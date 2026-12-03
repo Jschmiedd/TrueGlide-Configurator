@@ -16,6 +16,7 @@ const {
     stopAllMotors,
     sendMotorCommand,
     motorsTestingEnabled,
+    motorCommandsSent,
     configHasChanged,
     saveToEeprom,
     saveAndReboot,
@@ -29,6 +30,8 @@ const {
         stopAllMotors: vi.fn(),
         sendMotorCommand: vi.fn(),
         motorsTestingEnabled: { value: false },
+        // TrueGlide: true once the tab has driven the motors; no stop is ever sent before that.
+        motorCommandsSent: { value: false },
         configHasChanged: { value: false },
     };
 });
@@ -65,15 +68,30 @@ vi.mock("@/composables/useDialog", () => ({
     useDialog: () => ({ open: dialogOpen, close: vi.fn() }),
 }));
 
+// TrueGlide: the tab no longer passes a stop value; the composable stops at the value it was given (the one read back on
+// the board), and sends nothing while that value is unknown. The mock mirrors that contract, so the stopAllMotors spy
+// records only the stop values that would really reach the flight controller.
 vi.mock("@/composables/motors/useMotorTesting", () => ({
-    useMotorTesting: () => ({
+    useMotorTesting: (
+        _configHasChanged: unknown,
+        _showWarningDialog: unknown,
+        _digital: unknown,
+        zeroThrottleValue: { value: number | null },
+    ) => ({
         motorsTestingEnabled,
         motorValues: ref(new Array(8).fill(1000)),
         masterValue: ref(1000),
         isArmed: ref(false),
         slidersDisabled: ref(false),
         sendMotorCommand,
-        stopAllMotors,
+        stopAllMotors: (stop: number | null = zeroThrottleValue.value) => {
+            if (stop === null || !Number.isFinite(stop)) {
+                return false;
+            }
+            stopAllMotors(stop);
+            return true;
+        },
+        motorCommandsSent,
     }),
 }));
 
@@ -96,7 +114,9 @@ vi.mock("@/composables/motors/useMotorsState", () => ({
         defaultConfiguration: ref({}),
         initializeDefaults,
         trackChange: vi.fn(),
-        resetChanges: vi.fn(),
+        resetChanges: () => {
+            configHasChanged.value = false;
+        },
     }),
 }));
 
@@ -198,9 +218,64 @@ function configureFc({ enable3d, neutral, protocolIndex = DSHOT300_PROTOCOL_INDE
     fcStore.pidAdvancedConfig.fast_pwm_protocol = protocolIndex;
     fcStore.pidAdvancedConfig.motorIdle = 6.5;
     fcStore.motorOutputOrder = [0, 1, 2, 3];
+    boardRunsStoreConfig();
 }
 
 const PWM_ANALOG_PROTOCOL_INDEX = 0;
+
+/**
+ * TrueGlide reads the stop value back on the board (MSP_MOTOR, motors stopped) instead of computing it from the screen.
+ * This models the board: it runs the configuration it was booted with (set by configureFc, then replaced by a save
+ * with reboot) and, at rest, outputs what the firmware outputs at stop (dshotConvertToExternal: 1000 without 3D,
+ * 1500 in 3D; raw PWM: mincommand, or 3d_neutral in 3D).
+ */
+let boardRunning = { is3d: false, digital: true, mincommand: 1000, neutral: 1500 };
+const DIGITAL_PROTOCOL_MIN_INDEX = 5;
+
+function boardRunsStoreConfig() {
+    boardRunning = {
+        is3d: !!fcStore.features.features?.isEnabled("3D"),
+        digital: fcStore.pidAdvancedConfig.fast_pwm_protocol >= DIGITAL_PROTOCOL_MIN_INDEX,
+        mincommand: fcStore.motorConfig.mincommand,
+        neutral: fcStore.motor3dConfig.neutral,
+    };
+}
+
+function boardStopOutput() {
+    if (boardRunning.digital) {
+        return boardRunning.is3d ? 1500 : 1000;
+    }
+    return boardRunning.is3d ? boardRunning.neutral : boardRunning.mincommand;
+}
+
+async function boardMsp(code?: number): Promise<undefined> {
+    if (code === MSPCodes.MSP_MOTOR) {
+        const stop = boardStopOutput();
+        fcStore.motorData = [stop, stop, stop, stop, 0, 0, 0, 0];
+    }
+    return undefined;
+}
+
+/** Waits until the tab has read the stop value back on the board (two MSP_MOTOR reads, 150 ms apart). */
+async function waitForBoardReadback(readsBefore = 0, reads = 2) {
+    await vi.waitFor(
+        () => {
+            expect(motorReads()).toBeGreaterThanOrEqual(readsBefore + reads);
+        },
+        { timeout: 2000, interval: 10 },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
+/** Waits for the whole save to finish, so it cannot run on into the next test. */
+async function waitForSaveDone() {
+    await vi.waitFor(() => expect(saveAndReboot).toHaveBeenCalled(), { timeout: 2000, interval: 10 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function motorReads() {
+    return vi.mocked(MSP.promise).mock.calls.filter((c) => c[0] === MSPCodes.MSP_MOTOR).length;
+}
 
 function findButton(container: HTMLElement, text: string): HTMLButtonElement {
     const button = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
@@ -229,18 +304,20 @@ describe("MotorsTab 3D motor-stop-value wiring", () => {
         setActivePinia(createPinia());
         fcStore = useFlightControllerStore();
         motorsTestingEnabled.value = false;
+        motorCommandsSent.value = false;
         configHasChanged.value = false;
         dialogOpen.mockClear();
         stopAllMotors.mockClear();
         sendMotorCommand.mockClear();
         saveToEeprom.mockClear();
-        saveAndReboot.mockClear();
+        // A save with reboot: the board restarts with the configuration on screen.
+        saveAndReboot.mockReset().mockImplementation(async () => boardRunsStoreConfig());
         initializeDefaults.mockClear();
         port.changed.value = false;
         port.load.mockReset().mockResolvedValue(undefined);
         port.write.mockReset().mockResolvedValue(undefined);
         port.confirmPortConflicts.mockReset().mockResolvedValue(true);
-        vi.mocked(MSP.promise).mockClear();
+        vi.mocked(MSP.promise).mockReset().mockImplementation(boardMsp);
         vi.mocked(MSP.send_message).mockClear();
     });
 
@@ -251,13 +328,18 @@ describe("MotorsTab 3D motor-stop-value wiring", () => {
         vi.restoreAllMocks();
     });
 
-    async function mountReady(fcOptions: FcOptions) {
+    /** boardReadback false: the load does not reach the board read-back (blocked, failed or cancelled load). */
+    async function mountReady(fcOptions: FcOptions, { boardReadback = true } = {}) {
         configureFc(fcOptions);
         const mounted = mountMotorsTab();
         wrapper = mounted;
-        // onMounted awaits several MSP.promise() calls in sequence before wiring is ready.
+        // onMounted awaits several MSP.promise() calls in sequence before wiring is ready, then TrueGlide reads the
+        // stop value back on the board twice, 150 ms apart (READBACK_GAP_MS).
         await new Promise((resolve) => setTimeout(resolve, 0));
         await new Promise((resolve) => setTimeout(resolve, 0));
+        if (boardReadback) {
+            await waitForBoardReadback();
+        }
         return mounted.container;
     }
 
@@ -311,12 +393,13 @@ describe("MotorsTab 3D motor-stop-value wiring", () => {
 
     it("stops motors at the DShot 3D stop value, not the configured neutral, before a config save", async () => {
         motorsTestingEnabled.value = true;
+        motorCommandsSent.value = true;
         configHasChanged.value = true;
         await mountReady({ enable3d: true, neutral: 1460 });
 
         const saveButton = findButton(wrapper!.container, "saveAndReboot");
         saveButton.click();
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await waitForSaveDone();
 
         expect(stopAllMotors).toHaveBeenCalledWith(1500);
         expect(motorsTestingEnabled.value).toBe(false);
@@ -324,6 +407,7 @@ describe("MotorsTab 3D motor-stop-value wiring", () => {
 
     it("stops motors at the previously-applied value, not a pending unsaved 3D-enable edit, on save", async () => {
         configHasChanged.value = true;
+        motorCommandsSent.value = true;
         const container = await mountReady({ enable3d: false, neutral: 1500 });
 
         // Simulate an unsaved edit: enable the 3D feature in the UI without saving yet.
@@ -334,7 +418,7 @@ describe("MotorsTab 3D motor-stop-value wiring", () => {
 
         const saveButton = findButton(container, "saveAndReboot");
         saveButton.click();
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await waitForSaveDone();
 
         // The flight controller is still running non-3D at this instant (the feature push hasn't
         // reached it yet), so the pre-save stop must use the applied non-3D interpretation (1000),
@@ -345,6 +429,7 @@ describe("MotorsTab 3D motor-stop-value wiring", () => {
 
     it("stops motors at the previously-applied value, not a pending unsaved protocol edit, on save", async () => {
         configHasChanged.value = true;
+        motorCommandsSent.value = true;
         await mountReady({ enable3d: true, neutral: 1460, protocolIndex: PWM_ANALOG_PROTOCOL_INDEX });
 
         // Simulate an unsaved edit: switch to a DShot protocol without saving yet. The store is
@@ -355,7 +440,7 @@ describe("MotorsTab 3D motor-stop-value wiring", () => {
 
         const saveButton = findButton(wrapper!.container, "saveAndReboot");
         saveButton.click();
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await waitForSaveDone();
 
         // The flight controller is still running analog PWM at this instant, so the pre-save stop
         // must use the applied analog neutral (1460), not the pending DShot interpretation (1500).
@@ -369,7 +454,45 @@ describe("MotorsTab 3D motor-stop-value wiring", () => {
 
         wrapper!.unmount();
 
-        expect(sendMotorCommand).toHaveBeenCalledWith(new Array(8).fill(1500));
+        // TrueGlide: the composable sends this stop to all 8 outputs (stopAllMotors fills them).
+        expect(stopAllMotors).toHaveBeenCalledWith(1500);
+        expect(stopAllMotors).not.toHaveBeenCalledWith(1460);
+    });
+
+    it("sends no stop on save when this tab never drove the motors", async () => {
+        configHasChanged.value = true;
+        const container = await mountReady({ enable3d: true, neutral: 1460 });
+
+        findButton(container, "saveAndReboot").click();
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        expect(saveAndReboot).toHaveBeenCalledOnce();
+        expect(stopAllMotors).not.toHaveBeenCalled();
+    });
+
+    it("refuses the motor dialogs while the board's stop value is unknown", async () => {
+        await mountReady({ enable3d: true, neutral: 1500 });
+        // The board answers with motors that are not all at the same stop value: the read-back is refused.
+        vi.mocked(MSP.promise).mockImplementation(async (code) => {
+            if (code === MSPCodes.MSP_MOTOR) {
+                fcStore.motorData = [1500, 1500, 1600, 1500, 0, 0, 0, 0];
+            }
+        });
+        wrapper!.unmount();
+        const readsBefore = motorReads();
+        wrapper = mountMotorsTab();
+        // the first read is already refused, so there is no second one
+        await waitForBoardReadback(readsBefore, 1);
+
+        findButton(wrapper.container, "escDshotDirectionDialog-Open").click();
+        findButton(wrapper.container, "motorOutputReorderDialogOpen").click();
+
+        expect(dialogOpen).not.toHaveBeenCalledWith("EscDshotDirectionDialog", expect.anything(), expect.anything());
+        expect(dialogOpen).not.toHaveBeenCalledWith(
+            "MotorOutputReorderingDialog",
+            expect.anything(),
+            expect.anything(),
+        );
     });
 
     it("polls one IMU sample per sensor-rate tick for the graph", async () => {
@@ -401,7 +524,7 @@ describe("MotorsTab 3D motor-stop-value wiring", () => {
                 : Promise.resolve(undefined),
         );
         try {
-            await mountReady({ enable3d: false, neutral: 1500 });
+            await mountReady({ enable3d: false, neutral: 1500 }, { boardReadback: false });
             expect(MSP.promise).toHaveBeenCalledWith(MSPCodes.MSP_ARMING_CONFIG);
             expect(initializeDefaults).not.toHaveBeenCalled();
 
@@ -427,6 +550,7 @@ describe("MotorsTab 3D motor-stop-value wiring", () => {
 
     it("adopts the saved configuration as the applied one, so the next save stops under it", async () => {
         configHasChanged.value = true;
+        motorCommandsSent.value = true;
         const container = await mountReady({ enable3d: false, neutral: 1500 });
 
         const feature3dLabel = [...container.querySelectorAll("span")].find((el) => el.textContent === "feature3D");
@@ -437,9 +561,19 @@ describe("MotorsTab 3D motor-stop-value wiring", () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
 
         findButton(container, "saveAndReboot").click();
-        await new Promise((resolve) => setTimeout(resolve, 200));
-        findButton(container, "saveAndReboot").click();
-        await new Promise((resolve) => setTimeout(resolve, 200));
+        await waitForSaveDone();
+        expect(stopAllMotors.mock.calls).toEqual([[1000]]);
+
+        // TrueGlide: after a save with reboot the stop value is never taken from the screen. The reboot reconnects and
+        // reloads the tab, which reads the stop back on the board, now running 3D.
+        wrapper!.unmount();
+        saveAndReboot.mockClear();
+        configHasChanged.value = true;
+        const readsBefore = motorReads();
+        wrapper = mountMotorsTab();
+        await waitForBoardReadback(readsBefore);
+        findButton(wrapper.container, "saveAndReboot").click();
+        await waitForSaveDone();
 
         expect(stopAllMotors.mock.calls).toEqual([[1000], [1500]]);
     });
@@ -448,7 +582,7 @@ describe("MotorsTab 3D motor-stop-value wiring", () => {
         const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
         port.load.mockRejectedValue(new Error("MSP timeout"));
 
-        const container = await mountReady({ enable3d: false, neutral: 1500 });
+        const container = await mountReady({ enable3d: false, neutral: 1500 }, { boardReadback: false });
 
         expect(consoleError).toHaveBeenCalledWith("Failed to load motors data:", expect.any(Error));
         expect(initializeDefaults).not.toHaveBeenCalled();
@@ -466,7 +600,7 @@ describe("MotorsTab 3D motor-stop-value wiring", () => {
         const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
         port.load.mockRejectedValue(new MspCancelledError("cleared", undefined, "cleanup"));
 
-        await mountReady({ enable3d: false, neutral: 1500 });
+        await mountReady({ enable3d: false, neutral: 1500 }, { boardReadback: false });
 
         expect(consoleError).not.toHaveBeenCalledWith("Failed to load motors data:", expect.anything());
         expect(initializeDefaults).not.toHaveBeenCalled();

@@ -82,8 +82,10 @@ describe("Setup MSP wiring", () => {
         expect(timers.addInterval).toHaveBeenCalledWith("setup_data_pull_fast", expect.any(Function), 33, true);
 
         tick("setup_data_pull_fast")();
-        const [code, , , onData] = vi.mocked(MSP.send_message).mock.calls.at(-1)!;
-        expect(code).toBe(MSPCodes.MSP_ATTITUDE);
+        // TrueGlide: the fast tick also asks for the sticks (MSP_RC), to lift the 3D model with the throttle.
+        const codes = vi.mocked(MSP.send_message).mock.calls.map(([code]) => code);
+        expect(codes).toEqual([MSPCodes.MSP_ATTITUDE, MSPCodes.MSP_RC]);
+        const [, , , onData] = vi.mocked(MSP.send_message).mock.calls[0];
         fcStore.sensorData.kinematics = [12.34, -5, 90];
         (onData as Tick)();
 
@@ -92,7 +94,7 @@ describe("Setup MSP wiring", () => {
             pitch: "initialSetupAttitude:-5.0",
             heading: "initialSetupAttitude: 90.0",
         });
-        expect(MSP.send_message).toHaveBeenCalledOnce();
+        expect(MSP.send_message).toHaveBeenCalledTimes(2);
     });
 
     it("asks for sonar too when the board has one, and shows the reading", async () => {

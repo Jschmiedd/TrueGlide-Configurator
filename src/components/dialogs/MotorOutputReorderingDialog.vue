@@ -131,7 +131,10 @@ const spinMotor = (motorIndex: number) => {
 
     const numberOfMotors = config.frames[props.droneConfiguration].Motors.length;
 
-    spinOnlyMotor(motorIndex, numberOfMotors, props.motorSpinValue, props.motorStopValue);
+    // TrueGlide (relecture du 07/11/2026) : always 8 values (stop beyond the mixer), the firmware refuses a shorter
+    // MSP_SET_MOTOR than its motor count, including the stop
+    const spinIndex = motorIndex < numberOfMotors ? motorIndex : -1;
+    spinOnlyMotor(spinIndex, Math.max(numberOfMotors, 8), props.motorSpinValue, props.motorStopValue);
 };
 
 const stopMotor = () => {
@@ -327,13 +330,23 @@ const handleCancel = (e: Event) => {
 };
 
 // Lifecycle
+// TrueGlide (audit du 07/11/2026, M2) : page ou fenêtre cachée -> minuteries ralenties, moteurs plus surveillés :
+// la fenêtre se ferme et arrête les moteurs, comme le test moteurs de l'onglet
+const handleVisibilityChange = () => {
+    if (document.hidden) {
+        close();
+    }
+};
+
 onMounted(async () => {
     document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 });
 
 onUnmounted(() => {
     cleanup();
     document.removeEventListener("keydown", handleKeyDown);
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
 });
 
 // Expose methods

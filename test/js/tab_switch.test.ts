@@ -69,27 +69,27 @@ describe("selectDefaultTabWhenConnected", () => {
         expect(openedTab()).toBe("pid_tuning");
     });
 
-    it("opens Setup when the remembered tab is not allowed on this board", () => {
+    it("opens the TrueGlide Dashboard when the remembered tab is not allowed on this board", () => {
         config.lastTab = "tab_osd";
 
         selectDefaultTabWhenConnected();
 
-        expect(openedTab()).toBe("setup");
+        expect(openedTab()).toBe("dashboard");
     });
 
-    it("opens Setup when nothing is remembered", () => {
+    it("opens the TrueGlide Dashboard when nothing is remembered", () => {
         selectDefaultTabWhenConnected();
 
-        expect(openedTab()).toBe("setup");
+        expect(openedTab()).toBe("dashboard");
     });
 
-    it("opens Setup when remembering the last tab is off", () => {
+    it("opens the TrueGlide Dashboard when remembering the last tab is off", () => {
         config.rememberLastTab = false;
         config.lastTab = "tab_pid_tuning";
 
         selectDefaultTabWhenConnected();
 
-        expect(openedTab()).toBe("setup");
+        expect(openedTab()).toBe("dashboard");
     });
 });
 

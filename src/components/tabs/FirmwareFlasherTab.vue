@@ -2,35 +2,16 @@
     <BaseTab tab-name="firmware_flasher">
         <div class="content_wrapper">
             <div class="tab_title">{{ $t("tabFirmwareFlasher") }}</div>
-            <WikiButton docUrl="firmware_flasher" />
-            <SponsorTile ref="sponsorTile" sponsor-type="flash" />
 
-            <!-- Sub-tab navigation -->
-            <SubtabNav :items="subtabItems" v-model="activeFlasherStep" />
-
-            <!-- Tab content -->
+            <!-- TrueGlide : un seul écran (fichier .hex local ou mise à jour en ligne TrueGlide, puis flash). Pas de
+                 compilation en ligne (cloud build Betaflight désactivé). -->
             <div class="flasher-tab-area">
-                <FlasherBoardBuildTab
-                    v-if="activeFlasherStep === 'board-build'"
-                    :on-build-type-change="onBuildTypeChange"
-                    :on-board-change="onBoardChange"
-                    :on-detect-board="handleDetectBoard"
-                    :on-firmware-version-change="onFirmwareVersionChange"
-                    :on-expert-mode-change="handleExpertModeChange"
-                    :on-show-development-releases-change="handleShowDevelopmentReleasesChange"
-                    :on-radio-protocol-change="onRadioProtocolChange"
-                    :on-telemetry-protocol-change="onTelemetryProtocolChange"
-                    :on-osd-protocol-change="onOsdProtocolChange"
-                    :on-motor-protocol-change="onMotorProtocolChange"
-                    :on-options-change="onOptionsChange"
-                    :remove-selected-build-option="removeSelectedBuildOption"
-                    :on-commit-change="onCommitChange"
-                    :on-commit-create="onCommitCreate"
+                <OnlineFirmwarePanel
+                    :disabled="state.flashingInProgress || state.loadFileButtonDisabled"
+                    :on-firmware="handleOnlineFirmware"
                 />
                 <FlasherFlashTab
-                    v-if="activeFlasherStep === 'flash'"
-                    :cloud-build="cloudBuild"
-                    :on-save-firmware="saveFirmware"
+                    :on-load-firmware="handleLoadFile"
                     :flash-ring-color="flashRingColor"
                     :on-no-reboot-change="handleNoRebootChange"
                     :on-erase-chip-change="handleEraseChipChange"
@@ -45,7 +26,7 @@
         <div class="content_toolbar toolbar_fixed_bottom">
             <UFieldGroup orientation="horizontal">
                 <UButton
-                    :disabled="state.flashButtonDisabled || activeFlasherStep !== 'flash'"
+                    :disabled="state.flashButtonDisabled"
                     color="success"
                     :loading="state.flashingInProgress"
                     @click="handleFlashFirmware"
@@ -55,11 +36,10 @@
                 <UDropdownMenu v-slot="{ open }" :items="flashActionMenuItems" :content="{ align: 'end', side: 'top' }">
                     <UButton
                         color="success"
-                        :variant="state.flashButtonDisabled || activeFlasherStep !== 'flash' ? 'soft' : 'solid'"
+                        :variant="state.flashButtonDisabled ? 'soft' : 'solid'"
                         :class="{
                             'bg-success/30 hover:bg-success/40 ring ring-inset ring-success/40':
-                                !state.flashingInProgress &&
-                                (state.flashButtonDisabled || activeFlasherStep !== 'flash'),
+                                !state.flashingInProgress && state.flashButtonDisabled,
                         }"
                         :icon="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
                         :aria-label="$t('firmwareFlasherFlashFirmwareOptions')"
@@ -68,60 +48,13 @@
                     />
                 </UDropdownMenu>
             </UFieldGroup>
-            <UFieldGroup orientation="horizontal">
-                <UButton
-                    :label="$t('firmwareFlasherButtonLoadOnline')"
-                    :disabled="state.loadRemoteButtonDisabled || state.flashingInProgress"
-                    @click="handleLoadRemoteFile"
-                />
-                <UDropdownMenu
-                    v-slot="{ open }"
-                    :items="loadFirmwareMenuItems"
-                    :content="{ align: 'end', side: 'top' }"
-                >
-                    <UButton
-                        :icon="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-                        :variant="state.loadRemoteButtonDisabled ? 'soft' : 'solid'"
-                        :class="{
-                            'ring ring-inset ring-primary/40':
-                                state.loadRemoteButtonDisabled && !state.flashingInProgress,
-                        }"
-                        :aria-label="$t('firmwareFlasherLoadFirmwareOptions')"
-                        :disabled="state.flashingInProgress"
-                        square
-                    />
-                </UDropdownMenu>
-            </UFieldGroup>
+            <UButton
+                icon="i-lucide-hard-drive-download"
+                :disabled="state.loadFileButtonDisabled || state.flashingInProgress"
+                @click="handleLoadFile"
+                >{{ $t("tfFlasherButtonLoadTrueGlide") }}</UButton
+            >
         </div>
-
-        <UModal
-            v-model:open="unstableFirmwareOpen"
-            class="dialog-unstable-firmware"
-            :title="$t('warningTitle')"
-            :close="false"
-            :dismissible="false"
-        >
-            <template #body>
-                <div v-html="$t('unstableFirmwareAcknowledgementDialog')"></div>
-                <div class="flex items-center gap-2 mt-3">
-                    <USwitch
-                        v-model="state.dialogUnstableFirmwareAcknowledgementCheckbox"
-                        :aria-label="$t('developmentFirmwareAcknowledgement')"
-                    />
-                    <span v-html="$t('developmentFirmwareAcknowledgement')"></span>
-                </div>
-            </template>
-            <template #footer>
-                <div class="flex justify-end gap-2 w-full">
-                    <UButton :label="$t('cancel')" variant="outline" @click="handleUnstableFirmwareCancel" />
-                    <UButton
-                        :label="$t('unstableFirmwareAcknowledgementFlash')"
-                        :disabled="!state.dialogUnstableFirmwareAcknowledgementCheckbox"
-                        @click="handleUnstableFirmwareFlash"
-                    />
-                </div>
-            </template>
-        </UModal>
 
         <UModal v-model:open="verifyBoardOpen" :close="false" :dismissible="false">
             <template #body>
@@ -142,49 +75,36 @@
 </template>
 
 <script lang="ts">
-import { computed, defineComponent, reactive, ref, onMounted, onBeforeUnmount, inject, nextTick, provide } from "vue";
+import { computed, defineComponent, ref, onMounted, onBeforeUnmount, inject, nextTick, provide, watch } from "vue";
 import BaseTab from "./BaseTab.vue";
-import WikiButton from "../elements/WikiButton.vue";
 import { i18n } from "../../js/localization";
 import { useDialog } from "@/composables/useDialog";
-import { useCloudBuild } from "../../composables/useCloudBuild";
-import { requireTargetReleases, useBoardSelection } from "../../composables/useBoardSelection";
 import { useFirmwareFlashing, cleanUnifiedConfigFile } from "../../composables/useFirmwareFlashing";
 import { get as getConfig, set as setConfig } from "../../js/ConfigStorage";
-import { get as getStorage, set as setStorage } from "../../js/SessionStorage";
-import BuildApi from "../../js/BuildApi";
 import { hasCustomDefaultsArea } from "../../js/ConfigInserter";
 import { getTracking } from "../../js/Analytics";
 import DeviceHandler from "../../js/device_handler";
 import { gui_log } from "../../js/gui_log";
-import semver from "semver";
 import FileSystem from "../../js/FileSystem";
 import AutoBackup, { getLastBackupData, resetLastBackupData } from "../../js/utils/AutoBackup";
 import AutoRestore from "../../js/utils/AutoRestore";
 import { EventBus } from "../eventBus";
 import STM32 from "../../js/protocols/webstm32";
-import { ispConnected } from "../../js/utils/connection";
 import { useFlightControllerStore } from "@/stores/fc";
-import SponsorTile from "../sponsor/SponsorTile.vue";
-import FlasherBoardBuildTab from "./firmware-flasher/FlasherBoardBuildTab.vue";
 import FlasherFlashTab from "./firmware-flasher/FlasherFlashTab.vue";
-import {
-    BOARD_SELECTION,
-    FLASHER_STATE,
-    createFlasherState,
-    type ApiBuildOption,
-    type BuildOption,
-    type BuildOptionsResponse,
-    type CommitOption,
-    type TargetDetail,
-} from "./firmware-flasher/flasherState";
-import type { FirmwareRelease, FirmwareVersionOption } from "../../composables/useBoardSelection";
+import OnlineFirmwarePanel from "./firmware-flasher/OnlineFirmwarePanel.vue";
+import { FLASHER_STATE, createFlasherState } from "./firmware-flasher/flasherState";
 import type { FirmwareData, FlashMessageTypes, ShowDialogVerifyBoard } from "../../composables/useFirmwareFlashing";
 import type { DropdownMenuItem } from "@nuxt/ui";
-import SubtabNav from "../elements/SubtabNav.vue";
-import { applyExpertMode } from "../../js/utils/applyExpertMode";
 import { useConnectionStore } from "../../stores/connection";
 import { useNavigationStore } from "../../stores/navigation";
+import { initialEraseChip, confirmEraseBeforeFlash, shouldOfferRestore } from "../../js/trueglide/flasher_erase.js";
+import {
+    boardConfirmationNeeded,
+    checkTrueGlideFirmwareFile,
+    hexContainsBoardName,
+    lastBoardLabel,
+} from "../../js/trueglide/firmware_source.js";
 
 type Translate = (key: string, params?: Record<string, unknown>) => string;
 
@@ -193,18 +113,24 @@ interface PickedFile {
     name: string;
 }
 
-// Module-scope ref so the active sub-tab persists across component remounts (tab switches).
-const activeFlasherStep = ref("board-build");
+/** TrueGlide: result of the firmware file name check (js/trueglide/firmware_source.js). */
+interface TrueGlideFirmwareCheck {
+    filename: string;
+    isTrueGlide: boolean;
+    model: string | null;
+    version: string | null;
+    mcu: string | null;
+    board: string | null;
+    connectedBoard: string;
+    boardMismatch: boolean;
+}
 
 export default defineComponent({
     name: "FirmwareFlasherTab",
     components: {
         BaseTab,
-        WikiButton,
-        SponsorTile,
-        FlasherBoardBuildTab,
         FlasherFlashTab,
-        SubtabNav,
+        OnlineFirmwarePanel,
     },
     setup() {
         const connectionStore = useConnectionStore();
@@ -214,12 +140,35 @@ export default defineComponent({
         const dialog = useDialog();
         const fcStore = useFlightControllerStore();
 
-        // Reactive state, provided to the sub-tabs below
-        const state = createFlasherState();
+        // Reactive state, provided to the sub-tabs below. TrueGlide: plus the firmware file check
+        // (see js/trueglide/firmware_source.js), read by FlasherFlashTab.
+        const state = Object.assign(createFlasherState(), {
+            tfFirmwareCheck: null as TrueGlideFirmwareCheck | null,
+            tfNonTrueGlideConfirmed: false,
+            tfBoardMismatchConfirmed: false,
+        });
         provide(FLASHER_STATE, state);
 
-        // Sponsor component ref
-        const sponsorTile = ref<InstanceType<typeof SponsorTile> | null>(null);
+        // TrueGlide (audit du 08/11/2026) : flash fait avec effacement complet -> restauration proposée après réussite
+        let flashedWithErase = false;
+        watch(
+            () => state.lastFlashResultClass,
+            (resultClass) => {
+                const offer = shouldOfferRestore({
+                    erased: flashedWithErase,
+                    resultClass,
+                    backup: getLastBackupData(),
+                    restoreInProgress: state.restoreInProgress,
+                    restoreCompleted: state.restoreCompleted,
+                });
+                if (offer) {
+                    flashedWithErase = false;
+                    if (globalThis.confirm($t("tfFlasherRestoreOffer"))) {
+                        void handleRestoreBackup();
+                    }
+                }
+            },
+        );
 
         // Verify board dialog refs
         const verifyBoardOpen = ref(false);
@@ -227,13 +176,8 @@ export default defineComponent({
         const verifyBoardOnAcceptCallback = ref<(() => void) | null>(null);
         const verifyBoardOnAbortCallback = ref<(() => void) | null>(null);
 
-        // Unstable firmware dialog refs
-        const unstableFirmwareOpen = ref(false);
-        const unstableFirmwareAcknowledgementCallback = ref<(() => void) | null>(null);
-
         let dfuMonitorInterval: ReturnType<typeof setInterval> | null = null;
 
-        const buildApi = new BuildApi();
         const logHead = "[FIRMWARE_FLASHER]";
 
         const FLASH_MESSAGE_TYPES: FlashMessageTypes = {
@@ -259,21 +203,11 @@ export default defineComponent({
         const enableFlashButton = (enabled: boolean) => {
             state.flashButtonDisabled = !enabled;
         };
-
-        const enableLoadRemoteFileButton = (enabled: boolean) => {
-            state.loadRemoteButtonDisabled = !enabled;
-            // Resume sponsor when load buttons are re-enabled
-            if (enabled) {
-                sponsorTile.value?.resume();
-            }
-        };
+        // TrueGlide: no online loading of Betaflight builds; kept as a no-op for the composables that call it.
+        const enableLoadRemoteFileButton = (_enabled: boolean) => {};
 
         const enableLoadFileButton = (enabled: boolean) => {
             state.loadFileButtonDisabled = !enabled;
-            // Resume sponsor when load buttons are re-enabled
-            if (enabled) {
-                sponsorTile.value?.resume();
-            }
         };
 
         const enableDfuExitButton = (enabled: boolean | undefined) => {
@@ -349,7 +283,6 @@ export default defineComponent({
                     !!firmwareFlashing.getEspBinary(),
             );
             updateDfuExitButtonState();
-            enableLoadRemoteFileButton(true);
             enableLoadFileButton(true);
 
             if (firmwareFlashing.getParsedHex() || firmwareFlashing.getUf2Binary() || firmwareFlashing.getEspBinary()) {
@@ -359,8 +292,6 @@ export default defineComponent({
             } else {
                 flashingMessage($t("firmwareFlasherFirmwareNotLoaded"), FLASH_MESSAGE_TYPES.NEUTRAL);
             }
-
-            sponsorTile.value?.resume();
         };
 
         const preservePreFlashingState = () => {
@@ -394,7 +325,8 @@ export default defineComponent({
             state.firmwareLoadedName = "";
             state.firmwareLoadedSize = "";
             state.firmwareLoadedIsLocal = false;
-            cloudBuild.clearCommitInfo();
+            state.tfFirmwareCheck = null;
+            state.tfNonTrueGlideConfirmed = false;
         };
 
         const clearBufferedFirmware = () => {
@@ -410,6 +342,23 @@ export default defineComponent({
             // The backup is reset when a new flash begins (handleFlashFirmware).
         };
 
+        // TrueGlide: board name read by MSP during a connection (or a serial flash), otherwise empty
+        const getLocalBoardName = () => fcStore.config?.boardName || "";
+        // board read right now by MSP; otherwise (disconnected, DFU mode) the kept name may be another board's
+        const isBoardLive = () => connectionStore.connectionValid === true;
+
+        const refreshTrueGlideCheck = (): TrueGlideFirmwareCheck | null => {
+            if (!state.filename) {
+                state.tfFirmwareCheck = null;
+                return null;
+            }
+            state.tfFirmwareCheck = checkTrueGlideFirmwareFile(
+                state.filename,
+                isBoardLive() ? getLocalBoardName() : "",
+            ) as TrueGlideFirmwareCheck;
+            return state.tfFirmwareCheck;
+        };
+
         const showLoadedFirmware = (filename: string, bytes: number) => {
             state.filename = filename;
             state.firmwareLoadedName = filename;
@@ -417,29 +366,101 @@ export default defineComponent({
             state.lastFlashResultClass = "";
             state.firmwareLoadedSize = $t("firmwareFlasherFirmwareSize", { bytes });
             state.firmwareLoadedIsLocal = state.localFirmwareLoaded;
+            state.tfNonTrueGlideConfirmed = false;
+            state.tfBoardMismatchConfirmed = false;
+            refreshTrueGlideCheck();
 
-            if (state.localFirmwareLoaded) {
-                flashingMessage(
-                    $t("firmwareFlasherFirmwareLocalLoaded", { filename, bytes }),
-                    FLASH_MESSAGE_TYPES.NEUTRAL,
-                );
-            } else {
-                flashingMessage(
-                    $t("firmwareFlasherFirmwareOnlineLoaded", { filename, bytes }),
-                    FLASH_MESSAGE_TYPES.NEUTRAL,
-                );
-            }
+            flashingMessage($t("firmwareFlasherFirmwareLocalLoaded", { filename, bytes }), FLASH_MESSAGE_TYPES.NEUTRAL);
             enableFlashButton(true);
-            activeFlasherStep.value = "flash";
 
             const tracking = getTracking();
             tracking?.sendEvent(tracking.EVENT_CATEGORIES.FLASHING, "FirmwareLoaded", {
                 firmwareSize: bytes,
                 firmwareName: filename,
-                firmwareSource: state.localFirmwareLoaded ? "file" : "http",
-                selectedTarget: state.targetDetail?.target,
-                selectedRelease: state.targetDetail?.release,
+                firmwareSource: "file",
             });
+        };
+
+        /**
+         * TrueGlide: asks for confirmation before flashing a file whose name is not a TrueGlide firmware's, or whose
+         * content does not match the board. One confirmation per loaded file.
+         * @returns true when the flash may go on
+         */
+        const confirmNonTrueGlideFirmware = async (): Promise<boolean> => {
+            const check = refreshTrueGlideCheck();
+            if (!check) {
+                return true;
+            }
+            if (!check.isTrueGlide && !state.tfNonTrueGlideConfirmed) {
+                const confirmed = await dialog.showYesNo(
+                    $t("tfFlasherNotTrueGlideTitle"),
+                    $t("tfFlasherNotTrueGlideConfirm", { filename: check.filename }),
+                    {
+                        yesText: $t("tfFlasherNotTrueGlideFlashAnyway"),
+                        noText: $t("cancel"),
+                    },
+                );
+                state.tfNonTrueGlideConfirmed = confirmed === true;
+                if (!state.tfNonTrueGlideConfirmed) {
+                    return false;
+                }
+            }
+            // TrueGlide (audit du 06/11/2026) : contrôle du contenu du fichier, pas seulement de son nom.
+            const parsedHex = firmwareFlashing.getParsedHex();
+            // fichier TrueGlide dont le contenu n'est pas celui de la carte de son nom (fichier renommé) : refusé
+            if (check.isTrueGlide && check.board && hexContainsBoardName(parsedHex, check.board) === false) {
+                await dialog.showYesNo(
+                    $t("tfFlasherContentTitle"),
+                    $t("tfFlasherContentRefused", { fileBoard: check.board }),
+                    {
+                        yesText: $t("close"),
+                        noText: $t("cancel"),
+                    },
+                );
+                return false;
+            }
+            // carte lue en ce moment, que le contenu du fichier ne nomme pas : oui explicite demandé
+            const liveBoard = isBoardLive() ? getLocalBoardName() : "";
+            if (
+                liveBoard &&
+                hexContainsBoardName(parsedHex, liveBoard) === false &&
+                !check.boardMismatch &&
+                !state.tfBoardMismatchConfirmed
+            ) {
+                const confirmed = await dialog.showYesNo(
+                    $t("tfFlasherBoardMismatchTitle"),
+                    $t("tfFlasherContentOtherBoard", { connectedBoard: liveBoard }),
+                    { yesText: $t("tfFlasherNotTrueGlideFlashAnyway"), noText: $t("cancel") },
+                );
+                state.tfBoardMismatchConfirmed = confirmed === true;
+                if (!state.tfBoardMismatchConfirmed) {
+                    return false;
+                }
+            }
+            // TrueGlide: a file for another board than the one connected needs an explicit yes too (not only a banner);
+            // a local file with no board read right now (disconnected, DFU) too: nothing can be checked
+            const need = boardConfirmationNeeded(check, { isLocal: state.localFirmwareLoaded, live: isBoardLive() });
+            if (need && !state.tfBoardMismatchConfirmed) {
+                const confirmed = await dialog.showYesNo(
+                    $t("tfFlasherBoardMismatchTitle"),
+                    need === "mismatch"
+                        ? $t("tfFlasherBoardMismatchWarning", {
+                              fileBoard: check.board,
+                              connectedBoard: check.connectedBoard,
+                          })
+                        : $t("tfFlasherBoardUnknownWarning", {
+                              fileBoard: check.board || "?",
+                              lastBoard: lastBoardLabel(getLocalBoardName()),
+                          }),
+                    {
+                        yesText: $t("tfFlasherNotTrueGlideFlashAnyway"),
+                        noText: $t("cancel"),
+                    },
+                );
+                state.tfBoardMismatchConfirmed = confirmed === true;
+                return state.tfBoardMismatchConfirmed;
+            }
+            return true;
         };
 
         const cleanUnifiedConfigFileWrapper = (input: string) => {
@@ -451,484 +472,22 @@ export default defineComponent({
             });
         };
 
-        const validateBuildKey = () => {
-            return cloudBuild.state.cloudBuildKey?.length === 32 && ispConnected();
-        };
-
-        const findTargetDescriptor = (targetName: string) => {
-            return boardSelection.state.targets?.find((descriptor) => descriptor.target === targetName);
-        };
-
-        const getSupportUrlForTarget = (targetName: string | null | undefined) => {
-            const baseBoardUrl = "https://betaflight.com/docs/wiki/boards/current";
-            const fallbackUrl = "https://betaflight.com/docs/wiki/boards/archive/Missing";
-
-            if (!targetName || targetName === "0") {
-                return fallbackUrl;
-            }
-
-            return `${baseBoardUrl}/${encodeURIComponent(targetName)}`;
-        };
-
-        const updateTargetQualification = (targetName: string | null | undefined) => {
-            if (!targetName || targetName === "0") {
-                state.targetQualificationVisible = false;
-                return;
-            }
-
-            const targetDescriptor = findTargetDescriptor(targetName) ?? state.targetDetail;
-            const descriptorGroup = targetDescriptor?.group;
-
-            if (descriptorGroup === "supported") {
-                state.targetQualificationText = $t("firmwareFlasherOptionLabelVerifiedPartner");
-                state.targetQualification = true;
-            } else if (descriptorGroup === "legacy") {
-                state.targetQualificationText = $t("firmwareFlasherOptionLabelLegacyTarget");
-                state.targetQualification = false;
-            } else {
-                state.targetQualificationText = $t("firmwareFlasherOptionLabelNotQualified");
-                state.targetQualification = false;
-            }
-
-            state.targetQualificationVisible = true;
-        };
-
-        const showReleaseNotes = (summary: TargetDetail | null | undefined) => {
-            if (!summary) {
-                console.warn(`${logHead} showReleaseNotes called with null/undefined summary`);
-                return;
-            }
-
-            if (summary.manufacturer) {
-                state.manufacturerSpanText = summary.manufacturer;
-                state.manufacturerInfoVisible = true;
-            } else {
-                state.manufacturerInfoVisible = false;
-            }
-
-            state.targetSpanText = summary.target || "";
-            state.releaseNameText = summary.release || "";
-            state.releaseNameLink = summary.releaseUrl || "#";
-            state.releaseDateText = summary.date || "";
-            state.targetMCUText = summary.mcu || "";
-
-            state.cloudTargetInfoVisible = !!summary.cloudBuild;
-        };
-
-        const loadFailed = () => {
-            const message = $t("firmwareFlasherFailedToLoadOnlineFirmware");
-            state.progressLabelText = message;
-            state.progressLabelClass = "invalid";
-            gui_log(message);
-            enableLoadRemoteFileButton(true);
-        };
-
-        const normalizeSelectValue = (value: string) => (value === "" ? null : value);
-
-        const buildOptionsList = (
-            optionKey: "radioProtocols" | "telemetryProtocols" | "osdProtocols" | "options" | "motorProtocols",
-            options: ApiBuildOption[],
-        ) => {
-            // Updated for Vue-based selects - just update state
-            if (optionKey === "radioProtocols") {
-                state.radioProtocolOptions = options.map((option) => ({
-                    value: option.value,
-                    label: option.name,
-                    includesTelemetry: option.includesTelemetry,
-                }));
-            } else if (optionKey === "telemetryProtocols") {
-                state.telemetryProtocolOptions = options.map((option) => ({
-                    ...option,
-                    value: normalizeSelectValue(option.value),
-                    label: option.name,
-                }));
-            } else if (optionKey === "osdProtocols") {
-                state.osdProtocolOptions = options.map((option) => ({
-                    ...option,
-                    value: normalizeSelectValue(option.value),
-                    label: option.name,
-                }));
-            } else if (optionKey === "options") {
-                state.optionsListOptions = options.map((option) => ({
-                    ...option,
-                    label: option.name,
-                }));
-            } else if (optionKey === "motorProtocols") {
-                state.motorProtocolOptions = options.map((option) => ({
-                    ...option,
-                    value: normalizeSelectValue(option.value),
-                    label: option.name,
-                }));
-            }
-        };
-
-        const toggleTelemetryProtocolInfo = () => {
-            const radioOption = state.radioProtocolOptions.find(
-                (option) => option.value === state.selectedRadioProtocol,
-            );
-            const hasTelemetryEnabledByDefault = radioOption?.includesTelemetry === true;
-
-            state.telemetryProtocolDisabled = hasTelemetryEnabledByDefault;
-
-            if (hasTelemetryEnabledByDefault) {
-                // Check if "Automatically Included" option already exists
-                let autoIncludedOption = state.telemetryProtocolOptions.find((option) => option.value === "-1");
-
-                if (!autoIncludedOption) {
-                    // Add the "Automatically Included" option at the beginning
-                    autoIncludedOption = {
-                        value: "-1",
-                        name: $t("firmwareFlasherOptionLabelTelemetryProtocolIncluded"),
-                        label: $t("firmwareFlasherOptionLabelTelemetryProtocolIncluded"),
-                    };
-                    state.telemetryProtocolOptions.unshift(autoIncludedOption);
-                } else {
-                    // Update the existing option text
-                    autoIncludedOption.name = $t("firmwareFlasherOptionLabelTelemetryProtocolIncluded");
-                    autoIncludedOption.label = autoIncludedOption.name;
-                }
-
-                state.selectedTelemetryProtocol = autoIncludedOption.value;
-            } else {
-                // Remove the "Automatically Included" option if it exists
-                const autoIncludedIndex = state.telemetryProtocolOptions.findIndex((option) => option.value === "-1");
-                if (autoIncludedIndex !== -1) {
-                    state.telemetryProtocolOptions.splice(autoIncludedIndex, 1);
-
-                    // If the current selection was "Automatically Included", select the default option
-                    if (state.selectedTelemetryProtocol === "-1") {
-                        const defaultTelemetryProtocol = state.telemetryProtocolOptions.find(
-                            (option) => option.default === true,
-                        );
-                        state.selectedTelemetryProtocol =
-                            defaultTelemetryProtocol?.value || state.telemetryProtocolOptions[0]?.value;
-                    }
-                }
-            }
-        };
-
-        const updateOsdProtocolColor = () => {
-            const v = state.selectedOsdProtocol;
-            state.osdProtocolNeedsAttention = v === "" || v === undefined || v === null;
-        };
-
-        const preselectRadioProtocolFromStorage = () => {
-            const storedRadioProtocol = getConfig<string | undefined>("ffRadioProtocol").ffRadioProtocol;
-            if (storedRadioProtocol) {
-                const valueExistsInSelect = state.radioProtocolOptions.some(
-                    (option) => option.value === storedRadioProtocol,
-                );
-                if (valueExistsInSelect) {
-                    state.selectedRadioProtocol = storedRadioProtocol;
-                }
-            }
-        };
-
-        const buildOptions = (data: BuildOptionsResponse | null | undefined) => {
-            if (!data) {
-                return;
-            }
-
-            // extract osd protocols from general options and add to osdProtocols
-            const cloudBuildOptions = fcStore.config.buildOptions || [];
-            state.cloudBuildOptions = cloudBuildOptions;
-
-            // Mark all options as default if they're in cloudBuildOptions
-            data.radioProtocols = data.radioProtocols.map((option) => {
-                option.default = option.default || cloudBuildOptions.includes(option.value);
-                return option;
-            });
-
-            data.telemetryProtocols = data.telemetryProtocols.map((option) => {
-                option.default = option.default || cloudBuildOptions.includes(option.value);
-                return option;
-            });
-
-            data.motorProtocols = data.motorProtocols.map((option) => {
-                option.default = option.default || cloudBuildOptions.includes(option.value);
-                return option;
-            });
-
-            data.generalOptions = data.generalOptions.map((option) => {
-                // If using autodetect (cloudBuildOptions set), only mark as default if present in cloudBuildOptions
-                option.default =
-                    cloudBuildOptions.length > 0 ? cloudBuildOptions.includes(option.value) : option.default || false;
-                return option;
-            });
-
-            const osdProtocols = data.generalOptions
-                .filter((option) => option.group === "OSD")
-                .map((option) => {
-                    // The API sends groupedName on every OSD option; fall back to its name, not to undefined.
-                    option.name = option.groupedName ?? option.name;
-                    option.default = cloudBuildOptions.includes(option.value);
-                    return option;
-                });
-            data.osdProtocols = osdProtocols;
-
-            // add None option to osdProtocols as first option
-            osdProtocols.unshift({ name: "None", value: "" });
-
-            // remove osdProtocols from generalOptions
-            data.generalOptions = data.generalOptions.filter((option) => !option.group);
-
-            buildOptionsList("radioProtocols", data.radioProtocols);
-            buildOptionsList("telemetryProtocols", data.telemetryProtocols);
-            buildOptionsList("osdProtocols", osdProtocols);
-            buildOptionsList("options", data.generalOptions);
-            buildOptionsList("motorProtocols", data.motorProtocols);
-
-            // Preselect options where default === true (same item references as optionsListOptions for USelectMenu)
-            state.selectedOptions = state.optionsListOptions.filter((option) => option.default === true);
-
-            // Preselect radio protocol with default === true (USelect model is option value, not the full object)
-            const defaultRadioProtocol = data.radioProtocols.find((option) => option.default === true);
-            if (defaultRadioProtocol) {
-                state.selectedRadioProtocol = defaultRadioProtocol.value;
-            }
-
-            // Preselect telemetry protocol with default === true
-            const defaultTelemetryProtocol = data.telemetryProtocols.find((option) => option.default === true);
-            if (defaultTelemetryProtocol) {
-                state.selectedTelemetryProtocol = normalizeSelectValue(defaultTelemetryProtocol.value);
-            }
-
-            // Preselect OSD protocol with default === true
-            const defaultOsdProtocol = osdProtocols.find((option) => option.default === true);
-            if (defaultOsdProtocol) {
-                state.selectedOsdProtocol = normalizeSelectValue(defaultOsdProtocol.value);
-            }
-
-            // Preselect motor protocol with default === true (USelect model is option value)
-            const defaultMotorProtocol = data.motorProtocols.find((option) => option.default === true);
-            if (defaultMotorProtocol) {
-                state.selectedMotorProtocol = normalizeSelectValue(defaultMotorProtocol.value);
-            }
-
-            // Initialize OSD protocol color state
-            updateOsdProtocolColor();
-
-            if (!validateBuildKey()) {
-                preselectRadioProtocolFromStorage();
-            }
-
-            toggleTelemetryProtocolInfo();
-        };
-
-        // Build types configuration
-        const buildTypes: { tag: string }[] = [
-            {
-                tag: "firmwareFlasherOptionLabelShowReleases",
-            },
-            {
-                tag: "firmwareFlasherOptionLabelShowAllReleases",
-            },
-            {
-                tag: "firmwareFlasherOptionLabelShowDevelopmentReleases",
-            },
-        ];
-
-        const buildTypesToShow = reactive<{ tag: string }[]>([]);
-
-        const buildBuildTypeOptionsList = () => {
-            // Update state with build type options
-            // Every build type has a tag; the old `title` fallback had no source.
-            state.buildTypeOptions = buildTypesToShow.map(({ tag }, index) => ({
-                value: index,
-                label: $t(tag),
-            }));
-        };
-
-        const sortReleases = (a: FirmwareRelease, b: FirmwareRelease) => {
-            return -semver.compareBuild(a.release, b.release);
-        };
-
-        // Initialize UI setup on mount
-        const setupUIHandlers = async () => {
-            // Setup expert mode toggle
-            const expertMode = getConfig<boolean>("expertMode").expertMode;
-            state.expertMode = expertMode;
-
-            // Initialize build types based on expert mode
-            if (state.expertMode) {
-                buildTypesToShow.splice(0, buildTypesToShow.length, ...buildTypes);
-            } else {
-                buildTypesToShow.splice(0, buildTypesToShow.length, ...buildTypes.slice(0, 2));
-            }
-            buildBuildTypeOptionsList();
-
-            // Setup erase chip setting
-            let result = getConfig<boolean>("erase_chip");
-            state.eraseChip = result.erase_chip;
-
-            // Setup development releases
-            result = getConfig<boolean>("show_development_releases");
-            state.showDevelopmentReleases = result.show_development_releases;
-            state.buildTypeRowVisible = state.showDevelopmentReleases;
+        // Initialize UI setup on mount (TrueGlide: no board / build selection, nothing loaded from the build API)
+        const setupUIHandlers = () => {
+            // TrueGlide (audit du 08/11/2026) : jamais repris d'une ouverture précédente, toujours non au départ
+            state.eraseChip = initialEraseChip(setConfig);
 
             // Setup no reboot setting
-            result = getConfig<boolean>("no_reboot_sequence");
-            state.noRebootSequence = result.no_reboot_sequence;
+            state.noRebootSequence = getConfig<boolean>("no_reboot_sequence").no_reboot_sequence;
             state.flashOnConnectWrapperVisible = state.noRebootSequence;
 
             // Setup manual baud rate
-            result = getConfig<boolean>("flash_manual_baud");
-            state.flashManualBaud = result.flash_manual_baud;
-
+            state.flashManualBaud = getConfig<boolean>("flash_manual_baud").flash_manual_baud;
             state.flashManualBaudRate = getConfig<number>("flash_manual_baud_rate").flash_manual_baud_rate || 256000;
-
-            // Setup expert options visibility
-            state.expertOptionsVisible = state.expertMode;
-
-            // Restore selected build type and trigger initial load
-            const selectedBuildType = getConfig<number>("selected_build_type").selected_build_type || 0;
-            state.selectedBuildType = selectedBuildType;
 
             flashingMessage($t("firmwareFlasherLoadFirmwareFile"), FLASH_MESSAGE_TYPES.NEUTRAL);
 
             updateDfuExitButtonState();
-
-            await onBuildTypeChange();
-
-            if (boardSelection.state.selectedBoard && boardSelection.state.selectedBoard !== "0") {
-                await onBoardChange();
-            }
-        };
-
-        const selectFirmware = async (release: string | FirmwareVersionOption | undefined) => {
-            // Extract release string from object if needed
-            const releaseStr = typeof release === "string" ? release : release?.release;
-
-            if (!state.localFirmwareLoaded) {
-                enableFlashButton(false);
-                clearLoadedFirmwareInfo();
-                flashingMessage($t("firmwareFlasherLoadFirmwareFile"), FLASH_MESSAGE_TYPES.NEUTRAL);
-                if (firmwareFlashing.getParsedHex()?.bytes_total) {
-                    // Changing the board triggers a version change, so we need only dump it here.
-                    firmwareFlashing.clearFirmwareState();
-                }
-            }
-
-            const target = boardSelection.state.selectedBoard;
-
-            const loadCommitsForUnstableRelease = async (detail: TargetDetail) => {
-                const commits = await buildApi.loadCommits(detail.release);
-                if (commits) {
-                    state.commitOptions = commits.map((commit: { message: string; sha: string }) => ({
-                        label: commit.message.split("\n")[0],
-                        value: commit.sha,
-                    }));
-                }
-                state.commitSelectionVisible = true;
-            };
-
-            const handleCloudBuildConfiguration = async (detail: TargetDetail) => {
-                const expertMode = state.expertMode;
-                if (expertMode && detail.releaseType === "Unstable") {
-                    await loadCommitsForUnstableRelease(detail);
-                } else {
-                    state.commitSelectionVisible = false;
-                }
-
-                state.expertOptionsVisible = expertMode;
-                // Reset core build mode when switching to a new cloud build target
-                state.coreBuildMode = false;
-            };
-
-            const loadTargetDetail = async (detail: TargetDetail | null | undefined) => {
-                if (!detail) {
-                    enableLoadRemoteFileButton(false);
-                    return;
-                }
-
-                state.targetDetail = detail;
-
-                if (detail.cloudBuild === true) {
-                    await handleCloudBuildConfiguration(detail);
-                }
-
-                if (detail.configuration && !state.isConfigLocal) {
-                    setBoardConfig(detail.configuration);
-                }
-
-                enableLoadRemoteFileButton(true);
-                enableLoadFileButton(true);
-            };
-
-            // With no board or release there is nothing to ask the build server for. The requests
-            // used to go out anyway, as ".../undefined", and their 404s ended in the same state.
-            if (!target || !releaseStr) {
-                await loadTargetDetail(null);
-                return;
-            }
-
-            try {
-                const targetDetail = await buildApi.loadTarget(target, releaseStr);
-                await loadTargetDetail(targetDetail);
-
-                // Show release notes after loading target detail
-                if (targetDetail) {
-                    showReleaseNotes(targetDetail);
-                }
-            } catch (error) {
-                console.error("Failed to load target:", error);
-                loadFailed();
-                updateTargetQualification(null);
-                return;
-            }
-
-            try {
-                // validateBuildKey() already requires a 32-character key; the local check narrows it.
-                const buildKey = cloudBuild.state.cloudBuildKey;
-                if (buildKey && validateBuildKey()) {
-                    const options = await buildApi.loadOptionsByBuildKey(releaseStr, buildKey);
-                    if (options) {
-                        buildOptions(options);
-                        return;
-                    }
-                }
-                const options = await buildApi.loadOptions(releaseStr);
-                buildOptions(options);
-            } catch (error) {
-                console.error("Failed to load build options:", error);
-                return;
-            }
-        };
-
-        const populateReleases = async (target: { target: string; releases: FirmwareRelease[] }) => {
-            const releases = target.releases;
-            if (releases && releases.length > 0) {
-                const build_type = state.selectedBuildType || 0;
-
-                const filteredReleases = releases
-                    .sort(sortReleases)
-                    .filter((r) => !r.withdrawn)
-                    .filter((r) => {
-                        return (
-                            (r.type === "Unstable" && build_type > 1) ||
-                            (r.type === "ReleaseCandidate" && build_type > 0) ||
-                            r.type === "Stable"
-                        );
-                    })
-                    // Drop `type`: USelect reads an item's `type` as label / separator / item.
-                    .map(({ type: _type, ...release }) => ({
-                        ...release,
-                        label: `${release.release} [${release.label}]`,
-                    }));
-
-                boardSelection.state.firmwareVersionOptions = filteredReleases;
-
-                // Assume flashing latest, so default to it.
-                if (filteredReleases.length > 0) {
-                    boardSelection.state.selectedFirmwareVersion = filteredReleases[0].release;
-                    await selectFirmware(boardSelection.state.selectedFirmwareVersion);
-                } else {
-                    boardSelection.state.selectedFirmwareVersion = "";
-                }
-            } else {
-                boardSelection.state.firmwareVersionOptions = [];
-                boardSelection.state.selectedFirmwareVersion = "";
-            }
         };
 
         const saveFirmware = async () => {
@@ -962,7 +521,8 @@ export default defineComponent({
         const setupEventBusListeners = () => {
             const { detectedUsbDevice, onDeviceRemoved } = firmwareFlashing.setupFlashingEventListeners({
                 getFlashOnConnect: () => state.flashOnConnect,
-                onBoardChange,
+                // TrueGlide: no online board selection, nothing to reset on the board side
+                onBoardChange: async () => {},
                 clearBufferedFirmware,
                 updateDfuExitButtonState,
                 initiateFlashing,
@@ -976,23 +536,19 @@ export default defineComponent({
             eventListenerRefs = { detectedUsbDevice, onDeviceRemoved };
         };
 
-        onMounted(async () => {
+        onMounted(() => {
             navigationStore.activeTab = "firmware_flasher";
 
             // Reset state on tab initialization
-            activeFlasherStep.value = "board-build";
-            boardSelection.resetBoardSelection();
-            cloudBuild.resetCloudBuildState();
             firmwareFlashing.clearFirmwareState();
-            state.cloudBuildOptions = null;
             state.localFirmwareLoaded = false;
             state.isConfigLocal = false;
-            state.customDefinesTags = [];
             state.lastFlashResultText = "";
             state.lastFlashResultClass = "";
+            clearLoadedFirmwareInfo();
 
             // Setup UI handlers and event bus listeners
-            await setupUIHandlers();
+            setupUIHandlers();
             setupEventBusListeners();
 
             // Localize content
@@ -1016,9 +572,6 @@ export default defineComponent({
                 clearInterval(dfuMonitorInterval);
                 dfuMonitorInterval = null;
             }
-
-            // Cleanup cloud build polling
-            cloudBuild.cleanup();
         });
 
         const cleanup = (callback?: () => void) => {
@@ -1064,12 +617,8 @@ export default defineComponent({
         };
 
         // Flashing methods
+        // Flashing methods
         const startFlashing = () => {
-            const selectedBoardTarget = boardSelection.state.selectedBoard;
-
-            // Pause sponsor during flashing
-            sponsorTile.value?.pause();
-
             firmwareFlashing.startFlashing({
                 config: state.config,
                 clearBoardConfig,
@@ -1081,9 +630,10 @@ export default defineComponent({
                 filename: state.filename,
                 resetFlashingState,
                 requestDfuPermission,
-                // Board verification options
-                selectedBoard: selectedBoardTarget ?? undefined,
-                localFirmwareLoaded: state.localFirmwareLoaded,
+                // TrueGlide : quand le nom du fichier donne la carte, le protocole série la compare à la carte lue par
+                // MSP juste avant le redémarrage (dialogue de vérification) ; sinon pas de carte à vérifier.
+                selectedBoard: state.tfFirmwareCheck?.board ?? undefined,
+                localFirmwareLoaded: !state.tfFirmwareCheck?.board,
                 showDialogVerifyBoard,
                 // UI callbacks
                 setFlashOnConnect: (value) => {
@@ -1128,118 +678,13 @@ export default defineComponent({
             });
         };
 
-        const checkShowAcknowledgementDialog = async () => {
-            const DAY_MS = 86400 * 1000;
-            const storageTag = "lastDevelopmentWarningTimestamp";
-
-            function setAcknowledgementTimestamp() {
-                const storageObj: Record<string, number> = {};
-                storageObj[storageTag] = Date.now();
-                setStorage(storageObj);
-            }
-
-            const lastWarning = getStorage<number>(storageTag)[storageTag];
-            if (!lastWarning || Date.now() - lastWarning > DAY_MS) {
-                await showAcknowledgementDialog(setAcknowledgementTimestamp);
-            } else {
-                startFlashing();
-            }
-        };
-
-        const showAcknowledgementDialog = async (acknowledgementCallback: () => void) => {
-            unstableFirmwareAcknowledgementCallback.value = acknowledgementCallback;
-            unstableFirmwareOpen.value = true;
-        };
-
         const initiateFlashing = async () => {
-            const isUnstableFirmware =
-                state.developmentFirmwareLoaded || state.targetDetail?.releaseType === "Unstable";
-
-            if (isUnstableFirmware) {
-                await checkShowAcknowledgementDialog();
-            } else {
-                startFlashing();
+            // TrueGlide: "flash once connected" path: the confirmation may not have been given yet
+            if (!(await confirmNonTrueGlideFirmware())) {
+                resetFlashingState();
+                return;
             }
-        };
-
-        // Remote build and firmware loading
-        const enforceOSDSelection = async () => {
-            // Skip OSD selection enforcement in core build mode
-            if (state.coreBuildMode) {
-                return true;
-            }
-
-            const selectedRelease = boardSelection.state.selectedFirmwareVersion || "";
-            const selectedFirmware = boardSelection.state.firmwareVersionOptions?.find(
-                (option) => option.release === selectedRelease,
-            );
-            const versionText = selectedFirmware?.release ?? selectedRelease;
-
-            // Skip OSD selection enforcement for firmware versions 4.3.x
-            if (typeof versionText === "string" && versionText.startsWith("4.3.")) {
-                return true;
-            }
-
-            const osd = state.selectedOsdProtocol;
-            if (osd === "" || osd === undefined || osd === null) {
-                return dialog.showYesNo(
-                    $t("firmwareFlasherOSDProtocolNotSelected"),
-                    $t("firmwareFlasherOSDProtocolNotSelectedDescription"),
-                    {
-                        yesText: $t("firmwareFlasherOSDProtocolNotSelectedContinue"),
-                        noText: $t("firmwareFlasherOSDProtocolSelect"),
-                    },
-                );
-            } else {
-                return true;
-            }
-        };
-
-        const requestCloudBuild = async (targetDetail: TargetDetail) => {
-            const additionalParams = {
-                coreBuildMode: state.coreBuildMode,
-                selectedRadioProtocol: state.selectedRadioProtocol,
-                selectedTelemetryProtocol: state.selectedTelemetryProtocol,
-                selectedOptions: state.selectedOptions,
-                selectedOsdProtocol: state.selectedOsdProtocol,
-                selectedMotorProtocol: state.selectedMotorProtocol,
-                expertMode: state.expertMode,
-                selectedCommit: state.selectedCommit?.value,
-                customDefinesTags: state.customDefinesTags,
-                isConfigLocal: state.isConfigLocal,
-            };
-
-            const response = await cloudBuild.requestCloudBuild(targetDetail, additionalParams);
-            if (response) {
-                // The caller passes state.targetDetail itself, so this writes the same object.
-                targetDetail.file = response.file;
-            }
-        };
-
-        const commitPendingCustomDefines = () => {
-            const input = document.querySelector<HTMLInputElement>("#customDefinesInfo input");
-            const tags = input?.value?.trim().split(/\s+/).filter(Boolean) ?? [];
-
-            if (tags.length > 0) {
-                state.customDefinesTags = [...new Set([...state.customDefinesTags, ...tags])];
-            }
-        };
-
-        const processFile = async (data: FirmwareData, key: string) => {
-            const ext = getExtension(key);
-            const result = await firmwareFlashing.processFirmware(data, ext, {
-                enableFlashButton,
-                enableLoadRemoteFileButton,
-                showLoadedFirmware,
-                key,
-            });
-
-            if (result) {
-                state.firmware_type = result.firmwareType;
-            }
-
-            enableLoadRemoteFileButton(true);
-            return !!result;
+            startFlashing();
         };
 
         // Initialize firmware flashing composable
@@ -1256,160 +701,6 @@ export default defineComponent({
             return !!parsedHex && hasCustomDefaultsArea(parsedHex);
         });
 
-        // Initialize cloud build composable
-        const cloudBuild = useCloudBuild({
-            buildApi,
-            $t,
-            setBoardConfig,
-            processFile,
-            flashingMessage,
-            enableLoadRemoteFileButton,
-            FLASH_MESSAGE_TYPES,
-        });
-
-        // Initialize board selection composable
-        const boardSelection = useBoardSelection({
-            buildApi,
-            $t,
-            updateTargetQualification,
-            getSupportUrlForTarget,
-            populateReleases,
-            enableLoadRemoteFileButton,
-            flashingMessage,
-            flashProgress,
-            FLASH_MESSAGE_TYPES,
-            getSelectedBuildType: () => Number.parseInt(String(state.selectedBuildType), 10),
-            logHead,
-        });
-        provide(BOARD_SELECTION, boardSelection);
-
-        // Wrapper functions to handle state updates from composable
-        const onBuildTypeChange = async () => {
-            await boardSelection.onBuildTypeChange();
-        };
-
-        const onBoardChange = async () => {
-            const result = await boardSelection.onBoardChange();
-            if (result) {
-                state.targetSupportUrl = result.targetSupportUrl;
-            }
-        };
-
-        const handleDetectBoard = () => {
-            boardSelection.handleDetectBoard();
-        };
-
-        const onFirmwareVersionChange = async () => {
-            await selectFirmware(boardSelection.state.selectedFirmwareVersion);
-        };
-
-        const onRadioProtocolChange = (value: string) => {
-            state.selectedRadioProtocol = value;
-            toggleTelemetryProtocolInfo();
-            if (state.cloudBuildOptions) {
-                setConfig({ ffRadioProtocol: value });
-            }
-        };
-
-        const onTelemetryProtocolChange = (value: string | null) => {
-            state.selectedTelemetryProtocol = value;
-        };
-
-        const onOsdProtocolChange = (value: string | null) => {
-            state.selectedOsdProtocol = value;
-            updateOsdProtocolColor();
-        };
-
-        const onMotorProtocolChange = (value: string | null) => {
-            state.selectedMotorProtocol = value;
-        };
-
-        const onOptionsChange = (value: BuildOption[]) => {
-            state.selectedOptions = Array.isArray(value) ? value : [];
-        };
-
-        const removeSelectedBuildOption = (option: BuildOption) => {
-            const key = option?.value;
-            state.selectedOptions = state.selectedOptions.filter((o) => o.value !== key);
-        };
-
-        const onCommitChange = (value: CommitOption) => {
-            state.selectedCommit = value;
-        };
-
-        /** USelectMenu @create: add PR #, commit SHA, or branch string not in the loaded list */
-        const onCommitCreate = (...args: unknown[]) => {
-            const raw =
-                args.find((a) => typeof a === "string") ??
-                (typeof args[args.length - 1] === "string" ? args[args.length - 1] : "");
-            const formattedValue = String(raw ?? "").trim();
-            if (!formattedValue) {
-                return;
-            }
-
-            const prMatch = formattedValue.match(/^#?(\d+)$/);
-            let newOption: CommitOption;
-            if (prMatch) {
-                newOption = {
-                    label: `PR #${prMatch[1]}`,
-                    value: `pull/${prMatch[1]}/head`,
-                };
-            } else {
-                newOption = {
-                    label: formattedValue,
-                    value: formattedValue,
-                };
-            }
-
-            if (!state.commitOptions.some((o) => o.value === newOption.value)) {
-                state.commitOptions.push(newOption);
-            }
-            state.selectedCommit = newOption;
-        };
-
-        // UI State change handlers
-        const handleExpertModeChange = () => {
-            applyExpertMode(state.expertMode);
-            state.expertOptionsVisible = state.expertMode;
-
-            // Update build types based on expert mode
-            if (state.expertMode) {
-                buildTypesToShow.splice(0, buildTypesToShow.length, ...buildTypes);
-            } else {
-                buildTypesToShow.splice(0, buildTypesToShow.length, ...buildTypes.slice(0, 2));
-            }
-            buildBuildTypeOptionsList();
-            state.selectedBuildType = 0;
-        };
-
-        const handleShowDevelopmentReleasesChange = async () => {
-            setConfig({ show_development_releases: state.showDevelopmentReleases });
-            state.buildTypeRowVisible = state.showDevelopmentReleases;
-
-            // When hiding release candidates/development builds, force Release list and default to first option
-            if (!state.buildTypeRowVisible && state.selectedBuildType > 0) {
-                state.selectedBuildType = 0;
-                setConfig({ selected_build_type: 0 });
-
-                const boardTarget = boardSelection.state.selectedBoard;
-
-                if (boardTarget) {
-                    try {
-                        const targetReleases = await requireTargetReleases(buildApi, boardTarget);
-                        await populateReleases({ target: boardTarget, releases: targetReleases.releases });
-                    } catch (error) {
-                        console.error(
-                            `${logHead} Failed to load target releases when hiding development releases:`,
-                            error,
-                        );
-                    }
-                } else {
-                    boardSelection.state.firmwareVersionOptions = [];
-                    boardSelection.state.selectedFirmwareVersion = "";
-                }
-            }
-        };
-
         const handleNoRebootChange = () => {
             setConfig({ no_reboot_sequence: state.noRebootSequence });
             state.flashOnConnectWrapperVisible = state.noRebootSequence;
@@ -1418,9 +709,8 @@ export default defineComponent({
             }
         };
 
-        const handleEraseChipChange = () => {
-            setConfig({ erase_chip: state.eraseChip });
-        };
+        // TrueGlide (audit du 08/11/2026) : le choix vaut pour cette ouverture de l'onglet seulement (pas mémorisé)
+        const handleEraseChipChange = () => {};
 
         const handleFlashManualBaudChange = () => {
             setConfig({ flash_manual_baud: state.flashManualBaud });
@@ -1444,9 +734,20 @@ export default defineComponent({
         };
 
         const handleFlashFirmware = async () => {
-            if (state.flashButtonDisabled || activeFlasherStep.value !== "flash") {
+            if (state.flashButtonDisabled) {
                 return;
             }
+
+            // TrueGlide: file that does not look like a TrueGlide firmware: explicit confirmation before any flash
+            if (!(await confirmNonTrueGlideFirmware())) {
+                return;
+            }
+
+            // TrueGlide (audit du 08/11/2026) : effacement complet actif -> confirmation (tous les réglages effacés)
+            if (!confirmEraseBeforeFlash(state.eraseChip, () => globalThis.confirm($t("tfFlasherEraseConfirm")))) {
+                return;
+            }
+            flashedWithErase = state.eraseChip;
 
             // Reset any previous backup cache before starting a new flash
             resetLastBackupData();
@@ -1458,7 +759,6 @@ export default defineComponent({
             state.restoreCompleted = false;
             state.flashingInProgress = true;
             connectionStore.flashingInProgress = true;
-            activeFlasherStep.value = "flash";
             await nextTick();
 
             const options = {
@@ -1491,58 +791,25 @@ export default defineComponent({
             }
         };
 
-        const handleLoadRemoteFile = async () => {
-            if (state.loadRemoteButtonDisabled || !boardSelection.state.selectedBoard) {
-                return;
-            }
-
-            const shouldContinue = await enforceOSDSelection();
-            if (!shouldContinue) {
-                return;
-            }
-
-            enableFlashButton(false);
-            enableLoadRemoteFileButton(false);
-
-            state.localFirmwareLoaded = false;
-            clearLoadedFirmwareInfo();
-            const buildType = state.selectedBuildType;
-            state.developmentFirmwareLoaded = buildType > 1;
-
-            if (!boardSelection.state.selectedFirmwareVersion || boardSelection.state.selectedFirmwareVersion === "0") {
-                gui_log($t("firmwareFlasherNoFirmwareSelected"));
-                enableLoadRemoteFileButton(true);
-                return;
-            }
-
-            if (state.targetDetail) {
-                commitPendingCustomDefines();
-                activeFlasherStep.value = "flash";
-                await nextTick();
-                flashingMessage($t("firmwareFlasherButtonDownloading"), FLASH_MESSAGE_TYPES.NEUTRAL);
-                showReleaseNotes(state.targetDetail);
-                await requestCloudBuild(state.targetDetail);
-            } else {
-                flashingMessage($t("firmwareFlasherFailedToLoadOnlineFirmware"), FLASH_MESSAGE_TYPES.NEUTRAL);
-                i18n.localizePage();
-                enableLoadRemoteFileButton(true);
-            }
-        };
-
         const processFirmwareFile = async (file: PickedFile, extension: string, data: FirmwareData) => {
             state.localFirmwareLoaded = true;
             const result = await firmwareFlashing.processFirmware(data, extension, {
                 enableFlashButton,
-                enableLoadRemoteFileButton: () => {}, // Don't enable remote button for local files
+                enableLoadRemoteFileButton,
                 showLoadedFirmware,
                 key: file.name,
                 isLocalFile: true,
             });
             if (result) {
                 state.firmware_type = result.firmwareType;
-                cloudBuild.clearCommitInfo();
             }
             enableLoadFileButton(true);
+        };
+
+        // TrueGlide: firmware downloaded and checked by the TrueGlide online update, loaded like a local file
+        const handleOnlineFirmware = async ({ name, text }: { name: string; text: string }) => {
+            enableFlashButton(false);
+            await processFirmwareFile({ name }, "hex", text);
         };
 
         const processConfigFile = (file: PickedFile, data: string) => {
@@ -1574,25 +841,24 @@ export default defineComponent({
             }
         };
 
+        // TrueGlide: local loading of a TrueGlide firmware (.hex), always possible without Internet
         const handleLoadFile = async () => {
             if (state.loadFileButtonDisabled) {
                 return;
             }
 
             enableFlashButton(false);
-            enableLoadRemoteFileButton(false);
             enableLoadFileButton(false);
-            state.developmentFirmwareLoaded = false;
 
             try {
                 const file = await FileSystem.pickOpenFile(
-                    $t("fileSystemPickerFirmwareFiles"),
-                    [".hex", ".uf2", ".bin"],
+                    $t("tfFlasherPickerFirmwareFiles"),
+                    [".hex"],
                     "firmware-file",
                 );
 
                 if (!file) {
-                    enableLoadRemoteFileButton(true);
+                    enableFlashButton(!!firmwareFlashing.getParsedHex());
                     enableLoadFileButton(true);
                     return;
                 }
@@ -1611,33 +877,8 @@ export default defineComponent({
                 }
             } catch (error) {
                 console.error("Error reading file:", error);
-                enableLoadRemoteFileButton(true);
                 enableLoadFileButton(true);
             }
-        };
-
-        const handleUnstableFirmwareFlash = () => {
-            if (!state.dialogUnstableFirmwareAcknowledgementCheckbox) {
-                return;
-            }
-
-            unstableFirmwareOpen.value = false;
-
-            const acknowledgementCallback = unstableFirmwareAcknowledgementCallback.value;
-            state.dialogUnstableFirmwareAcknowledgementCheckbox = false;
-            unstableFirmwareAcknowledgementCallback.value = null;
-
-            if (acknowledgementCallback) {
-                acknowledgementCallback();
-            }
-
-            startFlashing();
-        };
-
-        const handleUnstableFirmwareCancel = () => {
-            state.dialogUnstableFirmwareAcknowledgementCheckbox = false;
-            unstableFirmwareAcknowledgementCallback.value = null;
-            unstableFirmwareOpen.value = false;
         };
 
         const handleVerifyBoardAbort = () => {
@@ -1741,30 +982,12 @@ export default defineComponent({
             }
         };
 
-        const loadFirmwareMenuItems = computed(() => [
-            [
-                {
-                    label: $t("firmwareFlasherButtonLoadOnline"),
-                    icon: "i-lucide-cloud-download",
-                    disabled: state.loadRemoteButtonDisabled || state.flashingInProgress,
-                    onSelect: handleLoadRemoteFile,
-                },
-                {
-                    label: $t("firmwareFlasherButtonLoadLocal"),
-                    icon: "i-lucide-hard-drive-download",
-                    disabled: state.loadFileButtonDisabled || state.flashingInProgress,
-                    onSelect: handleLoadFile,
-                },
-            ],
-        ]);
-
         const flashActionMenuItems = computed(() => {
             const group: DropdownMenuItem[] = [
                 {
                     label: $t("firmwareFlasherFlashFirmware"),
                     icon: "i-lucide-zap",
-                    disabled:
-                        state.flashButtonDisabled || activeFlasherStep.value !== "flash" || state.flashingInProgress,
+                    disabled: state.flashButtonDisabled || state.flashingInProgress,
                     onSelect: handleFlashFirmware,
                 },
                 {
@@ -1800,72 +1023,34 @@ export default defineComponent({
             }
         });
 
-        const subtabItems = computed(() => [
-            { label: $t("firmwareFlasherSubTabBoardBuild"), value: "board-build", icon: "i-lucide-cpu" },
-            { label: $t("firmwareFlasherSubTabFlash"), value: "flash", icon: "i-lucide-zap" },
-        ]);
-
-        const selectSubtab = (subtab: string) => {
-            if (subtabItems.value.some((item) => item.value === subtab)) {
-                activeFlasherStep.value = subtab;
-            }
-        };
-
         // Return all public methods and state
         return {
             state,
             flashRingColor,
             firmwareAcceptsConfig,
-            activeFlasherStep,
-            subtabItems,
-            selectSubtab,
             flashActionMenuItems,
-            loadFirmwareMenuItems,
-            cloudBuild,
-            boardSelection,
             FLASH_MESSAGE_TYPES,
-            // Template refs
-            sponsorTile,
             verifyBoardOpen,
             verifyBoardContentHtml,
-            unstableFirmwareOpen,
             // Functions
             enableFlashButton,
-            enableLoadRemoteFileButton,
             enableLoadFileButton,
             enableDfuExitButton,
             flashingMessage,
             flashProgress,
             resetFlashingState,
-            validateBuildKey,
             startFlashing,
             cleanup,
-            onBuildTypeChange,
-            onBoardChange,
-            onFirmwareVersionChange,
-            onRadioProtocolChange,
-            onTelemetryProtocolChange,
-            onOsdProtocolChange,
-            onMotorProtocolChange,
-            onOptionsChange,
-            removeSelectedBuildOption,
-            onCommitChange,
-            onCommitCreate,
-            handleExpertModeChange,
-            handleShowDevelopmentReleasesChange,
             handleNoRebootChange,
             handleEraseChipChange,
             handleFlashManualBaudChange,
             handleFlashManualBaudRateChange,
             handleExitDfu,
             handleFlashFirmware,
-            handleLoadRemoteFile,
             handleLoadFile,
-            handleDetectBoard,
+            handleOnlineFirmware,
             handleRequestDfuPermission,
             showDfuButton,
-            handleUnstableFirmwareFlash,
-            handleUnstableFirmwareCancel,
             handleVerifyBoardAbort,
             handleVerifyBoardContinue,
             handleRestoreBackup,

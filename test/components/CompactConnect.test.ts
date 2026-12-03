@@ -76,18 +76,27 @@ describe("compact connection control", () => {
         target.remove();
     });
 
-    it("moves the same connection control between the sidebar and floating area when resized", async () => {
-        const button = wrapper.element.querySelector(".test-connect");
-        expect(button).not.toBeNull();
+    // TrueGlide: on desktop the connection control sits in the top bar (with the tools); on phones it floats. There is
+    // always exactly one, rendered where the layout needs it (the connection state lives in the stores).
+    function connectButtons(): Element[] {
+        return [...wrapper.element.querySelectorAll(".test-connect"), ...target.querySelectorAll(".test-connect")];
+    }
+
+    it("puts the single connection control in the top bar, then the floating area when resized", async () => {
+        expect(connectButtons()).toHaveLength(1);
+        expect(wrapper.element.querySelector(".tf-topbar .test-connect")).not.toBeNull();
         expect(target.querySelector(".test-connect")).toBeNull();
 
         compact.value = true;
         await nextTick();
-        expect(target.querySelector(".test-connect")).toBe(button);
+        expect(connectButtons()).toHaveLength(1);
+        expect(target.querySelector(".test-connect")).not.toBeNull();
+        expect(wrapper.element.querySelector(".tf-topbar .test-connect")).toBeNull();
 
         compact.value = false;
         await nextTick();
-        expect(wrapper.element.querySelector(".test-connect")).toBe(button);
+        expect(connectButtons()).toHaveLength(1);
+        expect(wrapper.element.querySelector(".tf-topbar .test-connect")).not.toBeNull();
         expect(target.querySelector(".test-connect")).toBeNull();
     });
 });

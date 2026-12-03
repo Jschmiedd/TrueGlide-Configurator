@@ -957,7 +957,7 @@ import { useFlightWindow } from "@/composables/useFlightWindow";
 import type { LightWindow } from "@/js/utils/flightWindow";
 import { useMapViewport } from "@/composables/useMapViewport";
 import { getNotamStatus, type NotamItem, type NotamStatus } from "@/js/notam/index";
-import { initMap, type MapLayer } from "../../js/utils/map";
+import { initMap, chooseLayer, type MapLayer } from "../../js/utils/map";
 import { fromLonLat } from "ol/proj";
 
 function getWeatherEmoji(weatherCode: number | null): string {
@@ -1560,10 +1560,11 @@ export default defineComponent({
             });
         }
 
-        function setLayer(layerKey: MapLayer) {
+        function setLayer(wanted: MapLayer) {
             if (!mapInstance.value?.layers) {
                 return;
             }
+            const layerKey = chooseLayer(wanted, mapInstance.value) as MapLayer;
             Object.entries(mapInstance.value.layers).forEach(([key, layer]) => {
                 layer.setVisible(key === layerKey);
             });

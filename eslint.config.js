@@ -9,9 +9,17 @@ import noHexColours from "./scripts/eslint/no-hex-colours.mjs";
 
 export default [
     {
-        // Build output has to be ignored globally rather than per-config: a `dist/` left in the
-        // tree otherwise gets linted as source, and minified bundles produce thousands of errors.
-        ignores: ["dist/**", "src/dist/**"],
+        // Vendored blackbox-log-viewer source and assets — keep upstream formatting, not linted
+        // against configurator rules to avoid churn and drift on re-vendor.
+        ignores: [
+            "src/blackbox-viewer/**",
+            "src/js/webworkers/**",
+            "src/js/three.min.js",
+            "studio/**",
+            "simulee/**",
+            "src/dist/**",
+            "dist/**",
+        ],
     },
     {
         files: ["**/*.js", "**/*.ts", "**/*.vue"],
@@ -205,4 +213,27 @@ export default [
     // call inside a ternary branch, so `eslint --fix` and `prettier --write` used to
     // fight over the same lines and `prettier --check` failed on 20 files.
     prettierConfig,
+    {
+        // TrueGlide: its own modules and tabs, written in JavaScript before Betaflight App 2026.12 went
+        // TypeScript-only. Moved to TypeScript later; until then the 2026.12 style rules do not apply to them.
+        files: [
+            "src/js/trueglide/**",
+            "src/js/protocols/OfflineBoardSerial.js",
+            "src/components/trueglide/**",
+            "src/components/tabs/TrueGlide*.vue",
+            "src/components/device-picker/ConnectButton.vue",
+        ],
+        rules: {
+            "no-restricted-syntax": "off",
+            "vue/enforce-style-attribute": "off",
+            "boundaries/dependencies": "off",
+            "@typescript-eslint/no-unused-expressions": "off",
+            "betaflight/no-hex-colours": "off",
+        },
+    },
+    {
+        // TrueGlide tests run under Node (vitest): __dirname and Buffer exist there.
+        files: ["test/js/trueglide_*.test.js"],
+        languageOptions: { globals: { ...globals.node } },
+    },
 ];

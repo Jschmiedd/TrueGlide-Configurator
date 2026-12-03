@@ -45,6 +45,8 @@ import { SHA1 } from "crypto-es";
 import BuildApi from "./BuildApi";
 
 import { serial } from "./serial";
+import { OFFLINE_PATH } from "./protocols/OfflineBoardSerial.js";
+import { isEscTabHoldingPort, requestEscRelease } from "./trueglide/esc_tab.js";
 import { getConnectionState, State as ConnPhase } from "./connection_state";
 import { EventBus } from "../components/eventBus";
 import { ispConnected } from "./utils/connection";
@@ -362,6 +364,9 @@ function prepareDisconnect() {
     tabSwitchCleanup(() => (useNavigationStore().tabSwitchInProgress = false));
 }
 
+// délai de secours de « Déconnecter » quand la carte ne répond plus (ms)
+export const DISCONNECT_FALLBACK_MS = 2000;
+
 function beginDisconnect() {
     console.log(`${logHead} Intentional disconnect (user action / removed device / failed handshake)`);
     prepareDisconnect();
@@ -377,9 +382,23 @@ function beginDisconnect() {
     getConnectionState().concludeReboot(false);
     dropTabAfterReconnect();
 
-    mspHelper?.enableArming(function () {
-        finishClose();
-    });
+    // TrueGlide (29/11/2026) : la carte peut ne plus répondre (redémarrage après « save » dans le CLI, USB tombée
+    // sans événement) : sans réponse à MSP_ARMING_DISABLE, « Déconnecter » restait sans effet. Délai de secours ;
+    // la fermeture ne se fait qu'une fois, même si la réponse arrive après.
+    let closed = false;
+    const close = () => {
+        if (!closed) {
+            closed = true;
+            clearTimeout(fallback);
+            finishClose();
+        }
+    };
+    const fallback = setTimeout(close, DISCONNECT_FALLBACK_MS);
+    if (mspHelper) {
+        mspHelper.enableArming(close);
+    } else {
+        close();
+    }
 }
 
 // Disconnect when the FC is rebooting: identical to beginDisconnect but WITHOUT the
@@ -500,7 +519,10 @@ function beginConnect(selectedDevice: string, automatic: boolean) {
     // Manual/TCP targets (e.g. an ELRS Wi-Fi module) have a longer handshake over a slow AP, so
     // give them a wider window than the enumerated-serial default before the safety net calls
     // the attempt failed.
-    const connectAttemptTimeout = selectedDevice === "manual" ? 20000 : 10000;
+    // TrueGlide: the offline board prepares its simulated board (the board's exact firmware) on the first
+    // connection after a harvest, which takes longer than a port opening.
+    const connectAttemptTimeout =
+        selectedDevice === OFFLINE_PATH ? 180000 : selectedDevice === "manual" ? 20000 : 10000;
     addTimeout(
         "connectAttempt",
         function () {
@@ -557,6 +579,18 @@ function registerCliHotkey() {
 export function connectDisconnect({ automatic = false } = {}) {
     const connectionStore = useConnectionStore();
     if (connectionStore.connectLock) {
+        return;
+    }
+
+    // TrueGlide: the ESC tab holds the USB port; ask it to release it first (refused during an ESC flash)
+    if (useNavigationStore().activeTab === "esc" && isEscTabHoldingPort()) {
+        void requestEscRelease().then((result) => {
+            if (result === "busy") {
+                gui_log(i18n.getMessage("tfEscBusy"));
+            } else {
+                connectDisconnect({ automatic });
+            }
+        });
         return;
     }
 
@@ -621,6 +655,9 @@ function defaultDisplayForTag(tag: string): string {
 // two cannot drift. Deliberately scoped to the steps finishClose adds on top of
 // resetConnection() — it must NOT repeat resetConnection's work (listeners,
 // connectionValid/cli flags, live-data timer, devicePickerDisabled).
+// Close of the USB port in progress (finishClose), or null.
+let portClosing: Promise<unknown> | null = null;
+
 function teardownConnectionUi() {
     const fcStore = useFlightControllerStore();
     MSP.disconnect_cleanup();
@@ -641,7 +678,7 @@ function teardownConnectionUi() {
     // or switchTab silently rejects the disconnected tab.
     const pendingTab = navigationStore.pendingTab;
     navigationStore.pendingTab = null;
-    const target = pendingTab === "firmware_flasher" ? "firmware_flasher" : "landing";
+    const target = pendingTab === "firmware_flasher" || pendingTab === "esc" ? pendingTab : "landing";
 
     // Only unmount when actually leaving the current tab: a repeated teardown (disconnect
     // burst) already sits on the destination, and unmounting there blanks the content
@@ -653,6 +690,16 @@ function teardownConnectionUi() {
         } catch (e) {
             console.warn("unmountVueTab failed:", e);
         }
+    }
+    if (target === "esc" && portClosing) {
+        // open the ESC tab once the port is closed, unless the user has chosen another tab meanwhile
+        const tabBefore = navigationStore.activeTab;
+        void portClosing.then(() => {
+            if (navigationStore.activeTab === tabBefore) {
+                switchTab(target, { mode: "disconnected" });
+            }
+        });
+        return;
     }
     switchTab(target, { mode: "disconnected" });
 }
@@ -667,7 +714,20 @@ function finishClose() {
         (document.getElementById("dialogResetToCustomDefaults") as HTMLDialogElement | null)?.close();
     }
 
-    void serial.disconnect();
+    // TrueGlide (29/11/2026) : the ESC tab opens its own USB connection; it must wait until this one has really
+    // closed the port (WebSerial closes it asynchronously), or it finds the port « already in use ».
+    // A failed close (port already lost after a board reboot) still lets the ESC tab open.
+    let closing: Promise<unknown>;
+    try {
+        closing = Promise.resolve(serial.disconnect());
+    } catch (e) {
+        closing = Promise.reject(e);
+    }
+    portClosing = closing
+        .catch(() => false)
+        .finally(() => {
+            portClosing = null;
+        });
 
     if (connectionStore.virtualMode) {
         onClosed(true);

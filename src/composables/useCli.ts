@@ -23,11 +23,12 @@ import { ref, reactive, nextTick, type Ref } from "vue";
 import { i18n } from "../js/localization";
 import BFClipboard from "../js/Clipboard";
 import { generateFilename } from "../js/utils/generate_filename";
-import BuildApi from "../js/BuildApi";
+import BuildApi, { TRUEGLIDE_NO_BETAFLIGHT_SERVERS } from "../js/BuildApi";
 import CliAutoComplete from "../js/CliAutoComplete";
 import { gui_log } from "../js/gui_log";
 import { serial, type SerialSendResult } from "../js/serial";
 import { reinitializeConnection } from "../js/serial_backend";
+import { getConnectionState } from "../js/connection_state";
 import FileSystem from "../js/FileSystem";
 import { ispConnected } from "../js/utils/connection";
 import { get as getConfig } from "../js/ConfigStorage";
@@ -872,10 +873,17 @@ export function useCli(): Cli {
 
         // `exit` + MSP_REBOOT reboots the FC. Keep tab_switch_in_progress held across the
         // handoff; prepareDisconnect (run on every reboot path) releases it after the disconnect.
-        const rebooting = connectionStore.connectionValid && connectionStore.cliValid && connectionStore.cliActive;
-        if (rebooting) {
+        const cliOpen = connectionStore.connectionValid && connectionStore.cliValid && connectionStore.cliActive;
+        // TrueGlide: on « Déconnecter », only `exit` is sent (the FC reboots by itself) and the
+        // tab switch is released, so the disconnect lands on the home tab instead of leaving the
+        // CLI on screen; no reboot reconnect is started after a disconnect the user asked for.
+        const disconnecting = getConnectionState().intentionalDisconnect;
+        const rebooting = cliOpen && !disconnecting;
+        if (cliOpen) {
             send(getCliCommand("exit\r", cliBuffer), function () {
-                reinitializeConnection();
+                if (!disconnecting) {
+                    reinitializeConnection();
+                }
             });
         }
 
@@ -892,8 +900,9 @@ export function useCli(): Cli {
         // Keeping for reference if needed
     };
 
+    // TrueGlide never contacts Betaflight's build server, so a support upload could not reach anyone: no button
     const isSupportRequestAvailable = () => {
-        return ispConnected();
+        return !TRUEGLIDE_NO_BETAFLIGHT_SERVERS && ispConnected();
     };
 
     return {

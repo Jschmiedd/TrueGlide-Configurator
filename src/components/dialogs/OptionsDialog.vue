@@ -12,9 +12,7 @@
                     <SettingRow :label="$t('meteredConnection')">
                         <USwitch v-model="settings.meteredConnection" size="sm" />
                     </SettingRow>
-                    <SettingRow :label="$t('analyticsOptOut')">
-                        <USwitch v-model="settings.analyticsOptOut" size="sm" />
-                    </SettingRow>
+                    <!-- TrueGlide: no usage statistics are ever sent, so the opt-out switch is not shown -->
                     <SettingRow :label="$t('cliAutoComplete')">
                         <USwitch v-model="settings.cliAutoComplete" size="sm" />
                     </SettingRow>

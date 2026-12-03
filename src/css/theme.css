@@ -11,19 +11,19 @@
 @custom-variant toolbar-disabled (&:where(.content_toolbar *):is(:disabled, [aria-disabled="true"]));
 
 @theme static {
-    /* Extending Tailwind colors with Betaflight primary colors */
+    /* TrueGlide: Talk True FPV lime green (was Betaflight yellow) */
     /* Used for Nuxt UI and referenced further in theme.css */
-    --color-primary-50: #fffeea;
-    --color-primary-100: #fffac5;
-    --color-primary-200: #fff685;
-    --color-primary-300: #ffea46;
-    --color-primary-400: #ffc526;
-    --color-primary-500: #ffbb00;
-    --color-primary-600: #e29000;
-    --color-primary-700: #bb6502;
-    --color-primary-800: #984e08;
-    --color-primary-900: #7c400b;
-    --color-primary-950: #482100;
+    --color-primary-50: #fbffe6;
+    --color-primary-100: #f3ffc2;
+    --color-primary-200: #e6ff85;
+    --color-primary-300: #d6fc47;
+    --color-primary-400: #cdfa1f;
+    --color-primary-500: #c6f700;
+    --color-primary-600: #9fc700;
+    --color-primary-700: #789600;
+    --color-primary-800: #5b7108;
+    --color-primary-900: #4b5d0b;
+    --color-primary-950: #283500;
 
     --color-neutral-850: oklch(23.5% 0 0);
 
@@ -73,10 +73,10 @@ html {
     --primary-900: var(--color-primary-900);
     --primary-950: var(--color-primary-950);
 
-    --primary-transparent-1: rgba(255, 187, 0, 0.1);
-    --primary-transparent-2: rgba(255, 187, 0, 0.2);
-    --primary-transparent-3: rgba(255, 187, 0, 0.3);
-    --primary-transparent-4: rgba(255, 187, 0, 0.4);
+    --primary-transparent-1: rgba(198, 247, 0, 0.1);
+    --primary-transparent-2: rgba(198, 247, 0, 0.2);
+    --primary-transparent-3: rgba(198, 247, 0, 0.3);
+    --primary-transparent-4: rgba(198, 247, 0, 0.4);
 
     --surface-50: hsl(0, 0%, 100%);
     --surface-100: hsl(0, 0%, 98%);
@@ -276,6 +276,13 @@ html {
     --chart-grid-line-color: var(--surface-600);
     --chart-curve-color: var(--error-400);
     --chart-text-color: var(--text);
+}
+
+/* TrueGlide: in light mode the fluorescent lime is unreadable as text on white; use a deeper lime there */
+html:not(.dark) {
+    --primary-500: #6f9500;
+    --primary-600: #6f9500;
+    --ui-primary: #6f9500;
 }
 
 body[data-theme="amber"] {

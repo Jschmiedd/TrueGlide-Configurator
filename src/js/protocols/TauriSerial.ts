@@ -496,7 +496,7 @@ class TauriSerial extends EventTarget {
     getDisplayName(path: string, vendorId: number | undefined, productId: number | undefined): string {
         if (vendorId && productId) {
             const vendorName = vendorIdNames[vendorId] || `VID:${vendorId} PID:${productId}`;
-            return `Betaflight ${vendorName}`;
+            return `TrueGlide ${vendorName}`;
         }
         return path;
     }

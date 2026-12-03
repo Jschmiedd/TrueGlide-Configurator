@@ -70,6 +70,10 @@ class EscDshotCommandQueue {
         this._queue = [];
     }
 
+    isEmpty(): boolean {
+        return this._queue.length === 0;
+    }
+
     private _checkQueue(): void {
         // Entries are always tuples, so `undefined` here means the queue was empty.
         const command = this._queue.shift();

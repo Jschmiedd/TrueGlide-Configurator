@@ -102,6 +102,8 @@ export function checkSetupAnalytics(callback?: (analyticsService: Analytics | nu
     }
 }
 
+const TRUEGLIDE_NO_STATISTICS = true;
+
 export class Analytics {
     private readonly _settings: AnalyticsSettings;
     private readonly _url: string;
@@ -124,7 +126,8 @@ export class Analytics {
     }
 
     send(name: string, properties: unknown) {
-        if (this._optOut) {
+        // TrueGlide: no usage statistics are sent (the endpoint belongs to Betaflight)
+        if (TRUEGLIDE_NO_STATISTICS || this._optOut) {
             return;
         }
 

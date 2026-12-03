@@ -298,6 +298,17 @@ export const OSD_CONSTANTS = {
             text: "osdWarningTextAutopilotAbort",
             desc: "osdWarningAutopilotAbort",
         },
+        // TrueGlide firmware only (after the Betaflight warnings)
+        POWER_GUARD: {
+            name: "POWER_GUARD",
+            text: "osdWarningTextPowerGuard",
+            desc: "osdWarningPowerGuard",
+        },
+        MOTOR_RESTART: {
+            name: "MOTOR_RESTART",
+            text: "osdWarningTextMotorRestart",
+            desc: "osdWarningMotorRestart",
+        },
     },
     FONT_TYPES: [
         { file: "default", name: "osdSetupFontTypeDefault" },

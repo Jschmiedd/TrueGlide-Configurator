@@ -34,7 +34,8 @@ describe("resolveMixerModelFile", () => {
         // Flying Wing / Hex H / octo variants share model:"custom" but are not Custom mmix.
         expect(resolveMixerModelFile(mixerId("Flying Wing"), 1)).toBe("fallback");
         expect(resolveMixerModelFile(mixerId("Hex H"), 6)).toBe("fallback");
-        expect(resolveMixerModelFile(mixerId("Octo X8"), 8)).toBe("fallback");
+        // TrueGlide: an X8 (coaxial quad X) looks like a quad X from above
+        expect(resolveMixerModelFile(mixerId("Octo X8"), 8)).toBe("quad_x");
         expect(resolveMixerModelFile(mixerId("Bicopter"), 2)).toBe("fallback");
     });
 

@@ -314,11 +314,11 @@
         "description": "In the selection of languages, this is the default language of the system or English as fallback."
     },
     "language_ar": {
-        "message": "\u0627\u0644\u0639\u0631\u0628\u064a\u0629",
+        "message": "العربية",
         "description": "Don't translate!!!"
     },
     "language_ca": {
-        "message": "Catal\u00e0",
+        "message": "Català",
         "description": "Don't translate!!!"
     },
     "language_da": {
@@ -334,7 +334,7 @@
         "description": "Don't translate!!!"
     },
     "language_es": {
-        "message": "Espa\u00f1ol",
+        "message": "Español",
         "description": "Don't translate!!!"
     },
     "language_eu": {
@@ -342,7 +342,7 @@
         "description": "Don't translate!!!"
     },
     "language_fr": {
-        "message": "Fran\u00e7ais",
+        "message": "Français",
         "description": "Don't translate!!!"
     },
     "language_gl": {
@@ -350,7 +350,7 @@
         "description": "Don't translate!!!"
     },
     "language_he": {
-        "message": "\u05E2\u05D1\u05E8\u05D9\u05EA",
+        "message": "עברית",
         "description": "Don't translate!!!"
     },
     "language_it": {
@@ -358,19 +358,19 @@
         "description": "Don't translate!!!"
     },
     "language_ja": {
-        "message": "\u65E5\u672C\u8A9E",
+        "message": "日本語",
         "description": "Don't translate!!!"
     },
     "language_ka": {
-        "message": "\u10e5\u10d0\u10e0\u10d7\u10e3\u10da\u10d8",
+        "message": "ქართული",
         "description": "Don't translate!!!"
     },
     "language_kk": {
-        "message": "\u049A\u0430\u0437\u0430\u049B\u0448\u0430",
+        "message": "Қазақша",
         "description": "Don't translate!!!"
     },
     "language_ko": {
-        "message": "\ud55c\uad6d\uc5b4",
+        "message": "한국어",
         "description": "Don't translate!!!"
     },
     "language_nl": {
@@ -378,11 +378,11 @@
         "description": "Don't translate!!!"
     },
     "language_pt": {
-        "message": "Portugu\u00EAs",
+        "message": "Português",
         "description": "Don't translate!!!"
     },
     "language_pt-BR": {
-        "message": "Portugu\u00EAs Brasileiro",
+        "message": "Português Brasileiro",
         "description": "Don't translate!!!"
     },
     "language_pl": {
@@ -390,7 +390,7 @@
         "description": "Don't translate!!!"
     },
     "language_ru": {
-        "message": "\u0420\u0443\u0441\u0441\u043A\u0438\u0439",
+        "message": "Русский",
         "description": "Don't translate!!!"
     },
     "language_sr": {
@@ -398,11 +398,11 @@
         "description": "Don't translate!!!"
     },
     "language_sr-Cyrl": {
-        "message": "\u0421\u0440\u043f\u0441\u043a\u0438 (\u045b\u0438\u0440\u0438\u043b\u0438\u0446\u0430)",
+        "message": "Српски (ћирилица)",
         "description": "Don't translate!!!"
     },
     "language_uk": {
-        "message": "\u0423\u043A\u0440\u0430\u0457\u043D\u0441\u044C\u043A\u0430",
+        "message": "Українська",
         "description": "Don't translate!!!"
     },
     "language_uz": {
@@ -410,11 +410,11 @@
         "description": "Don't translate!!!"
     },
     "language_zh-CN": {
-        "message": "\u7b80\u4f53\u4e2d\u6587",
+        "message": "简体中文",
         "description": "Don't translate!!!"
     },
     "language_zh-TW": {
-        "message": "\u7e41\u9ad4\u4e2d\u6587",
+        "message": "繁體中文",
         "description": "Don't translate!!!"
     },
     "sensorDataFlashNotFound": {
@@ -481,7 +481,7 @@
         "message": "Welcome"
     },
     "tabHelp": {
-        "message": "Documentation & Support"
+        "message": "Memo & Wiki"
     },
     "tabOptions": {
         "message": "Options"
@@ -555,27 +555,55 @@
     "tabPidTuning": {
         "message": "PID Tuning"
     },
-    "tabAutotune": { "message": "Autotune" },
+    "tabAutotune": {
+        "message": "Autotune"
+    },
     "tabBlackboxViewer": {
         "message": "Blackbox Viewer",
         "description": "Navigation sidebar label for the Blackbox log viewer tab"
     },
-    "autotuneImportTitle": { "message": "Blackbox Chirp Analysis" },
-    "autotuneImportButton": { "message": "Import Blackbox Log" },
+    "autotuneImportTitle": {
+        "message": "Blackbox Chirp Analysis"
+    },
+    "autotuneImportButton": {
+        "message": "Import Blackbox Log"
+    },
     "autotuneImportDescription": {
         "message": "Import a blackbox log recorded with debug_mode = CHIRP to analyze frequency response and compute PID recommendations."
     },
-    "autotuneBandwidth": { "message": "Bandwidth" },
-    "autotuneCrossover": { "message": "Gain Crossover" },
-    "autotunePhaseMargin": { "message": "Phase Margin" },
-    "autotuneTargetCrossover": { "message": "Crossover Limit" },
-    "autotuneMaxPhaseMargin": { "message": "Max Phase Margin" },
-    "autotunePredictedSensitivity": { "message": "Predicted Peak Sens." },
-    "autotuneLoopDelay": { "message": "Loop Delay" },
-    "autotuneTargetMargin": { "message": "Tuning target" },
-    "autotuneMarginAggressive": { "message": "Aggressive" },
-    "autotuneMarginNormal": { "message": "Normal" },
-    "autotuneMarginConservative": { "message": "Conservative" },
+    "autotuneBandwidth": {
+        "message": "Bandwidth"
+    },
+    "autotuneCrossover": {
+        "message": "Gain Crossover"
+    },
+    "autotunePhaseMargin": {
+        "message": "Phase Margin"
+    },
+    "autotuneTargetCrossover": {
+        "message": "Crossover Limit"
+    },
+    "autotuneMaxPhaseMargin": {
+        "message": "Max Phase Margin"
+    },
+    "autotunePredictedSensitivity": {
+        "message": "Predicted Peak Sens."
+    },
+    "autotuneLoopDelay": {
+        "message": "Loop Delay"
+    },
+    "autotuneTargetMargin": {
+        "message": "Tuning target"
+    },
+    "autotuneMarginAggressive": {
+        "message": "Aggressive"
+    },
+    "autotuneMarginNormal": {
+        "message": "Normal"
+    },
+    "autotuneMarginConservative": {
+        "message": "Conservative"
+    },
     "autotuneTargetUnreachable": {
         "message": "$1: this craft cannot reach $2° of phase margin (its limit is about $3), so the gain is held rather than guessed. Choose a lower target, or add D to raise the limit."
     },
@@ -588,43 +616,111 @@
     "autotuneSensitivityUnreachable": {
         "message": "$1: no gain within one pass keeps peak sensitivity inside the robustness bound. The value proposed is the best available rather than a safe one — treat it as a starting point and re-measure."
     },
-    "autotuneResonantPeak": { "message": "Resonant Peak" },
-    "autotuneCoherence": { "message": "Coherence" },
-    "autotuneCurrent": { "message": "Current" },
-    "autotuneProposed": { "message": "Proposed" },
-    "autotuneApplied": { "message": "Gains applied and saved." },
+    "autotuneResonantPeak": {
+        "message": "Resonant Peak"
+    },
+    "autotuneCoherence": {
+        "message": "Coherence"
+    },
+    "autotuneCurrent": {
+        "message": "Current"
+    },
+    "autotuneProposed": {
+        "message": "Proposed"
+    },
+    "autotuneApplied": {
+        "message": "Gains applied and saved."
+    },
     "autotuneApplyConfirmText": {
         "message": "Applying writes the tuning sliders to the flight controller and saves them to EEPROM. Recommended gains can destabilise the craft on first arm, so be ready to disarm for the first test."
     },
-    "autotuneApplyConfirmTitle": { "message": "Apply recommended gains?" },
-    "autotuneApplyFailed": { "message": "Failed to apply gains" },
-    "autotuneConnectRequired": { "message": "Connect to flight controller to apply gains." },
-    "autotuneSampleRate": { "message": "Sample rate: {{rate}} Hz" },
-    "autotuneImportAnother": { "message": "Import Another" },
-    "autotuneImportRetry": { "message": "Try Again" },
-    "autotuneFile": { "message": "File" },
-    "autotuneAxesDetected": { "message": "Axes Detected" },
-    "autotuneApplyGains": { "message": "Apply Gains" },
-    "autotuneGainTitle": { "message": "Gain Recommendation" },
-    "autotuneAxisRoll": { "message": "Roll" },
-    "autotuneAxisPitch": { "message": "Pitch" },
-    "autotuneAxisYaw": { "message": "Yaw" },
-    "autotuneBodePlotTitle": { "message": "Frequency Response" },
-    "autotuneSectionCurrentPids": { "message": "Current PIDs (from log)" },
-    "autotuneSectionAnalysis": { "message": "Analysis" },
-    "autotuneSectionProposedSliders": { "message": "Proposed Sliders" },
-    "autotuneSliderMasterMultiplier": { "message": "Master Multiplier" },
-    "autotuneSliderPIGain": { "message": "P / I Gain" },
-    "autotuneSliderIGain": { "message": "I Gain" },
-    "autotuneSliderDGain": { "message": "D Gain" },
-    "autotuneSliderFeedforward": { "message": "Feedforward" },
-    "autotuneSliderDTermFilter": { "message": "D-Term Filter" },
-    "autotuneApplyFromAxis": { "message": "Apply gains from axis" },
-    "autotuneSensitivityPeak": { "message": "Sensitivity Peak" },
-    "autotuneOvershoot": { "message": "Overshoot" },
-    "autotuneRiseTime": { "message": "Rise Time" },
-    "autotuneSettlingTime": { "message": "Settling Time" },
-    "autotuneSpectrogramTitle": { "message": "Spectrogram (Gyro)" },
+    "autotuneApplyConfirmTitle": {
+        "message": "Apply recommended gains?"
+    },
+    "autotuneApplyFailed": {
+        "message": "Failed to apply gains"
+    },
+    "autotuneConnectRequired": {
+        "message": "Connect to flight controller to apply gains."
+    },
+    "autotuneSampleRate": {
+        "message": "Sample rate"
+    },
+    "autotuneImportAnother": {
+        "message": "Import Another"
+    },
+    "autotuneImportRetry": {
+        "message": "Try Again"
+    },
+    "autotuneFile": {
+        "message": "File"
+    },
+    "autotuneAxesDetected": {
+        "message": "Axes Detected"
+    },
+    "autotuneApplyGains": {
+        "message": "Apply Gains"
+    },
+    "autotuneGainTitle": {
+        "message": "Gain Recommendation"
+    },
+    "autotuneAxisRoll": {
+        "message": "Roll"
+    },
+    "autotuneAxisPitch": {
+        "message": "Pitch"
+    },
+    "autotuneAxisYaw": {
+        "message": "Yaw"
+    },
+    "autotuneBodePlotTitle": {
+        "message": "Frequency Response"
+    },
+    "autotuneSectionCurrentPids": {
+        "message": "Current PIDs (from log)"
+    },
+    "autotuneSectionAnalysis": {
+        "message": "Analysis"
+    },
+    "autotuneSectionProposedSliders": {
+        "message": "Proposed Sliders"
+    },
+    "autotuneSliderMasterMultiplier": {
+        "message": "Master Multiplier"
+    },
+    "autotuneSliderPIGain": {
+        "message": "P / I Gain"
+    },
+    "autotuneSliderIGain": {
+        "message": "I Gain"
+    },
+    "autotuneSliderDGain": {
+        "message": "D Gain"
+    },
+    "autotuneSliderFeedforward": {
+        "message": "Feedforward"
+    },
+    "autotuneSliderDTermFilter": {
+        "message": "D-Term Filter"
+    },
+    "autotuneApplyFromAxis": {
+        "message": "Apply gains from axis"
+    },
+    "autotuneSensitivityPeak": {
+        "message": "Sensitivity Peak"
+    },
+    "autotuneOvershoot": {
+        "message": "Overshoot"
+    },
+    "autotuneRiseTime": {
+        "message": "Rise Time"
+    },
+    "autotuneSettlingTime": {
+        "message": "Settling Time"
+    },
+    "autotuneSpectrogramTitle": {
+        "message": "Spectrogram (Gyro)"
+    },
     "tabReceiver": {
         "message": "Receiver"
     },
@@ -824,10 +920,10 @@
         "message": "No configuration received within <span class=\"message-negative\">10 seconds</span>, communication <span class=\"message-negative\">failed</span>"
     },
     "firmwareTypeNotSupported": {
-        "message": "Non - Betaflight firmware is <span class=\"message-negative\">not supported</span>, except for CLI mode."
+        "message": "Firmware not compatible with this app is <span class=\"message-negative\">not supported</span>, except for CLI mode."
     },
     "firmwareUpgradeRequired": {
-        "message": "The current version of the app may not support the firmware version on this device. You can use older releases such as <a href=\"https://github.com/betaflight/betaflight-configurator/releases/10.8.0\" target=\"_blank\" rel=\"noopener noreferrer\">10.8.0</a> for firmware down to 4.1 or <a href=\"https://github.com/betaflight/betaflight-configurator/releases/10.5.1\" target=\"_blank\" rel=\"noopener noreferrer\">10.5.1</a> for even older firmware versions.<br><br>The app will try to access the CLI on the device - if it succeeds, you can see the current firmware version by sending the <code>version</code> command in the CLI.<br><br>Alternatively, you can upgrade to a newer firmware version. Use CLI for backup before flashing, the procedure is in the <a href=\"https://betaflight.com/docs/wiki/getting-started/setup-guide#backup-your-configuration\" target=\"_blank\" rel=\"noopener noreferrer\">documentation</a>. But keep in mind that backups from older versions of the firmware may not carry over correctly when restoring to a newer version. Modes, OSD, rates and ports should transfer safely, but be careful around the PID and failsafe settings."
+        "message": "The current version of the app may not support the firmware version on this device.<br><br>The app will try to access the CLI on the device - if it succeeds, you can see the current firmware version by sending the <code>version</code> command in the CLI.<br><br>Alternatively, you can upgrade to a newer firmware version. Use the CLI to back up your configuration before flashing (see the TrueGlide Memo and Wiki (Memo &amp; Wiki tab)). But keep in mind that backups from older versions of the firmware may not carry over correctly when restoring to a newer version. Modes, OSD, rates and ports should transfer safely, but be careful around the PID and failsafe settings."
     },
     "resetToCustomDefaultsDialog": {
         "message": "There are custom defaults for this board available. Normally, a board will not work properly unless custom defaults are applied.<br />Do you want to apply the custom defaults for this board?"
@@ -865,7 +961,7 @@
         "message": "Using cached builds information for $1."
     },
     "buildServerSupportRequestSubmission": {
-        "message": "<br>*** Support data submitted *** <br>ID: $1<br><br><br># copy ID and provide to the betaflight team."
+        "message": "<br>*** Support data submitted *** <br>ID: $1<br><br><br># copy this ID and keep it: it identifies your support data on the build server."
     },
     "buildKey": {
         "message": "Build Key: <strong>$1</strong>"
@@ -874,7 +970,7 @@
         "message": "Confirm Data Submission"
     },
     "supportWarningDialogText": {
-        "message": "Please confirm data submission to the Betaflight team.<br><br>This process will run some commands and submit the output to the build server.<br><br>You will then be provided a unique identifier for your data submission.<br><br>Please ensure you provide this unique identifier to the Betaflight team when using Discord or opening an issues on Github."
+        "message": "Please confirm data submission to the build server.<br><br>This process will run some commands and submit the output to the build server.<br><br>You will then be provided a unique identifier for your data submission.<br><br>Please keep this unique identifier: it is needed to find your data when asking for help."
     },
     "supportWarningDialogInputPlaceHolder": {
         "message": "Describe the problem"
@@ -901,7 +997,7 @@
         "message": "Stay on tab"
     },
     "tabSwitchUpgradeRequired": {
-        "message": "You need to <strong>upgrade</strong> your firmware to the latest version of Betaflight before you can use the $1 tab."
+        "message": "You need to <strong>upgrade</strong> your firmware to the latest version before you can use the $1 tab."
     },
     "firmwareVersion": {
         "message": "Firmware Version: <strong>$1</strong>"
@@ -989,34 +1085,34 @@
         "message": "EEPROM <span class=\"message-positive\">saved</span>"
     },
     "defaultWelcomeIntro": {
-        "message": "Welcome to the <strong>Betaflight App</strong>, a utility designed to simplify updating, configuring and tuning of your flight controller."
+        "message": "Welcome to <strong>TrueGlide Configurator</strong>, a utility designed to simplify updating, configuring and tuning of your flight controller."
     },
     "defaultHardwareHead": {
         "message": "Hardware"
     },
     "defaultHardwareText": {
-        "message": "Betaflight runs on flight controllers from many manufacturers, listed in the Firmware Flasher tab. Support for your hardware comes from its manufacturer, see <a href=\"https://betaflight.com/support\" target=\"_blank\" rel=\"noopener noreferrer\">Hardware support</a>.<br /><br />Useful hardware utilities / drivers:<ul><li>For legacy hardware using a CP210x USB to serial chip, the latest <b>CP210x Drivers</b> can be downloaded from <a href=\"https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers\" target=\"_blank\" rel=\"noopener noreferrer\">here</a></li><li>The latest <b>Zadig</b> for Windows USB driver installation can be downloaded from <a href=\"https://zadig.akeo.ie/\" target=\"_blank\" rel=\"noopener noreferrer\">here</a></li><li><b>ImpulseRC Driver Fixer</b> can be downloaded <a href=\"https://github.com/ImpulseRC/ImpulseRC_Driver_Fixer\" target=\"_blank\" rel=\"noopener noreferrer\">here</a></li></ul>"
+        "message": "The application supports all hardware that can run the firmware. Check the Firmware flasher tab for full list of hardware.<br /><br />Useful hardware utilities / drivers:<ul><li>For legacy hardware using a CP210x USB to serial chip, the latest <b>CP210x Drivers</b> can be downloaded from <a href=\"https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers\" target=\"_blank\" rel=\"noopener noreferrer\">here</a></li><li>The latest <b>Zadig</b> for Windows USB driver installation can be downloaded from <a href=\"https://zadig.akeo.ie/\" target=\"_blank\" rel=\"noopener noreferrer\">here</a></li><li><b>ImpulseRC Driver Fixer</b> can be downloaded <a href=\"https://github.com/ImpulseRC/ImpulseRC_Driver_Fixer\" target=\"_blank\" rel=\"noopener noreferrer\">here</a></li></ul>"
     },
     "defaultSoftwareHead": {
         "message": "Software"
     },
     "defaultSoftwareText": {
-        "message": "Our Blackbox log viewer is built into this app. Open the <strong>Blackbox Viewer</strong> tab to analyse your flight logs.<br /><br />Our collection of <a href=\"https://github.com/betaflight/betaflight-tx-lua-scripts/releases\" target=\"_blank\" rel=\"noopener noreferrer\">TX Lua Scripts</a> are available on GitHub.<br /><br />Our <a href=\"https://github.com/betaflight\" target=\"_blank\" rel=\"noopener noreferrer\">source code</a> for the firmware and this app can be downloaded from GitHub."
+        "message": "A <b>Blackbox log viewer</b> is built into this app.<br /><br />TrueGlide Configurator is free software (GPL-3.0 license)."
     },
     "defaultContributingHead": {
         "message": "Contributing"
     },
     "defaultContributingText": {
-        "message": "If you would like to help make Betaflight even better you can help in many ways, including:<br /><ul><li>using your knowledge of Betaflight to create or update content on <a href=\"https://betaflight.com/docs/wiki\" target=\"_blank\" rel=\"noopener noreferrer\">our Wiki</a>, or answering other users' questions in online forums;</li><li><a href=\"https://betaflight.com/docs/development\" target=\"_blank\" rel=\"noopener noreferrer\">contributing code</a> to the firmware and app - new features, fixes, improvements;</li><li>testing <a href=\"https://github.com/Betaflight/betaflight/pulls\" target=\"_blank\" rel=\"noopener noreferrer\">new features and fixes</a> and providing feedback;</li><li>helping other users solve the problems they report in <a href=\"https://github.com/betaflight/betaflight/issues\" target=\"_blank\" rel=\"noopener noreferrer\">our issue tracker</a>, and participating in discussions on feature requests;</li><li><a href=\"https://github.com/betaflight/betaflight/blob/master/README.md#translators\" target=\"_blank\" rel=\"noopener noreferrer\">translating</a> Betaflight App into a new language, or helping to maintain the existing translations.</li></ul>"
+        "message": "TrueGlide improves thanks to pilots' feedback: note the problems you encounter and your flight results. For help, see the TrueGlide Memo and Wiki (Memo &amp; Wiki tab)."
     },
     "defaultFacebookText": {
-        "message": "We also have a <a href=\"https://www.facebook.com/groups/betaflightgroup/\" target=\"_blank\" rel=\"noopener noreferrer\">Facebook Group</a>.<br />Join us to get a place to talk about Betaflight, ask configuration questions, or just hang out with fellow pilots."
+        "message": "For help with TrueGlide, see the TrueGlide Memo and Wiki (Memo &amp; Wiki tab)."
     },
     "defaultDiscordText": {
         "message": "Betaflight <a href=\"https://discord.betaflight.com/invite\" target=\"_blank\" rel=\"noopener noreferrer\">Discord Server</a>.<br />Share your flight experience, talk about Betaflight, help other people or get some help for yourself from the community."
     },
     "defaultRedditText": {
-        "message": "Join our <a href=\"https://www.reddit.com/r/Betaflight/\" target=\"_blank\" rel=\"noopener noreferrer\">Betaflight Subreddit</a>.<br />Discuss features, ask questions, and connect with the Betaflight community on Reddit."
+        "message": "For help with TrueGlide, see the TrueGlide Memo and Wiki (Memo &amp; Wiki tab)."
     },
     "defaultCommunityHead": {
         "message": "Community"
@@ -1025,7 +1121,7 @@
         "message": "Your Privacy"
     },
     "statisticsDisclaimer": {
-        "message": "This Betaflight App collects anonymous usage statistics. This usage data could include the number of launches, geographical region of the users, types of flight controllers, firmware versions, usage of UI elements and tabs, etc. We collect this data in order to better understand how the App is being used and community trends. We do this to help us develop an improved UI and overall experience. Users can opt-out of data collection in the Options tab. For information about how we collect and use your data, please see our <a href=\"https://www.betaflight.com/privacy\" rel=\"noopener noreferrer\" target=\"_blank\">privacy policy</a>."
+        "message": "TrueGlide Configurator does not send any usage statistics."
     },
     "defaultDonateHead": {
         "message": "Open Source Donations"
@@ -1047,13 +1143,13 @@
         "message": "Documentation / Manual"
     },
     "defaultDocumentation": {
-        "message": "Betaflight documentation is available in release notes and wiki.<br /><br />"
+        "message": "TrueGlide documentation is available in the TrueGlide Memo and Wiki.<br /><br />"
     },
     "defaultDocumentation1": {
-        "message": "The Betaflight wiki is a great resource for information, it can be found <a href=\"https://betaflight.com/docs/wiki\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>."
+        "message": "The TrueGlide Wiki explains the settings: see the Memo &amp; Wiki tab."
     },
     "defaultDocumentation2": {
-        "message": "The release notes for the firmware can be read at GitHub releases page, <a href=\"https://github.com/Betaflight/Betaflight/releases\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>."
+        "message": "The TrueGlide Memo summarises the essentials: see the Memo &amp; Wiki tab."
     },
     "defaultSupportHead": {
         "message": "Support"
@@ -1065,16 +1161,16 @@
         "message": "The Betaflight team fixes Betaflight: report bugs on GitHub. For help with your hardware, contact its manufacturer. For help with your build and setup, ask the community on Discord or search the wiki.<br /><br />"
     },
     "defaultSupport2": {
-        "message": "<a href=\"https://betaflight.com/docs/wiki\" target=\"_blank\" rel=\"noopener noreferrer\">Betaflight Wiki</a>"
+        "message": "TrueGlide Wiki (Memo &amp; Wiki tab)"
     },
     "defaultSupport3": {
-        "message": "<a href=\"https://www.youtube.com/playlist?list=PLwoDb7WF6c8nT4jjsE4VENEmwu9x8zDiE\" target=\"_blank\" rel=\"noopener noreferrer\">Joshua Bardwell Betaflight 4.3 Videos</a>"
+        "message": "<a href=\"https://www.youtube.com/playlist?list=PLwoDb7WF6c8nT4jjsE4VENEmwu9x8zDiE\" target=\"_blank\" rel=\"noopener noreferrer\">Joshua Bardwell videos on firmware 4.3</a>"
     },
     "defaultSupport4": {
-        "message": "<a href=\"https://github.com/Betaflight\" target=\"_blank\" rel=\"noopener noreferrer\">GitHub</a>"
+        "message": "TrueGlide Memo (Memo &amp; Wiki tab)"
     },
     "defaultSupport5": {
-        "message": "<a href=\"https://discord.betaflight.com/invite\" target=\"_blank\" rel=\"noopener noreferrer\">Betaflight community on Discord</a>"
+        "message": "TrueGlide Memo and Wiki (Memo &amp; Wiki tab)"
     },
     "initialSetupButtonCalibrateAccel": {
         "message": "Calibrate Accelerometer"
@@ -1155,7 +1251,7 @@
         "message": "RSSI:"
     },
     "initialSetupRSSIValue": {
-        "message": "$1 dBm"
+        "message": "$1 %"
     },
     "initialSetupMCU": {
         "message": "MCU:"
@@ -1242,7 +1338,7 @@
         "description": "Message that pops up to describe the BST arming disable flag"
     },
     "initialSetupArmingDisableFlagsTooltipMSP": {
-        "message": "MSP connection is active, likely with the Betaflight App",
+        "message": "MSP connection is active, likely with TrueGlide Configurator",
         "description": "Message that pops up to describe the MSP arming disable flag"
     },
     "initialSetupArmingDisableFlagsTooltipPARALYZE": {
@@ -1829,7 +1925,7 @@
         "message": "Beacon Tone"
     },
     "configurationDshotBeaconHelp": {
-        "message": "The Dshot beacon uses the ESCs and motors to produce sound. This means that the Dshot beacon cannot be used when the motors are spinning. In Betaflight 3.4 and newer, when arming is attempted while the Dshot beacon is active, there is a 2 second delay after the last Dshot beacon tone before the aircraft is armed. This is to prevent the Dshot beacon functionality from interfering with the Dshot commands sent when arming.<br/><strong>Warning:</strong> Since the Dshot beacon is running current through your motors when active, this can result in excessive heat production and damage to your motors and / or ESCs if the beacon strength is set too high. Use BLHeli Configurator or the BLHeli Suite to adjust and test the beacon strength."
+        "message": "The Dshot beacon uses the ESCs and motors to produce sound. This means that the Dshot beacon cannot be used when the motors are spinning. In firmware 3.4 and newer, when arming is attempted while the Dshot beacon is active, there is a 2 second delay after the last Dshot beacon tone before the aircraft is armed. This is to prevent the Dshot beacon functionality from interfering with the Dshot commands sent when arming.<br/><strong>Warning:</strong> Since the Dshot beacon is running current through your motors when active, this can result in excessive heat production and damage to your motors and / or ESCs if the beacon strength is set too high. Use BLHeli Configurator or the BLHeli Suite to adjust and test the beacon strength."
     },
     "configurationBeeper": {
         "message": "Beeper Configuration"
@@ -1991,7 +2087,7 @@
         "description": "Option to use Galileo in the GPS configuration"
     },
     "configurationGPSGalileoHelp": {
-        "message": "When enabled, the GPS module will also track the Galileo satellite system, usually resulting in more locked satellites. On Betaflight 4.2.x or earlier, it also disables the QZSS augmentation system.",
+        "message": "When enabled, the GPS module will also track the Galileo satellite system, usually resulting in more locked satellites. On firmware 4.2.x or earlier, it also disables the QZSS augmentation system.",
         "description": "Help text for the option to use Galileo in the GPS configuration"
     },
     "configurationGPSHomeOnce": {
@@ -2034,7 +2130,7 @@
         "message": "Configuration saved"
     },
     "configurationSaveFailed": {
-        "message": "Failed to save configuration"
+        "message": "Failed to save the configuration."
     },
     "configurationEepromSaved": {
         "message": "$t(eeprom_saved_ok.message)",
@@ -2260,7 +2356,7 @@
         "message": "VTX (MSP + Displayport)"
     },
     "portsFunction_GIMBAL": {
-        "message": "Gimbal"
+        "message": "Caddx GM3 gimbal"
     },
     "portsFunction_OSD_CUSTOM_TEXT": {
         "message": "OSD Custom Text"
@@ -2673,7 +2769,7 @@
         "message": "Model Match ID"
     },
     "receiverHelp": {
-        "message": "&#8226;  <b><strong><a href=\"https://betaflight.com/docs/wiki/guides/current/Failsafe#testing-failsafe\" target=\"_blank\" rel=\"noopener noreferrer\">Always check that your Failsafe is working properly!</a></strong></b> The settings are in the Failsafe tab, which requires Expert Mode.<br> &#8226; <b>Use the latest Tx firmware!</b><br> &#8226; <strong><a href=\"https://betaflight.com/docs/wiki/guides/current/Rx#disabling-the-opentxedgetx-adc-filter\" target=\"_blank\" rel=\"noopener noreferrer\">Disable the hardware ADC filter</a></strong> in the Transmitter if using OpenTx or EdgeTx.<br>Basic Setup: Configure the 'Receiver' settings correctly. Choose the correct ‘Channel Map’ for your radio. Check that the Roll, Pitch and other bar graphs move correctly. Adjust the channel endpoint or range values in the transmitter to ~1000 to ~2000, and set the midpoint to 1500. For more information, read the <strong><a href=\"https://betaflight.com/docs/wiki/guides/current/Rx\" target=\"_blank\" rel=\"noopener noreferrer\">documentation</a></strong>."
+        "message": "&#8226;  <b><strong>Always check that your Failsafe is working properly!</strong></b> The settings are in the Failsafe tab.<br> &#8226; <b>Use the latest Tx firmware!</b><br> &#8226; <strong>Disable the hardware ADC filter</strong> in the Transmitter if using OpenTx or EdgeTx.<br>Basic Setup: Configure the 'Receiver' settings correctly. Choose the correct ‘Channel Map’ for your radio. Check that the Roll, Pitch and other bar graphs move correctly. Adjust the channel endpoint or range values in the transmitter to ~1000 to ~2000, and set the midpoint to 1500. For more information, see <strong>the TrueGlide Memo and Wiki (Memo &amp; Wiki tab)</strong>."
     },
     "receiverFailsafeActiveTitle": {
         "message": "Failsafe active"
@@ -2780,13 +2876,13 @@
         "message": "Preview"
     },
     "receiverMspWarningText": {
-        "message": "These sticks allow Betaflight to be armed and tested without a transmitter or receiver being present. However, <strong>this feature is not intended for flight and propellers must not be attached.</strong><br /><br />This feature does not guarantee reliable control of your aircraft. <strong>Serious injury is likely to result if propellers are left on.</strong>"
+        "message": "These sticks allow the flight controller to be armed and tested without a transmitter or receiver being present. However, <strong>this feature is not intended for flight and propellers must not be attached.</strong><br /><br />This feature does not guarantee reliable control of your aircraft. <strong>Serious injury is likely to result if propellers are left on.</strong>"
     },
     "receiverMspEnableButton": {
         "message": "Enable controls"
     },
     "auxiliaryHelp": {
-        "message": "Configure modes here using a combination of ranges and/or links to other modes (links supported on BF 4.0 and later). Use <strong>ranges</strong> to define the switches on your transmitter and corresponding mode assignments. A receiver channel that gives a reading between a range min/max will activate the mode. Use a <strong>link</strong> to activate a mode when another mode is activated. <strong>Exceptions:</strong> ARM cannot be linked to or from another mode, modes cannot be linked to other modes that are configured with a link (chained links). Multiple ranges/links can be used to activate any mode. If there is more than one range/link defined for a mode, each of them can be set to <strong>AND</strong> or <strong>OR</strong>. A mode will be activated when:<br />- ALL <strong>AND</strong> ranges/links are active; OR<br />- at least one <strong>OR</strong> range/link is active.<br /><br />Remember to save your settings using the Save button."
+        "message": "Configure modes here using a combination of ranges and/or links to other modes. Use <strong>ranges</strong> to define the switches on your transmitter and corresponding mode assignments. A receiver channel that gives a reading between a range min/max will activate the mode. Use a <strong>link</strong> to activate a mode when another mode is activated. <strong>Exceptions:</strong> ARM cannot be linked to or from another mode, modes cannot be linked to other modes that are configured with a link (chained links). Multiple ranges/links can be used to activate any mode. If there is more than one range/link defined for a mode, each of them can be set to <strong>AND</strong> or <strong>OR</strong>. A mode will be activated when:<br />- ALL <strong>AND</strong> ranges/links are active; OR<br />- at least one <strong>OR</strong> range/link is active.<br /><br />Remember to save your settings using the Save button."
     },
     "auxiliaryToggleUnused": {
         "message": "Hide unused modes"
@@ -2847,11 +2943,11 @@
         "description": "Help text to ANTIGRAVITY mode"
     },
     "auxiliaryHelpMode_AIRMODE": {
-        "message": "AirMode allows for maintaining aircraft stability at low throttle. For more information please see <a href=\"https://betaflight.com/docs/wiki/guides/current/Modes#airmode\" target=\"_blank\" rel=\"noopener noreferrer\">AirMode</a> on Betaflight.com.",
+        "message": "AirMode allows for maintaining aircraft stability at low throttle. For more information, see the TrueGlide Memo and Wiki (Memo &amp; Wiki tab).",
         "description": "Help text to AIRMODE mode"
     },
     "auxiliaryHelpMode_ALTHOLD": {
-        "message": "<a href=\"https://betaflight.com/docs/wiki/guides/current/Position-Hold-2025-12#altitude-hold\" target=\"_blank\" rel=\"noopener noreferrer\">Altitude Hold</a> actively regulates the aircraft's altitude using external sensors combined with Angle Mode (Stable Mode).",
+        "message": "Altitude Hold actively regulates the aircraft's altitude using external sensors combined with Angle Mode (Stable Mode).",
         "description": "Help text for ALTITUDE HOLD mode"
     },
     "auxiliaryHelpMode_AUTOPILOT": {
@@ -3031,8 +3127,7 @@
         "description": "Help text to VTX PIT MODE mode"
     },
     "auxiliaryHelpMode_WPCAPTURE": {
-        "message": "Capture waypoints in flight: a short press adds the current position to the flight plan as a waypoint, holding the switch for 1.5 seconds deletes the last waypoint",
-        "description": "Help text to WP CAPTURE mode"
+        "message": "Records waypoints in flight: a short press adds the current position to the mission, a press held for 1.5 s deletes the last waypoint. TRUENAV firmware only."
     },
     "auxiliaryHelpMode_LAPTIMERRESET": {
         "message": "Reset the transponder lap timer",
@@ -3072,11 +3167,11 @@
         "message": "scale (val.|%)"
     },
     "adjustmentsCenterHelp": {
-        "message": "Sets the mid-point or reference value used by the adjustment function.<br /><br /><strong>Slider Adjustments:</strong><br />For slider adjustments, set Adjustment Center to 0. The current slider position will be utilized for the adjustment up/down.<br /><br /><strong>Selection Adjustments:</strong><br />Set Adjustment Center to 0, or to a specific microsecond (uS) value if you want to offset the switch reference point from 1500uS when initiating the RC adjustment.<br /><br /><strong>Stepped Adjustments:</strong><br />Set Adjustment Center to 0 for the current value of the item being adjusted to be utilized.<br /><br /><strong>Absolute Adjustments:</strong><br />To use the Absolute adjustment method, you must set both Adjustment Center and Scale to specify the desired value and range. The range is calculated as: Center ± Scale. For example, setting Adjustment Center to 50 and Adjustment Scale to 25 creates a range from 25 to 75, with the center position (switch or POT) mapped to 50.<br /><br />Visit <a href=\"https://www.betaflight.com/docs/wiki/guides/current/Inflight-Adjustments\" target=\"_blank\" rel=\"noopener noreferrer\">this page</a> for more info.",
+        "message": "Sets the mid-point or reference value used by the adjustment function.<br /><br /><strong>Slider Adjustments:</strong><br />For slider adjustments, set Adjustment Center to 0. The current slider position will be utilized for the adjustment up/down.<br /><br /><strong>Selection Adjustments:</strong><br />Set Adjustment Center to 0, or to a specific microsecond (uS) value if you want to offset the switch reference point from 1500uS when initiating the RC adjustment.<br /><br /><strong>Stepped Adjustments:</strong><br />Set Adjustment Center to 0 for the current value of the item being adjusted to be utilized.<br /><br /><strong>Absolute Adjustments:</strong><br />To use the Absolute adjustment method, you must set both Adjustment Center and Scale to specify the desired value and range. The range is calculated as: Center ± Scale. For example, setting Adjustment Center to 50 and Adjustment Scale to 25 creates a range from 25 to 75, with the center position (switch or POT) mapped to 50.<br /><br />See the TrueGlide Memo and Wiki (Memo &amp; Wiki tab) for more info.",
         "description": "Tooltip help text for the Adjustment Center column"
     },
     "adjustmentsScaleHelp": {
-        "message": "Controls the scaling or range of the adjustment; higher values increase the adjustment range or sensitivity.<br /><br /><strong>Slider Adjustments:</strong><br />For Slider adjustments, Adjustment Scale controls the scaling/sensitivity of the adjustment. A value of 50 equals 50% of the slider range. Setting to 0 utilizes the default scale for sliders.<br /><br /><strong>Selection Adjustments:</strong><br />For Selection adjustments, set Adjustment Scale to 0 for default behavior, or specify a microsecond (uS) value to limit the range. For example: Set Adjustment Center to 1000 (uS) and Adjustment Scale to 500 (uS) to utilize a 3-position switch as a 2-position switch.<br /><br /><strong>Stepped and Absolute Adjustments:</strong><br />For Stepped and Absolute adjustments, Adjustment Scale defines the range above and below the Adjustment Center. For example, a value of 25 creates an adjustment range of ±25 from the Adjustment Center value, or from the current value if Adjustment Center is set to 0.<br /><strong>Note:</strong> To use the Absolute adjustment method with a potentiometer, an Adjustment Scale value must be specified.<br /><br />Visit <a href=\"https://www.betaflight.com/docs/wiki/guides/current/Inflight-Adjustments\" target=\"_blank\" rel=\"noopener noreferrer\">this page</a> for more info.",
+        "message": "Controls the scaling or range of the adjustment; higher values increase the adjustment range or sensitivity.<br /><br /><strong>Slider Adjustments:</strong><br />For Slider adjustments, Adjustment Scale controls the scaling/sensitivity of the adjustment. A value of 50 equals 50% of the slider range. Setting to 0 utilizes the default scale for sliders.<br /><br /><strong>Selection Adjustments:</strong><br />For Selection adjustments, set Adjustment Scale to 0 for default behavior, or specify a microsecond (uS) value to limit the range. For example: Set Adjustment Center to 1000 (uS) and Adjustment Scale to 500 (uS) to utilize a 3-position switch as a 2-position switch.<br /><br /><strong>Stepped and Absolute Adjustments:</strong><br />For Stepped and Absolute adjustments, Adjustment Scale defines the range above and below the Adjustment Center. For example, a value of 25 creates an adjustment range of ±25 from the Adjustment Center value, or from the current value if Adjustment Center is set to 0.<br /><strong>Note:</strong> To use the Absolute adjustment method with a potentiometer, an Adjustment Scale value must be specified.<br /><br />See the TrueGlide Memo and Wiki (Memo &amp; Wiki tab) for more info.",
         "description": "Tooltip help text for the Adjustment Scale column"
     },
     "adjustmentsFunction0": {
@@ -3223,7 +3318,7 @@
         "message": "General"
     },
     "gpsHeadHelp": {
-        "message": "Show various GPS information. Headings are only shown when a magnetometer is in use.",
+        "message": "Show various GPS information. The magnetic declination is only shown when a magnetometer is in use.",
         "description": "Help text for gpsHead"
     },
     "gpsMapHead": {
@@ -3533,7 +3628,7 @@
         "message": "Load Flight Plan from Flight Controller?"
     },
     "flightPlanLoadPromptBody": {
-        "message": "A flight controller is connected. Do you want to replace the current flight plan with the one stored on the flight controller? Choosing No keeps your current plan so you can save it to the flight controller."
+        "message": "A flight controller is connected. Do you want to replace the current flight plan with the one stored on the flight controller? Choosing “Keep current” keeps your current plan so you can save it to the flight controller."
     },
     "flightPlanKeepLocal": {
         "message": "Keep current"
@@ -3641,17 +3736,17 @@
         "message": "Reset"
     },
     "motorsResetMaximum": {
-        "message": "Reset overtime maximum"
+        "message": "Reset the maximum values of the graph"
     },
     "motorsTelemetryHelp": {
-        "message": "These numbers show the telemetry info received from the ESCs if available. It can show the actual speed of motors (R, in RPM), the error rate (E) of the telemetry link and the temperature (T) of the ESCs.",
+        "message": "These values show the telemetry received from the ESCs if available: the actual motor speed (RPM:), the error rate of the telemetry link (Err:) and the ESC temperature (Temp:).",
         "description": "Help text for the telemetry values in the motors tab."
     },
     "motorsMaster": {
         "message": "Master"
     },
     "motorsNotice": {
-        "message": "<strong>Motor Test Mode / Arming Notice:</strong><br /><br /><strong class=\"message-negative\">WARNING: Serious risk of injury! Remove all propellers!</strong><br /><br /><ul><li>&#x2022; Motors will spin up when armed or when sliders are raised</li><li>&#x2022; Motor test mode will remain active after moving to another Tab</li><li>&#x2022; Hitting any key will stop the motors, but only in the Motors Tab</li><li>&#x2022; Disconnecting the USB cable may not stop the motors!</li></ul>"
+        "message": "<strong>Motor Test Mode / Arming Notice:</strong><br /><br /><strong class=\"message-negative\">WARNING: Serious risk of injury! Remove all propellers!</strong><br /><br /><ul><li>&#x2022; Motors will spin up when armed or when sliders are raised</li><li>&#x2022; Motor test stops when you leave the Motors tab</li><li>&#x2022; Hitting any key will stop the motors, but only in the Motors Tab</li><li>&#x2022; Disconnecting the USB cable may not stop the motors!</li></ul>"
     },
     "motorsEnableControl": {
         "message": "<strong>I understand the risks</strong>, the propellers are removed - enable motor control and arming, and disable Runaway Takeoff Prevention."
@@ -3684,7 +3779,7 @@
         "message": "<strong>Safety notice</strong><br /><strong class=\"message-negative\">Remove all propellers to prevent injury!</strong><br />The motors will <strong>spin up!</strong>"
     },
     "motorsRemapDialogExplanations": {
-        "message": "<strong>Information notice</strong><br />Motors will spin up one by one and you will be able to select which motor is spinning. The battery should be plugged in, correct ESC protocol should be selected. This utility can only re-arrange currently active motors. More complex re-mapping requires the CLI Resource command. Refer to this <a href=\"https://betaflight.com/docs/wiki/guides/current/Remapping-Motors-with-Resource-Command\" target=\"_blank\" rel=\"noopener noreferrer\">Wiki page</a>."
+        "message": "<strong>Information notice</strong><br />Motors will spin up one by one and you will be able to select which motor is spinning. The battery should be plugged in, correct ESC protocol should be selected. This utility can only re-arrange currently active motors. More complex re-mapping requires the CLI Resource command."
     },
     "motorsRemapDialogSave": {
         "message": "Save"
@@ -3750,7 +3845,7 @@
         "message": "Feature works with DSHOT ESCs only.<br />Verify that your ESC (electric speed controller) supports DSHOT protocol and change it on $t(tabMotorTesting.message) tab."
     },
     "escDshotDirectionDialog-WrongMixerText": {
-        "message": "Number of motors is 0.<br />Verify the current Mixer on $t(tabMotorTesting.message) tab or setup a custom one through CLI. Refer to this <a href=\"https://betaflight.com/docs/wiki/guides/current/Mixer\" target=\"_blank\" rel=\"noopener noreferrer\">Wiki page</a>."
+        "message": "Number of motors is 0.<br />Verify the current Mixer on $t(tabMotorTesting.message) tab or setup a custom one through CLI."
     },
     "escDshotDirectionDialog-WizardActionHint": {
         "message": "Click on motor numbers individually to change spin direction"
@@ -3806,9 +3901,15 @@
     "sensorsMagTitle": {
         "message": "Magnetometer"
     },
-    "sensorsAltitudeDisplayTitle": { "message": "Altitude - {{unit}}" },
-    "sensorsSonarDisplayTitle": { "message": "Sonar - {{unit}}" },
-    "sensorsPitotDisplayTitle": { "message": "Airspeed - {{unit}}" },
+    "sensorsAltitudeDisplayTitle": {
+        "message": "Altitude - {{unit}}"
+    },
+    "sensorsSonarDisplayTitle": {
+        "message": "Sonar - {{unit}}"
+    },
+    "sensorsPitotDisplayTitle": {
+        "message": "Airspeed - {{unit}}"
+    },
     "sensorsAltitudeTitle": {
         "message": "Altitude - meters"
     },
@@ -4093,7 +4194,7 @@
         "message": "Select or detect your board to see available online firmware releases - Select the correct firmware appropriate for your board."
     },
     "firmwareFlasherOnlineSelectBoardHint": {
-        "message": "Betaflight App supports flashing of Unified Targets with the respective board specific configurations in one step.<br><br>The concept of Unified Targets means that the same firmware .hex file can be used for all boards using the same MCU.<br><br>Betaflight 4.4 introduces <strong>Cloud Build</strong><br><br>With <strong>Cloud Build</strong> we need to define hardware options present on your build.<br><br>To make the different boards work with the same firmware, a specific configuration file is deployed alongside the firmware when a Unified Target is flashed.<br><br>With Local build you can load a unified target configuration file or chose a board before loading a firmware .hex file.<br><br>If you encounter problems using the firmware, please consider joining Discord or open an <a href=\"https://github.com/betaflight/betaflight/issues\" target=\"_blank\" rel=\"noopener noreferrer\">issue</a>."
+        "message": "TrueGlide Configurator supports flashing of Unified Targets with the respective board specific configurations in one step.<br><br>The concept of Unified Targets means that the same firmware .hex file can be used for all boards using the same MCU.<br><br>Firmware 4.4 introduced <strong>Cloud Build</strong><br><br>With <strong>Cloud Build</strong> we need to define hardware options present on your build.<br><br>To make the different boards work with the same firmware, a specific configuration file is deployed alongside the firmware when a Unified Target is flashed.<br><br>With Local build you can load a unified target configuration file or chose a board before loading a firmware .hex file.<br><br>If you encounter problems using the firmware, see the TrueGlide Memo and Wiki (Memo &amp; Wiki tab)."
     },
     "firmwareFlasherOnlineSelectFirmwareVersionDescription": {
         "message": "Select firmware version for your board."
@@ -4166,7 +4267,7 @@
         "description": "Accessible label for the circular progress ring shown during firmware flashing."
     },
     "firmwareFlasherWarningShort": {
-        "message": "Do not flash non-Betaflight hardware. Do not disconnect during flashing. STM32 bootloader is in ROM and cannot be bricked. Always backup your configuration before upgrading."
+        "message": "Do not flash unsupported hardware. Do not disconnect during flashing. STM32 bootloader is in ROM and cannot be bricked. Always backup your configuration before upgrading."
     },
     "firmwareFlasherRecoveryHead": {
         "message": "Recovery / Lost communication"
@@ -4272,7 +4373,7 @@
         "description": "Board verification has succeeded."
     },
     "firmwareFlasherBoardVerficationTargetNotAvailable": {
-        "message": "App has detected the board: <strong>{{boardName}}</strong> but no official Betaflight target was found",
+        "message": "App has detected the board: <strong>{{boardName}}</strong> but no official firmware target was found",
         "description": "Board verification has succeeded, but the target is not available as official Betaflight target."
     },
     "firmwareFlasherBoardVerificationFail": {
@@ -4902,7 +5003,7 @@
         "message": "Gyro Lowpass 2"
     },
     "pidTuningGyroLowpass2Help": {
-        "message": "The second of two Gyro lowpass filters.<br /><br />This filter runs in the gyro loop, filtering the signal before it enters the PID loop. It is always in static (fixed cutoff) mode.<br /><br />If the PID loop frequency is less than the gyro loop frequency, eg a 4k PID loop with an 8k gyro loop, this filter should be retained to prevent aliasing issues due to 8k->4k downsampling.<br /><br />A single gyro lowpass 2 configuration, set to somewhere 500 and 1000Hz, works well for Betaflight 4.3 or higher, for clean builds with RPM filtering active and at least default D filtering.",
+        "message": "The second of two Gyro lowpass filters.<br /><br />This filter runs in the gyro loop, filtering the signal before it enters the PID loop. It is always in static (fixed cutoff) mode.<br /><br />If the PID loop frequency is less than the gyro loop frequency, eg a 4k PID loop with an 8k gyro loop, this filter should be retained to prevent aliasing issues due to 8k->4k downsampling.<br /><br />A single gyro lowpass 2 configuration, set to somewhere 500 and 1000Hz, works well for firmware 4.3 or higher, for clean builds with RPM filtering active and at least default D filtering.",
         "description": "Gyro lowpass filter helpicon message"
     },
     "pidTuningGyroLowpassFilterHelp": {
@@ -5029,7 +5130,7 @@
         "message": "Vbat Sag Compensation %"
     },
     "pidTuningVbatSagCompensationHelp": {
-        "message": "Gives consistent throttle and PID performance over the usable battery voltage range by increasing motor output as battery voltage falls.<br /><br />The amount of compensation can be varied between 0 and 100%. Full compensation (100%) is recommended.<br /><br />Visit <a href=\"https://betaflight.com/docs/wiki/tuning/4-2-Tuning-Notes#dynamic-battery-sag-compensation\" target=\"_blank\" rel=\"noopener noreferrer\">this wiki entry</a> for more info."
+        "message": "Gives consistent throttle and PID performance over the usable battery voltage range by increasing motor output as battery voltage falls.<br /><br />The amount of compensation can be varied between 0 and 100%. Full compensation (100%) is recommended.<br /><br />See the TrueGlide Memo and Wiki (Memo &amp; Wiki tab) for more info."
     },
     "pidTuningThrustLinearization": {
         "message": "Thrust Linearization %"
@@ -5099,7 +5200,7 @@
         "message": "Dynamic Idle Value [* 100 RPM]"
     },
     "pidTuningIdleMinRpmHelp": {
-        "message": "Dynamic Idle improves control at low rpm and reduces risk of motor desyncs. <br /><br /> It improves PID authority, zero throttle stability, inverted hang time, and motor braking.<br /><br />The Dynamic Idle min rpm should be set to around 3000 - 3500 rpm. <br /><br />Visit <a href=\"https://betaflight.com/docs/wiki/guides/current/Dynamic-Idle\" target=\"_blank\" rel=\"noopener noreferrer\">this wiki entry</a> for more info."
+        "message": "Dynamic Idle improves control at low rpm and reduces risk of motor desyncs. <br /><br /> It improves PID authority, zero throttle stability, inverted hang time, and motor braking.<br /><br />The Dynamic Idle min rpm should be set to around 3000 - 3500 rpm. <br /><br />See the TrueGlide Memo and Wiki (Memo &amp; Wiki tab) for more info."
     },
     "pidTuningIdleMinRpmDisabled": {
         "message": "Dynamic Idle is DISABLED because Dshot Telemetry is OFF"
@@ -5114,7 +5215,7 @@
         "message": "Integrated Yaw"
     },
     "pidTuningIntegratedYawCaution": {
-        "message": "<span class=\"message-negative\">CAUTION</span>: if you enable this feature, you must adjust the YAW PID accordingly. More info <a href=\"https://betaflight.com/docs/wiki/guides/current/Integrated-Yaw\" target=\"_blank\" rel=\"noopener noreferrer\">here</a>"
+        "message": "<span class=\"message-negative\">CAUTION</span>: if you enable this feature, you must adjust the YAW PID accordingly. More info in the TrueGlide Memo and Wiki (Memo &amp; Wiki tab)."
     },
     "pidTuningIntegratedYawHelp": {
         "message": "Integrated Yaw integrates yaw P, I and D values, allowing yaw P, I and D to be tuned a bit like you'd tune pitch and roll.<br><br>Very little I is required, because the integrated P acts like I, and integrated D acts like P.<br><br>NOTE: Integrated Yaw requires use of Absolute Control, since no I is needed with Integrated Yaw."
@@ -5293,7 +5394,7 @@
         "message": "Kill"
     },
     "powerFirmwareUpgradeRequired": {
-        "message": "Firmware upgrade <span class=\"message-negative\">required</span>. Battery/Amperage/Voltage configurations using API &lt; 1.33.0 (Betaflight release &lt;= 3.17) is not supported."
+        "message": "Firmware upgrade <span class=\"message-negative\">required</span>. Battery/Amperage/Voltage configurations using API &lt; 1.33.0 (firmware release &lt;= 3.17) is not supported."
     },
     "powerBatteryVoltageMeterSource": {
         "message": "Voltage Meter Source"
@@ -5587,7 +5688,7 @@
         "message": "$1 W"
     },
     "powerBatteryVoltageDrop": {
-        "message": "Voltage Drop"
+        "message": "Gap to full battery"
     },
     "powerBatteryCapacity": {
         "message": "Capacity (mAh)"
@@ -5608,7 +5709,7 @@
         "message": "<strong>Note:</strong> OSD preview may not show the actual font that is installed on the flight controller. The layout of individual elements may look different when older versions of the firmware are used - please check the look through your goggles before flying."
     },
     "osdSetupUnsupportedNote1": {
-        "message": "Your flight controller isn't responding to OSD commands. This probably means that it does not have an integrated BetaFlight OSD."
+        "message": "Your flight controller isn't responding to OSD commands. This probably means that it does not have an integrated OSD."
     },
     "osdSetupUnsupportedNote2": {
         "message": "Note that some flight controllers have an onboard <a href=\"https://www.youtube.com/watch?v=ikKH_6SQ-Tk\" target=\"_blank\" rel=\"noopener noreferrer\">MinimOSD</a> that can be flashed and configured with <a href=\"https://github.com/ShikOfTheRa/scarab-osd/releases/latest\" target='_blank'>scarab-osd</a>, however the MinimOSD cannot be configured through this interface."
@@ -5657,7 +5758,7 @@
         "description": "Font Large Extra"
     },
     "osdSetupFontTypeBetaflight": {
-        "message": "Betaflight",
+        "message": "Classic",
         "description": "Font Betaflight"
     },
     "osdSetupFontTypeDigital": {
@@ -6814,7 +6915,7 @@
         "message": "Precision:"
     },
     "osdTimerPrecisionTooltip": {
-        "message": "Select the timer precision, this controls to what precision the time is reported in"
+        "message": "Select the timer precision: the smallest unit of time shown."
     },
     "osdTimerPrecisionOptionSecond": {
         "message": "Second",
@@ -7011,7 +7112,7 @@
         "message": "Unknown warning (details to be added in a future release)"
     },
     "osdSectionHelpElements": {
-        "message": "Enable or disable OSD elements."
+        "message": "Choose the elements shown by the OSD."
     },
     "osdSectionHelpVideoMode": {
         "message": "Set the expected video mode of the camera (typically this can be left on AUTO, if you have difficulties then set this to match the camera output)."
@@ -7041,7 +7142,7 @@
         "message": "Airspeed"
     },
     "vtxHelp": {
-        "message": "Here you can configure the values for your Video Transmitter (VTX). You can view and change the transmission values, including the VTX Tables, if the flight controller and the VTX support it.<br>To set up your VTX use the following steps:<br>1. Go to <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://betaflight.com/docs/wiki/guides/current/VTX#vtx-tables\">this</a> page;<br>2. Find the appropriate VTX configuration file for your country and your VTX model and download it;<br>3. Click '$t(loadFromFile.message)' below, select the VTX configuration file, load it;<br>4. Verify that the settings are correct;<br>5. Click '$t(save.message)' to store the VTX settings on the flight controller.<br>6. Optionally click '$t(vtxButtonSaveLua.message)' to save a lua configuration file you can use with the betaflight lua scripts (See more <a target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://github.com/betaflight/betaflight-tx-lua-scripts/\">here</a>.)",
+        "message": "Here you can configure the values for your Video Transmitter (VTX). You can view and change the transmission values, including the VTX Tables, if the flight controller and the VTX support it.<br>To set up your VTX use the following steps:<br>1. Get the VTX configuration file (VTX table) for your VTX model, for example from the VTX manufacturer;<br>2. Make sure it matches the rules of your country and download it;<br>3. Click '$t(vtxButtonLoadFile.message)' below, select the VTX configuration file, load it;<br>4. Verify that the settings are correct;<br>5. Click '$t(vtxButtonSave.message)' to store the VTX settings on the flight controller.<br>6. Optionally click '$t(vtxButtonSaveLua.message)' to save a lua configuration file you can use with the TX lua scripts.",
         "description": "Introduction message in the VTX tab"
     },
     "vtxMessageNotSupported": {
@@ -7185,7 +7286,7 @@
         "description": "Text of one of the fields of the VTX tab"
     },
     "vtxPitModeFrequencyHelp": {
-        "message": "Frequency at which the Pit Mode changes when enabled.",
+        "message": "Frequency used by the video transmitter when Pit Mode is enabled.",
         "description": "Help text for the pit mode field of the VTX tab"
     },
     "vtxDeviceSetup": {
@@ -7239,7 +7340,7 @@
         "description": "Help for the number of power levels field of the VTX Table element in the VTX tab"
     },
     "vtxTablePowerLevelsTableHelp": {
-        "message": "This table represents the different values of power that can be used for the VTX. They are divided into two: <br><b>- $t(vtxTablePowerLevelsValue.message):</b> each power level requires a value that is defined by the hardware manufacturer. Ask your manufacturer for the correct value or consult the Betaflight wiki of VTX Tables to grab some samples. <br><b>- $t(vtxTablePowerLevelsLabel.message):</b> you can put here the label you want for each power level value. It can be numbers (25, 200, 600, 1.2), letters (OFF, MIN, MAX) or a mix of them. <br /><br />You must configure <b>only</b> the power levels that are legal at your country.",
+        "message": "This table represents the different values of power that can be used for the VTX. They are divided into two: <br><b>- $t(vtxTablePowerLevelsValue.message):</b> each power level requires a value that is defined by the hardware manufacturer. Ask your manufacturer for the correct value. <br><b>- $t(vtxTablePowerLevelsLabel.message):</b> you can put here the label you want for each power level value. It can be numbers (25, 200, 600, 1.2), letters (OFF, MIN, MAX) or a mix of them. <br /><br />You must configure <b>only</b> the power levels that are legal at your country.",
         "description": "Help for the table of power levels (value-label) that appears in the VTX tab"
     },
     "vtxTablePowerLevelsValue": {
@@ -7279,7 +7380,7 @@
         "description": "Text of one of the titles of the VTX Table element in the VTX tab"
     },
     "vtxTableBandsChannelsTableHelp": {
-        "message": "This table represents all the frequencies that can be used for your VTX. You can have several bands and for each band you must configure:<br><b>- $t(vtxTableBandTitleName.message):</b> Name that you want to assign to this band, like BOSCAM_A, FATSHARK or RACEBAND.<br><b>- $t(vtxTableBandTitleLetter.message):</b> Short letter that references the band.<br><b>- $t(vtxTableBandTitleFactory.message):</b> This indicates if it is a factory band. If enabled Betaflight sends to the VTX a band and channel number. The VTX will then use its built-in frequency table and the frequencies configured here are only to show the value in the OSD and other places. If it is not enabled, then Betaflight will send to the VTX the real frequency configured here.<br><b>- Frequencies:</b> Frequencies for this band.<br /><br />Remember that not all frequencies are legal at your country. You must put a value of <b>zero</b> to each frequency index that you are not allowed to use to disable it.",
+        "message": "This table represents all the frequencies that can be used for your VTX. You can have several bands and for each band you must configure:<br><b>- $t(vtxTableBandTitleName.message):</b> Name that you want to assign to this band, like BOSCAM_A, FATSHARK or RACEBAND.<br><b>- $t(vtxTableBandTitleLetter.message):</b> Short letter that references the band.<br><b>- $t(vtxTableBandTitleFactory.message):</b> This indicates if it is a factory band. If enabled the flight controller sends to the VTX a band and channel number. The VTX will then use its built-in frequency table and the frequencies configured here are only to show the value in the OSD and other places. If it is not enabled, then the flight controller will send to the VTX the real frequency configured here.<br><b>- Frequencies:</b> Frequencies for this band.<br /><br />Remember that not all frequencies are legal at your country. You must put a value of <b>zero</b> to each frequency index that you are not allowed to use to disable it.",
         "description": "Help for the table of bands-channels that appears in the VTX tab"
     },
     "vtxSavedFileKo": {
@@ -7636,13 +7737,13 @@
         "message": "Profile"
     },
     "pidTuningProfileTip": {
-        "message": "Up to 3 (2 for some controllers) different pid profiles can be stored on the flight controller. The pid profiles include pid, d setpoint and angle/horizon settings on this tab. Once in the field, simple stick commands (see online instructions) can be used to switch between the profiles."
+        "message": "Up to 4 pid profiles can be stored on the flight controller. The pid profiles include pid, d setpoint and angle/horizon settings on this tab. Once in the field, simple stick commands (see online instructions) can be used to switch between the profiles."
     },
     "pidTuningRateProfile": {
         "message": "Rateprofile"
     },
     "pidTuningRateProfileTip": {
-        "message": "Up to 3 different rateprofiles per profile can be stored on the flight controller. The rateprofiles include the settings for 'RC Rate', 'Rate', 'RC Expo', 'Throttle', and 'TPA'. Switching between rateprofiles is possible in-flight, by setting up a 3 position switch for 'Rate Profile Selection' on the 'Adjustments' tab."
+        "message": "Up to 4 rateprofiles can be stored on the flight controller. The rateprofiles include the settings for 'RC Rate', 'Rate', 'RC Expo', 'Throttle', and 'TPA'. Switching between rateprofiles is possible in-flight, by setting up a switch for 'Rate Profile Selection' on the 'Adjustments' tab."
     },
     "pidTuningRateSetup": {
         "message": "Basic/Acro Rates"
@@ -7970,7 +8071,7 @@
         "description": "Warning shown when a presets CLI action is attempted in Virtual Mode"
     },
     "mspCliFirmwareTooOld": {
-        "message": "This action requires Betaflight firmware {{required}} or newer (currently connected to {{current}}). Please update your flight controller firmware before continuing.",
+        "message": "This action requires firmware {{required}} or newer (currently connected to {{current}}). Please update your flight controller firmware before continuing.",
         "description": "Warning shown when an MSP CLI action is attempted on firmware that does not support MSP CLI"
     },
     "firmwareFlasherRestoreBackup": {
@@ -9497,5 +9598,1407 @@
     },
     "speedCurvesCurveMaxHelp": {
         "message": "The hyperbolic curves max value limit, *0.01"
+    },
+    "tfMotorsArmedRefused": {
+        "message": "Refused: the board is armed (radio). Disarm first; the motor test and the motor dialogs only work with the board disarmed."
+    },
+    "tfMotorsStopNotConfirmed": {
+        "message": "Warning: after the test ended, the board did not confirm that the motors are stopped (read back twice). Unplug the battery, then disconnect and reconnect before any new test."
+    },
+    "tfMotorsBoardStopUnknown": {
+        "message": "Motor test refused: the board's current motor stop value could not be read back (motors not all at rest, or an unknown value). Disconnect, reconnect and try again; if it persists, do not test the motors."
+    },
+    "configuratorUpdateNotice": {
+        "message": "You are using an outdated version of <b>TrueGlide Configurator</b>.<br>$t(configuratorUpdateHelp.message)"
+    },
+    "sidebarGroupSetup": {
+        "message": "Setup",
+        "description": "Heading of a group of tabs in the left menu"
+    },
+    "sidebarGroupTuning": {
+        "message": "Flight tuning",
+        "description": "Heading of a group of tabs in the left menu"
+    },
+    "sidebarGroupTrueGlide": {
+        "message": "TrueGlide features",
+        "description": "Heading of a group of tabs in the left menu"
+    },
+    "sidebarGroupNavigation": {
+        "message": "GPS navigation",
+        "description": "Heading of a group of tabs in the left menu"
+    },
+    "sidebarGroupVideo": {
+        "message": "Video and lights",
+        "description": "Heading of a group of tabs in the left menu"
+    },
+    "sidebarGroupAnalysis": {
+        "message": "Analysis",
+        "description": "Heading of a group of tabs in the left menu"
+    },
+    "sidebarGroupTools": {
+        "message": "Tools",
+        "description": "Heading of a group of tabs in the left menu"
+    },
+    "tfLandingStartHead": {
+        "message": "Getting started"
+    },
+    "tfLandingFeaturesHead": {
+        "message": "What TrueGlide adds"
+    },
+    "tfLandingPrivacyHead": {
+        "message": "Privacy"
+    },
+    "tfLandingPrivacyText": {
+        "message": "No usage statistics are sent. Only GPS, Flight Plan, Presets and Pre-flight contact a third-party service when opened (maps, elevation, Betaflight presets, weather, airspace); the firmware update contacts GitHub only when asked; IP-based location is only used after consent."
+    },
+    "tfLandingHardwareText": {
+        "message": "The TrueGlide firmware runs on Betaflight-compatible flight controllers (STM32 F4, F7, G4, H7, AT32, APM32, RP2350). Useful USB drivers:<ul><li><b>CP210x drivers</b> (older boards with a CP210x USB-serial chip): <a href=\"https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers\" target=\"_blank\" rel=\"noopener noreferrer\">silabs.com</a></li><li><b>Zadig</b> (Windows USB driver, DFU mode): <a href=\"https://zadig.akeo.ie/\" target=\"_blank\" rel=\"noopener noreferrer\">zadig.akeo.ie</a></li><li><b>ImpulseRC Driver Fixer</b>: <a href=\"https://github.com/ImpulseRC/ImpulseRC_Driver_Fixer\" target=\"_blank\" rel=\"noopener noreferrer\">github.com</a></li></ul>"
+    },
+    "tfLandingCredit": {
+        "message": "TrueGlide Configurator is free software (GPL-3.0 license), provided without any warranty, modified from Betaflight App 2026.12.1 (changes since October 2026). License and source code:"
+    },
+    "tfFlasherButtonLoadTrueGlide": {
+        "message": "Load TrueGlide firmware (.hex)"
+    },
+    "tfFlasherButtonLoadShort": {
+        "message": "Load .hex"
+    },
+    "tfFlasherPickerFirmwareFiles": {
+        "message": "TrueGlide firmware (.hex)"
+    },
+    "tfFlasherFirmwareTitle": {
+        "message": "TrueGlide firmware"
+    },
+    "tfFlasherIntro": {
+        "message": "Load the TrueGlide .hex file for your board (trueglide_…, truenav_… or truenav_light_…) or use the online update, then click \"Flash Firmware\"."
+    },
+    "tfFlasherFileLabel": {
+        "message": "File:"
+    },
+    "tfFlasherNoFileLoaded": {
+        "message": "No firmware loaded"
+    },
+    "tfFlasherSizeLabel": {
+        "message": "Size:"
+    },
+    "tfFlasherModelLabel": {
+        "message": "Model:"
+    },
+    "tfFlasherBoardLabel": {
+        "message": "Board (file name):"
+    },
+    "tfFlasherConnectedBoardLabel": {
+        "message": "Detected board:"
+    },
+    "tfFlasherModelStandard": {
+        "message": "TRUEGLIDE"
+    },
+    "tfFlasherModelTrueNav": {
+        "message": "TRUENAV"
+    },
+    "tfFlasherModelTrueNavLeger": {
+        "message": "TRUENAV_LIGHT"
+    },
+    "tfFlasherNotTrueGlideTitle": {
+        "message": "Not a TrueGlide firmware?"
+    },
+    "tfFlasherNotTrueGlideWarning": {
+        "message": "This file does not appear to be a TrueGlide firmware: \"{{filename}}\". TrueGlide firmware files start with trueglide_, truenav_ or truenav_light_. You will be asked to confirm before flashing."
+    },
+    "tfFlasherNotTrueGlideConfirm": {
+        "message": "This file does not appear to be a TrueGlide firmware: \"{{filename}}\". Do you really want to flash it to the board?"
+    },
+    "tfFlasherNotTrueGlideFlashAnyway": {
+        "message": "Flash anyway"
+    },
+    "tfFlasherBoardMismatchTitle": {
+        "message": "Different board"
+    },
+    "tfFlasherContentTitle": {
+        "message": "File refused"
+    },
+    "tfFlasherContentRefused": {
+        "message": "The content of this file is not a firmware for {{fileBoard}}, although its name says so (renamed file?). Flashing refused: use your board's file."
+    },
+    "tfFlasherContentOtherBoard": {
+        "message": "The content of this file does not name the connected board ({{connectedBoard}}): it is probably for another board. Flash only if you are sure it is this board's firmware."
+    },
+    "tfFlasherBoardUnknownWarning": {
+        "message": "The app cannot read the board right now (disconnected, or in DFU mode): it cannot check that this file suits it. File made for: {{fileBoard}}. Last connected board: {{lastBoard}}. Flash only if this is the file for your board."
+    },
+    "tfFlasherBoardMismatchWarning": {
+        "message": "This firmware is built for board {{fileBoard}}, but the detected board is {{connectedBoard}}. Make sure this is the right file before flashing."
+    },
+    "tfFlasherWarningShort": {
+        "message": "Only flash the TrueGlide firmware made for your board. Do not disconnect during flashing. The STM32 bootloader is in ROM and cannot be bricked. Always back up your configuration before upgrading."
+    },
+    "tftuneChassis": {
+        "message": "Frame type"
+    },
+    "tfDocsMemo": {
+        "message": "Memo"
+    },
+    "tfDocsWiki": {
+        "message": "Wiki"
+    },
+    "tfDocsBack": {
+        "message": "Back"
+    },
+    "tfDocsPages": {
+        "message": "Wiki pages"
+    },
+    "tfDocsOffline": {
+        "message": "Built-in documentation, readable offline"
+    },
+    "tfDocsNotFound": {
+        "message": "Page not found."
+    },
+    "tfCameraTitle": {
+        "message": "Camera / payload (power)"
+    },
+    "tfCameraHelp": {
+        "message": "Turn a camera or gimbal on and off with a radio switch to save battery. Uses a switchable PINIO output of the board (switched 12 V or a pad wired to a switch module). Check on the board wiring diagram what the output powers and its voltage before plugging the camera in."
+    },
+    "tfCameraNoPinio": {
+        "message": "This board declares no switchable output (PINIO). Solution: a switch module (MOSFET) wired to a free pad, declared in the CLI (resource PINIO 1 <pad>), then come back here."
+    },
+    "tfCameraOutput": {
+        "message": "Switchable output"
+    },
+    "tfCameraOutputHelp": {
+        "message": "PINIO outputs of the board with their current use. Pick the one powering the camera (see the wiring diagram)."
+    },
+    "tfCameraControl": {
+        "message": "Control"
+    },
+    "tfCameraControlHelp": {
+        "message": "Switch USER1 to USER4: then assign it to a radio switch in the Modes tab. \"On when armed\": the camera turns on when arming and off when disarming."
+    },
+    "tfCameraFree": {
+        "message": "free"
+    },
+    "tfCameraSwitch": {
+        "message": "Radio switch ({{mode}})"
+    },
+    "tfCameraWhenArmed": {
+        "message": "On when the quad is armed"
+    },
+    "tfCameraConflict": {
+        "message": "This output is already used for \"{{use}}\": choosing it for the camera removes that function."
+    },
+    "tfCameraAfter": {
+        "message": "After saving: Modes tab, assign the chosen USER mode to a switch. Test with props off: the switch must turn the camera on and off."
+    },
+    "tfCameraApply": {
+        "message": "Save and reboot"
+    },
+    "tfCameraDone": {
+        "message": "Camera power saved: the flight controller is rebooting."
+    },
+    "tabDashboard": {
+        "message": "Dashboard"
+    },
+    "tfDashDrone": {
+        "message": "Drone"
+    },
+    "tfDashBattery": {
+        "message": "Battery"
+    },
+    "tfDashNotMeasured": {
+        "message": "Not measured"
+    },
+    "tfDashLink": {
+        "message": "Radio link"
+    },
+    "tfDashGpsFix": {
+        "message": "satellites · position found"
+    },
+    "tfDashGpsNoFix": {
+        "message": "satellites · no position yet"
+    },
+    "tfDashGpsNone": {
+        "message": "No GPS"
+    },
+    "tfDashArming": {
+        "message": "Arming"
+    },
+    "tfDashArmReady": {
+        "message": "Ready to arm"
+    },
+    "tfDashArmBlocked": {
+        "message": "Arming blocked"
+    },
+    "tfDashFeatures": {
+        "message": "TrueGlide features"
+    },
+    "tfDashFeaturesNone": {
+        "message": "This firmware has no TrueGlide features (or reading them failed)."
+    },
+    "tfDashFeature_power_guard": {
+        "message": "Overheat protection"
+    },
+    "tfDashFeature_motor_health": {
+        "message": "Motor restart (desync)"
+    },
+    "tfDashFeature_speeder": {
+        "message": "Speeder (cruise angle)"
+    },
+    "tfDashFeature_pinio": {
+        "message": "Switched outputs (PINIO)"
+    },
+    "tfDashWarnNoEscTemp": {
+        "message": "The temperature limit does not act: the board gets no ESC temperature (0 °C). It needs the DShot protocol with dshot_bidir = ON and dshot_edt = ON (or a serial ESC sensor, ESC_SENSOR)."
+    },
+    "tfDashWarnNoCurrent": {
+        "message": "The current limit does not act: no current sensor is set (Power & Battery tab, current meter)."
+    },
+    "tfDashWarnNoMotorSpeed": {
+        "message": "Motor restart does not act: the board gets no motor speed. It needs the DShot protocol with dshot_bidir = ON (or a serial ESC sensor, ESC_SENSOR)."
+    },
+    "tfDashOn": {
+        "message": "On"
+    },
+    "tfDashOff": {
+        "message": "Off"
+    },
+    "tfDashOpenTrueGlide": {
+        "message": "Open the TrueGlide features"
+    },
+    "tfDashSetup": {
+        "message": "Setup"
+    },
+    "tfDashContinue": {
+        "message": "Continue: {{step}}"
+    },
+    "tfDashSetupDone": {
+        "message": "All steps are set."
+    },
+    "tfDashPerCell": {
+        "message": "{{cells}}S · {{volts}} V per cell"
+    },
+    "tfDashShortcuts": {
+        "message": "Shortcuts"
+    },
+    "tfDashBackup": {
+        "message": "Back up the configuration"
+    },
+    "tfDashBackupDone": {
+        "message": "Configuration saved: {{file}}"
+    },
+    "tfDashBackupError": {
+        "message": "Backup failed:"
+    },
+    "tfGuideTitle": {
+        "message": "Guided setup"
+    },
+    "tfGuideStep": {
+        "message": "Setup · step {{n}} of {{total}}"
+    },
+    "tfGuidePrevious": {
+        "message": "Previous"
+    },
+    "tfGuideValidate": {
+        "message": "Step done, continue"
+    },
+    "tfGuideFinish": {
+        "message": "Step done, finish"
+    },
+    "tfGuideUndo": {
+        "message": "Mark as not done"
+    },
+    "tfGuideHide": {
+        "message": "Hide the guide"
+    },
+    "tfGuideShow": {
+        "message": "Show the guide"
+    },
+    "tfGuideHelp_setup": {
+        "message": "Check that the 3D model follows the drone's movements. The accelerometer calibration, with the drone level, is in the Sensors tab."
+    },
+    "tfGuideHelp_ports": {
+        "message": "Set which UART the receiver, GPS, VTX and ESC telemetry are wired to. Save with the tab's button."
+    },
+    "tfGuideHelp_configuration": {
+        "message": "Choose the features and beeps you need. The board orientation is set in the Sensors tab and the motor protocol (DShot) in the Motors tab. Save with the tab's button."
+    },
+    "tfGuideHelp_receiver": {
+        "message": "Choose the receiver protocol (CRSF for ELRS) and check that every channel moves the right way."
+    },
+    "tfGuideHelp_auxiliary": {
+        "message": "Assign a switch to arming, then to the flight modes you use (angle, GPS rescue, speeder...)."
+    },
+    "tfGuideHelp_power": {
+        "message": "Set the voltage and current sensors; compare the voltage shown with a voltmeter on the battery."
+    },
+    "tfGuideHelp_motors": {
+        "message": "Props off: check the order and spin direction of each motor."
+    },
+    "tfGuideHelp_failsafe": {
+        "message": "Choose what the drone does if the radio link is lost, then test by switching the radio off, props off."
+    },
+    "tfGuideHelp_trueglide": {
+        "message": "Set the protections: overheat protection and motor restart. The other TrueGlide features (Speeder, Navigation safety, Camera, Radio telemetry) are in the same menu group."
+    },
+    "tfLandingTagline": {
+        "message": "Optimized Tuning for every Build."
+    },
+    "tfLandingStep1": {
+        "message": "Install the TrueGlide firmware: Firmware Flasher tab, TrueGlide .hex file."
+    },
+    "tfLandingStep2": {
+        "message": "Plug the quad in over USB, then Connect at the top right: the dashboard opens."
+    },
+    "tfLandingStep3": {
+        "message": "Follow the guided setup: 9 steps, from setup to the TrueGlide features."
+    },
+    "tfLandingStep4": {
+        "message": "Tuning assistant, then first flight: 30 s hover, land, touch the motors."
+    },
+    "tfLandingFeat_power": {
+        "message": "Overheat protection:"
+    },
+    "tfLandingFeat_powerText": {
+        "message": "limits throttle if an ESC gets hot or the current exceeds the limit."
+    },
+    "tfLandingFeat_motor": {
+        "message": "Motor restart:"
+    },
+    "tfLandingFeat_motorText": {
+        "message": "a stalled or desynced motor is restarted; OSD warnings."
+    },
+    "tfLandingFeat_speeder": {
+        "message": "SPEEDER mode:"
+    },
+    "tfLandingFeat_speederText": {
+        "message": "progressive transition from hover to fast flight."
+    },
+    "tfLandingFeat_assistant": {
+        "message": "Tuning assistant:"
+    },
+    "tfLandingFeat_assistantText": {
+        "message": "PIDs and filters computed for the quad, every value explained and checked."
+    },
+    "tfLandingFeat_nav": {
+        "message": "GPS navigation (TRUENAV):"
+    },
+    "tfLandingFeat_navText": {
+        "message": "missions, position hold, return to home, Mission Planner compatible."
+    },
+    "tfLandingFeat_camera": {
+        "message": "Switched camera:"
+    },
+    "tfLandingFeat_cameraText": {
+        "message": "power from a radio switch; Caddx GM3 gimbal."
+    },
+    "tfLandingDefaultsOff": {
+        "message": "Everything is off by default: the quad flies as before until you turn it on."
+    },
+    "tfLandingFreeHead": {
+        "message": "Free software"
+    },
+    "tfLandingLinkHelp": {
+        "message": "Every TrueGlide setting explained, readable without internet."
+    },
+    "tfLandingLinkFlasher": {
+        "message": "Install the TrueGlide firmware on the board (.hex file)."
+    },
+    "tfLandingLinkPreflight": {
+        "message": "Weather and flying-site conditions before you go."
+    },
+    "tfLandingLinkBlackbox": {
+        "message": "Read flight logs, without plugging the quad in."
+    },
+    "trueglideRadioTlmTitle": {
+        "message": "Radio telemetry (ELRS / Crossfire)"
+    },
+    "trueglideRadioTlmHelp": {
+        "message": "Sends each ESC temperature to the radio every 2 s, for a voice alert (EdgeTX 2.10 or newer: Telemetry → Discover sensors). Off by default: the telemetry is then unchanged. Other sensors (battery, GPS) refresh a little slower; the quad's control link is not affected. Nothing is sent if an ESC does not report its temperature."
+    },
+    "trueglideSetting_crsf_tlm_esc_temp": {
+        "message": "ESC temperature to the radio"
+    },
+    "trueglideSetting_crsf_tlm_esc_tempHelp": {
+        "message": "CRSF temperature frame, one value per motor. Needs ESC telemetry (extended DShot or serial wire)."
+    },
+    "tabTfProtections": {
+        "message": "Protections"
+    },
+    "tabTfSpeeder": {
+        "message": "Speeder"
+    },
+    "tabTfNavigation": {
+        "message": "Navigation safety"
+    },
+    "tabTfCamera": {
+        "message": "Camera"
+    },
+    "tabEsc": {
+        "message": "ESC"
+    },
+    "tfEscIntro": {
+        "message": "TrueGlide ESC Configurator (separate software, AGPL v3 license) to set up and flash the ESCs through the flight controller. One USB connection at a time: TrueGlide Configurator has disconnected from the board; connect here with \"Connect\". Props off."
+    },
+    "tfEscBusy": {
+        "message": "Operation in progress on the ESCs, wait before leaving the ESC tab."
+    },
+    "tabStudio": {
+        "message": "Studio"
+    },
+    "tfStudioIntro": {
+        "message": "TrueGlide Studio: prepare a quad, even with the board unplugged (starting tune, ports, pin check, drone file). With the board connected: \"Read the board configuration\" gives its diff all to Studio, and each Studio command block has a \"Send to the board\" button (confirmation, nothing saved at the first refused command)."
+    },
+    "tfStudioReadBoard": {
+        "message": "Read the board configuration"
+    },
+    "tfStudioReading": {
+        "message": "Reading…"
+    },
+    "tfStudioReadDone": {
+        "message": "Board configuration given to Studio ($1 lines)."
+    },
+    "tfStudioReadEmpty": {
+        "message": "the board returned no configuration."
+    },
+    "tfStudioReadFailed": {
+        "message": "Cannot read:"
+    },
+    "tfStudioSendDone": {
+        "message": "$1 command(s) accepted by the board. Saving (save), then the board reboots: reopen Studio and read the board to check."
+    },
+    "tfStudioSendRefused": {
+        "message": "Stopped at command \"$1\": $2. Nothing was saved (the board reboots without saving)."
+    },
+    "tfStudioSendCancelled": {
+        "message": "Sending cancelled: nothing was sent."
+    },
+    "tfOfflineBoardChanged": {
+        "message": "The real board has changed since the harvest ($1 diff all line(s) differ), for example:\n$2\n\nSending will replace these settings with the ones prepared offline. Advice: Cancel, then harvest the board again.\n\nBoard backup saved on the computer: $3\n\nSend anyway?"
+    },
+    "tfOfflineBoardUnknown": {
+        "message": "This board was changed by a previous sending that could not be read back: it is impossible to know whether it changed since. Advice: Cancel, then harvest the board again.\n\nBoard backup saved on the computer: $1\n\nSend anyway?"
+    },
+    "tfOfflineSendCancelledBackup": {
+        "message": "Sending cancelled: nothing was written. Board backup saved on the computer: $1."
+    },
+    "tfOfflineBackupFailed": {
+        "message": "Sending stopped before any write: the board backup (diff all) could not be read ($1)."
+    },
+    "tfOfflineSendCut": {
+        "message": "USB link cut during sending: nothing was saved in the board memory. If the battery stayed connected, the changes already sent stay active until the next restart: unplug the battery and USB before flying, then check with diff all. Backup: $1."
+    },
+    "tfOfflineSentNotVerified": {
+        "message": "The board could not be read back after saving: check with diff all. Backup: $1."
+    },
+    "tfOfflineSentLost": {
+        "message": "WARNING: after saving, the board seems back to factory settings (cut during saving?). Do not fly: paste the backup $1 in the CLI tab, then save."
+    },
+    "tfStudioBackupSaved": {
+        "message": "Board backup (diff all) saved on the computer: $1"
+    },
+    "tfRiskyConfirm": {
+        "message": "WARNING: these changes affect the motors, mixer, failsafe, arming or board orientation. Check each line (new, then before):\n\n$1\n\nProps off. Continue?"
+    },
+    "tfRiskyBefore": {
+        "message": "before: $1"
+    },
+    "tfVerifyAllOk": {
+        "message": "Board read back after saving: $1 setting(s) checked one by one, all in place."
+    },
+    "tfVerifyPartial": {
+        "message": "Board read back after saving: $1 setting(s) checked one by one, all in place; $2 other(s) not read back one by one (another profile or tab settings): check them on screen."
+    },
+    "tfVerifyNone": {
+        "message": "Board read back after saving: it is not back to factory settings. Settings sent by the tabs are not read back one by one: check them on screen."
+    },
+    "tfVerifyMismatch": {
+        "message": "WARNING: after saving, $1 setting(s) do not have the value sent: $2. Do not fly before checking (diff all). Backup: $3."
+    },
+    "tfStudioSendConfirmList": {
+        "message": "Send these $1 Studio command(s) to the board, then save?\n\n$2\n\nProps off. A backup (diff all) is made first. At the first refused command nothing is saved. The board reboots at the end."
+    },
+    "tfBackupsKept": {
+        "message": "Board backups made before a sending (kept in this browser): $1. Restore: paste the file in the CLI tab, then save."
+    },
+    "tfBackupDownload": {
+        "message": "Download"
+    },
+    "tfRiskyDefault": {
+        "message": "default value"
+    },
+    "tfRiskyTabSetting": {
+        "message": "tab setting: compare with the backup"
+    },
+    "tfVerifyPending": {
+        "message": "Click \"Connect\": it will be read back setting by setting at connection (Dashboard). Backup: $1."
+    },
+    "tfVerifyNotRead": {
+        "message": "The board could not be read back setting by setting ($1 setting(s) not read back): check with diff all. Backup: $2."
+    },
+    "tfStudioSendForbidden": {
+        "message": "Sending refused: these commands are not settings ($1). Studio only sends settings (set, serial, feature, aux…), never a command that acts on the board at once."
+    },
+    "tfOfflineSendForbidden": {
+        "message": "Sending refused: \"$1\" is not a setting. Nothing was sent. Only settings are sent, never a command that acts on the board at once (motors, passthrough…)."
+    },
+    "tfStudioSendNoBoard": {
+        "message": "No board connected: nothing is sent. With the offline board, set up with the software tabs, or plug the board back in."
+    },
+    "tfOfflineBoardPort": {
+        "message": "Offline board: $1"
+    },
+    "tfOfflineTitle": {
+        "message": "Set up offline"
+    },
+    "tfOfflineHarvestHelp": {
+        "message": "Harvest the board: the software opens every tab by itself and keeps everything the board shows (a blank board too). Nothing is written to the board. Then, with the board unplugged, pick \"Offline board\" in the port list: the same tabs open, with the harvested configuration."
+    },
+    "tfOfflineHarvest": {
+        "message": "Harvest this board"
+    },
+    "tfOfflineHarvesting": {
+        "message": "Harvest: $1 / $2 ($3)…"
+    },
+    "tfOfflineHarvested": {
+        "message": "Board harvested: $1. It is kept in this browser."
+    },
+    "tfOfflineHarvestWait": {
+        "message": "The software opens each tab by itself: do not unplug the board."
+    },
+    "tfOfflinePending": {
+        "message": "$1 change(s) prepared offline for this board, not sent yet."
+    },
+    "tfOfflineOtherBoard": {
+        "message": "$1 change(s) prepared offline for another board ($2): they are only sent to the harvested board."
+    },
+    "tfOfflineOtherFirmware": {
+        "message": "$1 change(s) prepared with another firmware on this board ($2): harvest again before sending."
+    },
+    "tfOfflineOtherProfile": {
+        "message": "$1 change(s) prepared offline with other active profiles (harvest: $2): select these profiles on the board again, or harvest again, before sending."
+    },
+    "tfOfflineHarvestDiscard": {
+        "message": "$1 change(s) prepared offline are not sent yet. A new harvest replaces the offline board: they will be lost.\n\nTo keep them: \"Cancel\", then \"Send the prepared changes\".\n\nHarvest anyway?"
+    },
+    "tfOfflineSend": {
+        "message": "Send the prepared changes"
+    },
+    "tfOfflineSendList": {
+        "message": "What will be sent:"
+    },
+    "tfOfflineSendMore": {
+        "message": "… and $1 more."
+    },
+    "tfOfflineSendProfilePid": {
+        "message": "PID profile $1"
+    },
+    "tfOfflineSendProfileRates": {
+        "message": "rate profile $1"
+    },
+    "tfOfflineSendProfileBattery": {
+        "message": "battery profile $1"
+    },
+    "tfOfflineSendProfiles": {
+        "message": "Warning: after sending, the real board will be on $1 (chosen offline). Cancel to go back to the right profile offline, then save."
+    },
+    "tfMotorsBenchLimit": {
+        "message": "Bench limit (30 % throttle)"
+    },
+    "tfMotorsBenchLimitHelp": {
+        "message": "Bench test safety: sliders from $1 to $2, enough to check motor direction and order. Only in this software: the firmware and flight are unchanged. Ticked every time the tab opens."
+    },
+    "tfMotorsBenchLimitOffConfirm": {
+        "message": "Lift the bench limit?\n\nThe sliders will go up to 100 % throttle. Props off, quad held or fixed."
+    },
+    "tfOfflineSendConfirm": {
+        "message": "Send $1 change(s) prepared offline to the board, then save?\n\nProps off. At the first refused command nothing is saved. The board reboots at the end."
+    },
+    "tfOfflineSending": {
+        "message": "Sending the prepared changes: do not unplug the board."
+    },
+    "tfOfflineSent": {
+        "message": "$1 change(s) sent and saved. The board reboots."
+    },
+    "tfOfflineSendRefused": {
+        "message": "Change refused by the board ($1: $2). Nothing was saved: the board reboots without saving."
+    },
+    "tfOfflineSendFailed": {
+        "message": "Cannot send:"
+    },
+    "tfOfflineOpenFile": {
+        "message": "Open a board file…"
+    },
+    "tfOfflineOpenFailed": {
+        "message": "Board file not opened:"
+    },
+    "tfOfflinePortsRefused": {
+        "message": "Ports refused by the firmware ($1): on the real board, all ports would be reset to defaults at reboot, receiver included. Fix them in the Ports tab: nothing is sent until then."
+    },
+    "tfOfflineKept": {
+        "message": "Offline boards kept in this browser: $1 of $2."
+    },
+    "tfOfflineKeptLine": {
+        "message": "harvested on $1 · prepared changes: $2"
+    },
+    "tfOfflineRemove": {
+        "message": "Remove"
+    },
+    "tfOfflineRemoveConfirm": {
+        "message": "Remove the offline board “$1” from this browser?"
+    },
+    "tfOfflineRemoveConfirmPending": {
+        "message": "Remove the offline board “$1”? Its $2 prepared change(s), not sent yet, will be lost."
+    },
+    "tfOfflineFull": {
+        "message": "$1 offline boards are already kept: remove one first (Dashboard list), then harvest."
+    },
+    "tfOfflineNotReread": {
+        "message": "$1 kind(s) of change cannot be read back offline (the tab shows the old value); they will still be sent."
+    },
+    "tfOfflineHarvestFailed": {
+        "message": "Cannot harvest:"
+    },
+    "tfOfflineDownload": {
+        "message": "Save the board file"
+    },
+    "tfOfflineConnected": {
+        "message": "Offline board: $1, harvested on $2. Nothing is sent to a board."
+    },
+    "tfOfflineWrites": {
+        "message": "Changes prepared offline: $1."
+    },
+    "tfOfflineSimulated": {
+        "message": "Simulated board: this board's exact firmware (the one on the real board) runs in the browser. Changes count once saved (\"Save and reboot\"). Live data (sensors, battery, CPU load) comes from the simulation, not the drone."
+    },
+    "tfOfflinePreparing": {
+        "message": "Preparing the simulated board: loading the harvested configuration into the board's firmware (a few seconds)…"
+    },
+    "tfOfflineSimulatedUnavailable": {
+        "message": "Simulated board not used ($1): the offline board replays the harvest."
+    },
+    "tabTfRadio": {
+        "message": "Radio telemetry"
+    },
+    "tfTabNotInFirmware": {
+        "message": "The board's firmware does not have these settings (for example a model without navigation, or a board without CRSF / ESC telemetry)."
+    },
+    "tabTrueGlide": {
+        "message": "TrueGlide"
+    },
+    "tabTrueGlideTune": {
+        "message": "Tuning assistant"
+    },
+    "tftuneProfiles": {
+        "message": "Settings are written to the active PID profile {{pid}} (rate profile {{rate}}). To tune another profile, select it in the PID Tuning tab first."
+    },
+    "tftuneMissing": {
+        "message": "These settings do not exist on the connected board (for example no bidirectional DShot) and will be skipped:"
+    },
+    "tftuneApplyWithout": {
+        "message": "Apply the others and reboot"
+    },
+    "tftuneCancel": {
+        "message": "Cancel"
+    },
+    "tftuneTabDrone": {
+        "message": "My drone"
+    },
+    "tftuneTabAnalyse": {
+        "message": "Analyse my configuration"
+    },
+    "tftuneDroneTitle": {
+        "message": "My drone"
+    },
+    "tftuneDroneHelp": {
+        "message": "Starting tune computed from the drone (prop size, motors, battery, weight, flying style) and anchored on published tunes of recognised tuners (published firmware presets). It is a safe starting point, then raise the master slider while checking motor temperature."
+    },
+    "tftuneProp": {
+        "message": "Prop size (inches)"
+    },
+    "tftuneKv": {
+        "message": "Motor KV"
+    },
+    "tftuneCells": {
+        "message": "Battery (S cells)"
+    },
+    "tftuneMass": {
+        "message": "Flying weight (g)"
+    },
+    "tftunePoles": {
+        "message": "Motor poles = magnets"
+    },
+    "tftuneEscCurrent": {
+        "message": "Continuous rating per ESC (A, one channel of a 4-in-1, optional)"
+    },
+    "tftuneStyle": {
+        "message": "Flying style"
+    },
+    "tftuneFrame": {
+        "message": "Frame"
+    },
+    "tftuneFrameNormal": {
+        "message": "Normal"
+    },
+    "tftuneFrameSoft": {
+        "message": "Soft or vibrating"
+    },
+    "tftuneFrameStiff": {
+        "message": "Very stiff, new motors"
+    },
+    "tftunePwm": {
+        "message": "ESC PWM frequency"
+    },
+    "tftuneEsc": {
+        "message": "ESC firmware"
+    },
+    "tftuneNoCurrentMeter": {
+        "message": "The board has no current sensor set (Power & Battery tab): the TrueGlide current limit will not act until one is set."
+    },
+    "tftuneCurrentSensor": {
+        "message": "Current sensor on the FC"
+    },
+    "tftuneSerialWire": {
+        "message": "ESC serial telemetry wire connected"
+    },
+    "tftuneBoard": {
+        "message": "Connected board:"
+    },
+    "tftuneMotorOutputs": {
+        "message": "motor outputs"
+    },
+    "tftuneBoardUnknown": {
+        "message": "unknown board: generic tune without board-specific checks"
+    },
+    "tftuneResultTitle": {
+        "message": "Proposed tune"
+    },
+    "tftuneProtocol": {
+        "message": "Motor protocol"
+    },
+    "tftuneLoop": {
+        "message": "Possible PID loop"
+    },
+    "tftuneApplyConfirm": {
+        "message": "Write $1 setting(s) to the board, then save and reboot?\n\nPropellers off. Check the motor protocol, dshot_bidir and dshot_edt above all.\n\n$2"
+    },
+    "tftuneChooseEscCells": {
+        "message": "ESC “$1” and $2 cells checked (required before applying)"
+    },
+    "tftuneAxis": {
+        "message": "Axis"
+    },
+    "tftuneRoll": {
+        "message": "Roll"
+    },
+    "tftunePitch": {
+        "message": "Pitch"
+    },
+    "tftuneYaw": {
+        "message": "Yaw"
+    },
+    "tftuneDetailTitle": {
+        "message": "Settings and why"
+    },
+    "tftuneApply": {
+        "message": "Apply to the drone and reboot"
+    },
+    "tftuneReadBoard": {
+        "message": "Read the board again"
+    },
+    "tftuneApplyGaps": {
+        "message": "Apply the differences and reboot"
+    },
+    "tftuneReading": {
+        "message": "Reading the configuration of the board…"
+    },
+    "tftuneGapsTitle": {
+        "message": "Differences with the TrueGlide tune"
+    },
+    "tftuneNoGap": {
+        "message": "The configuration already matches the proposed tune."
+    },
+    "tftuneSetting": {
+        "message": "Setting"
+    },
+    "tftuneCurrent": {
+        "message": "Current"
+    },
+    "tftuneProposed": {
+        "message": "Proposed"
+    },
+    "tftuneNoCli": {
+        "message": "This firmware cannot be read over MSP (too old): use the CLI tab."
+    },
+    "tftuneApplyError": {
+        "message": "Not applied, the board refused:"
+    },
+    "tftuneApplied": {
+        "message": "Tune applied, the flight controller reboots."
+    },
+    "trueglideIntro": {
+        "message": "Settings of the TrueGlide firmware. All of them are off or neutral by default: the drone flies exactly like with the unmodified base firmware until you enable them. Save reboots the flight controller."
+    },
+    "trueglideIntroNavigation": {
+        "message": "GPS navigation safety: the GPS return (GPS RESCUE) and failsafe settings are Betaflight's, the mission settings belong to TRUENAV. Check every value before flying. Save reboots the flight controller."
+    },
+    "trueglideUnsupported": {
+        "message": "This flight controller does not run TrueGlide (or its firmware is too old for the MSP CLI). Flash TrueGlide to use these settings."
+    },
+    "trueglideLoading": {
+        "message": "Reading the TrueGlide settings…"
+    },
+    "trueglideReadError": {
+        "message": "The flight controller did not answer:"
+    },
+    "trueglideRefresh": {
+        "message": "Refresh"
+    },
+    "trueglideSave": {
+        "message": "Save and reboot"
+    },
+    "trueglideSaved": {
+        "message": "TrueGlide settings saved, the flight controller reboots."
+    },
+    "trueglideInvalid": {
+        "message": "Value out of range, nothing was saved:"
+    },
+    "trueglidePowerTitle": {
+        "message": "Overheat / over-current protection"
+    },
+    "trueglidePowerHelp": {
+        "message": "Limits the throttle (never the PID corrections) when an ESC gets too hot or the battery current is too high. The limit starts at the current throttle, comes down progressively and releases at 25 %/s once back under the limit."
+    },
+    "trueglideSetting_power_guard_esc_temp": {
+        "message": "ESC temperature limit"
+    },
+    "trueglideSetting_power_guard_esc_tempHelp": {
+        "message": "Hottest ESC temperature above which the throttle is limited. 0 = off. Needs ESC temperature telemetry (extended DShot telemetry or serial telemetry wire)."
+    },
+    "trueglideSetting_power_guard_current": {
+        "message": "Battery current limit"
+    },
+    "trueglideSetting_power_guard_currentHelp": {
+        "message": "Battery current above which the throttle is limited. 0 = off. Needs a current sensor (FC or ESC telemetry). About 80 % of the total ESC rating is a good start. Always well above the hover current: otherwise the limit stays on the whole flight and the throttle stays at the floor (minimum below)."
+    },
+    "trueglideSetting_power_guard_min_throttle": {
+        "message": "Minimum available throttle"
+    },
+    "trueglideSetting_power_guard_min_throttleHelp": {
+        "message": "While limiting, the available throttle never goes below this percentage, so the drone can always be flown home."
+    },
+    "trueglideBatteryTitle": {
+        "message": "Low battery"
+    },
+    "trueglideBatteryHelp": {
+        "message": "The motors are never cut in flight because of a low battery: the pilot decides, warned by the OSD and the beeper. In addition, disabled by default (0): take-off refused below a cell voltage, and return home (GPS RESCUE) when the voltage stays low in flight."
+    },
+    "trueglideSetting_battery_arm_min_cell_voltage": {
+        "message": "Minimum voltage to take off (per cell)"
+    },
+    "trueglideSetting_battery_arm_min_cell_voltageHelp": {
+        "message": "Below this cell voltage, at rest before take-off, arming is refused (LOW_BATTERY). 0 = off. Example: 3.70 V. Without a measured battery (unknown cell count), nothing is blocked."
+    },
+    "trueglideSetting_battery_rth_cell_voltage": {
+        "message": "Return home below (per cell)"
+    },
+    "trueglideSetting_battery_rth_cell_voltageHelp": {
+        "message": "In flight, if the cell voltage stays below this value for the whole delay, the quad returns home with GPS RESCUE (only if it is available: home point, GPS, heading; otherwise the OSD shows BAT RTH N/A). The pilot takes over by moving the roll or pitch stick past 30 %, until the next disarm. 0 = off. Example: 3.50 V."
+    },
+    "trueglideSetting_battery_rth_delay": {
+        "message": "Delay before the return"
+    },
+    "trueglideSetting_battery_rth_delayHelp": {
+        "message": "Time the voltage must stay below the threshold. A short sag on a punch restarts the count. 10 s by default."
+    },
+    "trueglideMotorsTitle": {
+        "message": "Motor health"
+    },
+    "trueglideMotorsHelp": {
+        "message": "Needs motor speed: bidirectional DShot (Bluejay, AM32, BLHeli_32) or serial ESC telemetry."
+    },
+    "trueglideSetting_motor_desync_recovery": {
+        "message": "Desync / stall recovery"
+    },
+    "trueglideSetting_motor_desync_recoveryHelp": {
+        "message": "A motor commanded at 30 % or more but much slower than expected is cut to idle for 50 ms, then ramped back in 100 ms: the ESC restarts its commutation instead of heating at full power."
+    },
+    "trueglideSetting_motor_desync_threshold": {
+        "message": "Stall threshold"
+    },
+    "trueglideSetting_motor_desync_thresholdHelp": {
+        "message": "Percentage of the expected speed below which a motor is considered stalled (it must also be under half of the slowest other motor for 10 ms with bidirectional DShot, 300 ms with serial telemetry)."
+    },
+    "trueglideSetting_dshot_telemetry_fallback": {
+        "message": "DShot telemetry fallback"
+    },
+    "trueglideSetting_dshot_telemetry_fallbackHelp": {
+        "message": "When an ESC stops answering, its speed follows the other motors instead of staying frozen, so the RPM filter keeps the right frequency."
+    },
+    "trueglideSpeederTitle": {
+        "message": "SPEEDER mode"
+    },
+    "trueglideSpeederHelp": {
+        "message": "For speeders that take off with the fuselage vertical (90°) and fly fast nearly horizontal. Put SPEEDER on a switch (Modes tab) and fly in ANGLE mode. Not yet verified in real flight: start with 20° at a safe height."
+    },
+    "trueglideSetting_speeder_cruise_angle": {
+        "message": "Cruise angle"
+    },
+    "trueglideSetting_speeder_cruise_angleHelp": {
+        "message": "Forward tilt reached at the end of the transition."
+    },
+    "trueglideSetting_speeder_transition_rate": {
+        "message": "Transition speed"
+    },
+    "trueglideSetting_speeder_transition_rateHelp": {
+        "message": "How fast the nose goes down (and comes back up when the switch is turned off)."
+    },
+    "trueglideSetting_speeder_fpv_mix": {
+        "message": "Progressive FPV mix"
+    },
+    "trueglideSetting_speeder_fpv_mixHelp": {
+        "message": "Rotates roll and yaw with the transition angle, like fpv_mix_degrees but progressive."
+    },
+    "tgSetupViewSide": {
+        "message": "Side"
+    },
+    "tgSetupViewTop": {
+        "message": "Top"
+    },
+    "tgSetupFront": {
+        "message": "FRONT"
+    },
+    "tfSpeederDiagramTitle": {
+        "message": "What SPEEDER does"
+    },
+    "tfSpeederVertical": {
+        "message": "vertical"
+    },
+    "tfSpeederHorizontal": {
+        "message": "horizontal"
+    },
+    "tfSpeederFlightDirection": {
+        "message": "flight direction"
+    },
+    "tfSpeederHover": {
+        "message": "Hover: fuselage vertical, nose up"
+    },
+    "tfSpeederCruise": {
+        "message": "Cruise: tilted {{angle}}° forward"
+    },
+    "tfSpeederTransitionTime": {
+        "message": "Transition: {{angle}}° at {{rate}} °/s, that is {{time}} s from hover to cruise, and the same to come back."
+    },
+    "tfSpeederExplainEngage": {
+        "message": "SPEEDER switch on (Modes tab), armed and in ANGLE mode: the nose goes down progressively to the cruise angle. The pitch stick adds or removes tilt around that angle."
+    },
+    "tfSpeederExplainRelease": {
+        "message": "Switch off or failsafe: progressive return to hover, at the same speed."
+    },
+    "tfSpeederExplainImmediate": {
+        "message": "Disarm, GPS RESCUE, ALTHOLD or POS HOLD: immediate return to hover. In HORIZON or ACRO, SPEEDER does nothing."
+    },
+    "tfSpeederExplainFpvMix": {
+        "message": "Progressive FPV mix: roll and yaw turn with the tilt, so the sticks keep the same effect as seen from the camera."
+    },
+    "tfSpeederFirstFlight": {
+        "message": "First test: cruise angle at 20°, at altitude, then raise by 10° steps. The mode is not yet verified in real flight."
+    },
+    "trueglideNavSafetyTitle": {
+        "message": "GPS navigation safety"
+    },
+    "trueglideNavSafetyHelp": {
+        "message": "Limits and safety behaviour of missions (AUTOPILOT mode, TRUENAV firmware) and of GPS rescue. Missions are drawn in the Flight Plan tab or sent from Mission Planner. First flights: open field, low speed, ready to take control back."
+    },
+    "trueglideNoGpsTitle": {
+        "message": "Flying without GPS (rangefinder and optical flow)"
+    },
+    "trueglideNoGpsHelp": {
+        "message": "With a rangefinder (exact height) and an optical flow sensor (drift over the ground), the drone holds altitude and position without GPS, at low height, over a textured and lit ground. The sensor connects to a free UART. Not yet checked in real flight: first tests on the bench, then indoors at low height, ready to take control back."
+    },
+    "trueglideSetting_rangefinder_hardware": {
+        "message": "Rangefinder"
+    },
+    "trueglideSetting_rangefinder_hardwareHelp": {
+        "message": "Rangefinder model (height measurement). MTF01 / MTF02: MicoAir; UPT1: Upixel UP-T1. NONE: none."
+    },
+    "trueglideSetting_opticalflow_hardware": {
+        "message": "Optical flow sensor"
+    },
+    "trueglideSetting_opticalflow_hardwareHelp": {
+        "message": "Optical flow sensor model (drift over the ground). MT: MicoAir MTF-01 / MTF-02; UPT1: Upixel UP-T1. NONE: none."
+    },
+    "trueglideSetting_opticalflow_rotation": {
+        "message": "Optical flow sensor rotation"
+    },
+    "trueglideSetting_opticalflow_rotationHelp": {
+        "message": "Mounting angle of the sensor relative to the front of the drone. 0: sensor arrow pointing forward."
+    },
+    "trueglideSetting_opticalflow_flip_x": {
+        "message": "Flip optical flow X axis"
+    },
+    "trueglideSetting_opticalflow_flip_xHelp": {
+        "message": "Turn on only if the drone drifts the wrong way on the left-right axis in position hold (sensor mounted upside down)."
+    },
+    "trueglideSetting_altitude_source": {
+        "message": "Altitude source"
+    },
+    "trueglideSetting_altitude_sourceHelp": {
+        "message": "DEFAULT: barometer and GPS. RANGEFINDER_PREFER: rangefinder near the ground, barometer higher up. RANGEFINDER_ONLY: rangefinder only (low flight only)."
+    },
+    "trueglideSetting_rangefinder_max_range_cm": {
+        "message": "Rangefinder usable range"
+    },
+    "trueglideSetting_rangefinder_max_range_cmHelp": {
+        "message": "Above this height, the rangefinder reading is no longer used."
+    },
+    "trueglideSetting_poshold_position_source": {
+        "message": "Position hold source"
+    },
+    "trueglideSetting_poshold_position_sourceHelp": {
+        "message": "AUTO: GPS when available, otherwise optical flow. GPS_ONLY: GPS only. OPTICALFLOW_ONLY: optical flow only (no GPS)."
+    },
+    "trueglideSetting_poshold_opticalflow_quality_min": {
+        "message": "Minimum optical flow quality"
+    },
+    "trueglideSetting_poshold_opticalflow_quality_minHelp": {
+        "message": "Below this quality (ground too smooth or too dark), optical flow is not used to hold position."
+    },
+    "trueglideSetting_poshold_opticalflow_max_range": {
+        "message": "Optical flow maximum height"
+    },
+    "trueglideSetting_poshold_opticalflow_max_rangeHelp": {
+        "message": "Above this height, optical flow is no longer used to hold position."
+    },
+    "trueglideSetting_landing_assist": {
+        "message": "Rangefinder landing assist"
+    },
+    "trueglideSetting_landing_assistHelp": {
+        "message": "During the return-home landing, the rangefinder measures the real height above the ground: the descent slows down near the ground, then the motors stop once touchdown is confirmed. Without a rangefinder, or when it measures nothing, the landing stays Betaflight's."
+    },
+    "trueglideSetting_landing_assist_slow_alt": {
+        "message": "Slow-down height"
+    },
+    "trueglideSetting_landing_assist_slow_altHelp": {
+        "message": "Below this height measured by the rangefinder, the descent slows down gradually to the ground rate."
+    },
+    "trueglideSetting_landing_assist_min_rate": {
+        "message": "Descent rate at the ground"
+    },
+    "trueglideSetting_landing_assist_min_rateHelp": {
+        "message": "Descent rate just before touching the ground."
+    },
+    "trueglideSetting_landing_assist_touch_alt": {
+        "message": "Touchdown height"
+    },
+    "trueglideSetting_landing_assist_touch_altHelp": {
+        "message": "The rangefinder reads this height or less when the quad is on the ground. It depends on the rangefinder and where it is mounted."
+    },
+    "trueglideSetting_landing_assist_touch_time": {
+        "message": "Touchdown time"
+    },
+    "trueglideSetting_landing_assist_touch_timeHelp": {
+        "message": "Time on the ground, still, before the motors stop."
+    },
+    "trueglideSetting_ap_max_velocity": {
+        "message": "Maximum navigation speed"
+    },
+    "trueglideSetting_ap_max_velocityHelp": {
+        "message": "Highest ground speed the autopilot may use between waypoints."
+    },
+    "trueglideSetting_ap_max_angle": {
+        "message": "Maximum tilt"
+    },
+    "trueglideSetting_ap_max_angleHelp": {
+        "message": "Largest tilt angle the autopilot may command."
+    },
+    "trueglideSetting_ap_waypoint_arrival_radius": {
+        "message": "Waypoint arrival radius"
+    },
+    "trueglideSetting_ap_waypoint_arrival_radiusHelp": {
+        "message": "A waypoint counts as reached within this distance."
+    },
+    "trueglideSetting_ap_max_distance_from_home": {
+        "message": "Virtual fence (0 = none)"
+    },
+    "trueglideSetting_ap_max_distance_from_homeHelp": {
+        "message": "Maximum distance from home during a mission. 0 disables the fence."
+    },
+    "trueglideSetting_ap_geofence_action": {
+        "message": "If the fence is crossed"
+    },
+    "trueglideSetting_ap_geofence_actionHelp": {
+        "message": "LAND: land where it is. RTH: return to home."
+    },
+    "trueglideSetting_ap_rx_loss_policy": {
+        "message": "Radio lost during a mission"
+    },
+    "trueglideSetting_ap_rx_loss_policyHelp": {
+        "message": "DISABLE: leave the mission, normal failsafe. CONTINUE: finish the mission. LAND: land where it is."
+    },
+    "trueglideSetting_gps_rescue_return_alt": {
+        "message": "GPS rescue return altitude"
+    },
+    "trueglideSetting_gps_rescue_return_altHelp": {
+        "message": "Height above home used to fly back."
+    },
+    "trueglideSetting_gps_rescue_ground_speed": {
+        "message": "GPS rescue return speed"
+    },
+    "trueglideSetting_gps_rescue_ground_speedHelp": {
+        "message": "Ground speed while flying back home."
+    },
+    "trueglideSetting_gps_rescue_min_sats": {
+        "message": "Minimum satellites"
+    },
+    "trueglideSetting_gps_rescue_min_satsHelp": {
+        "message": "Satellites needed for GPS rescue to be trusted."
+    },
+    "trueglideSetting_failsafe_procedure": {
+        "message": "Failsafe procedure"
+    },
+    "trueglideSetting_failsafe_procedureHelp": {
+        "message": "What the drone does when the radio link is lost (outside missions). GPS-RESCUE flies back home; it needs a GPS fix with enough satellites at arming."
+    },
+    "trueglideTruenavTitle": {
+        "message": "TRUENAV missions"
+    },
+    "trueglideTruenavHelp": {
+        "message": "Missions are uploaded from Mission Planner or QGroundControl over MAVLink telemetry, or drawn in the Flight Plan tab."
+    },
+    "trueglideSetting_mav_mission_home_item": {
+        "message": "Item 0 is home (Mission Planner)"
+    },
+    "trueglideSetting_mav_mission_home_itemHelp": {
+        "message": "ON for Mission Planner (ArduPilot convention): item 0 is the home position, never flown; its altitude is the reference for relative altitudes before arming. OFF for QGroundControl: item 0 is the first waypoint."
+    },
+    "autotuneProgressSelecting": {
+        "message": "Selecting file..."
+    },
+    "autotuneProgressReading": {
+        "message": "Reading {{file}}..."
+    },
+    "autotuneProgressBoundaries": {
+        "message": "Finding log boundaries..."
+    },
+    "autotuneProgressParsing": {
+        "message": "Parsing log {{index}} of {{count}}..."
+    },
+    "autotuneErrorNoLogs": {
+        "message": "No log segments found in the file."
+    },
+    "autotuneErrorNoChirp": {
+        "message": "No chirp data found in any log segment."
+    },
+    "autotuneErrorAnalysis": {
+        "message": "Analysis failed."
+    },
+    "autotuneErrorPicker": {
+        "message": "Failed to open file picker."
+    },
+    "tfPidBothMethods": {
+        "message": "Numbers and sliders work together: typing a yaw number switches to RP mode (yaw off the sliders); typing a roll or pitch number turns the PID sliders off for all 3 axes (OFF mode). Typed numbers are kept; moving a slider restores the previous mode and recalculates the numbers."
+    },
+    "connectionFailedLocalNetworkIOS": {
+        "message": "On iOS, allow <strong>Local Network</strong> access for this app under Settings &rarr; Privacy &amp; Security &rarr; Local Network, then try again."
+    },
+    "initialSetupCpuTempUnavailable": {
+        "message": "Not provided by this board"
+    },
+    "initialSetupArmingDisableFlagsTooltipLOW_BATTERY": {
+        "message": "Battery too low to take off (TrueGlide setting \"Minimum voltage to take off\")."
+    },
+    "receiverConfigSaved": {
+        "message": "Configuration saved."
+    },
+    "auxiliaryHelpMode_SPEEDER": {
+        "message": "TrueGlide mode for speeders that take off with the fuselage vertical: in ANGLE mode, the nose goes down progressively to the cruise angle set in the Speeder tab. Switch off or failsafe: progressive return to hover."
+    },
+    "escDshotDirectionDialog-WrongFirmwareText": {
+        "message": "Update the firmware.<br /> Make sure you are using the latest firmware: firmware 4.3 or newer."
+    },
+    "loggingColumns_MSP_RAW_IMU": {
+        "message": "9 columns (gyro[x, y, z], accel[x, y, z], mag[x, y, z])"
+    },
+    "loggingColumns_MSP_ATTITUDE": {
+        "message": "3 columns (kine[x, y, z])"
+    },
+    "loggingColumns_MSP_ALTITUDE": {
+        "message": "1 column (alt)"
+    },
+    "loggingColumns_MSP_RAW_GPS": {
+        "message": "7 columns (Fix, NumSat, Lat, Lon, Alt, Speed, GroundCourse)"
+    },
+    "loggingColumns_MSP_ANALOG": {
+        "message": "4 columns (voltage, amperage, mAhdrawn, rssi)"
+    },
+    "loggingColumns_MSP_RC": {
+        "message": "one column per active channel (RC0, RC1…)"
+    },
+    "loggingColumns_MSP_MOTOR": {
+        "message": "one column per motor (Motor0, Motor1…)"
+    },
+    "loggingColumns_MSP_DEBUG": {
+        "message": "one column per debug value (Debug0, Debug1…)"
+    },
+    "dataflashSaveIncompleteWarning": {
+        "message": "Downloaded size did not match expected size - not erasing flash."
+    },
+    "firmwareFlasherTargetWikiUrlInfo": {
+        "message": "Get more information about the target",
+        "description": "Link to Betaflight support for target"
+    },
+    "firmwareFlasherWarningText": {
+        "message": "Please do <span class=\"message-negative\">not</span> try to flash <strong>unsupported</strong> hardware with this firmware flasher.<br />Do <span class=\"message-negative\">not</span> <strong>disconnect</strong> the board or <strong>turn off</strong> your computer while flashing.<br /><br /><strong>Note:</strong><ul><li>STM32 bootloader is stored in ROM, it cannot be bricked.</li><li><span class=\"message-negative\">Auto-Connect</span> is always disabled while you are inside firmware flasher.</li><li>Make sure you have a backup; some upgrades/downgrades will wipe your configuration.</li><li>If you have problems flashing <strong>try disconnecting all cables from your FC</strong> first, try rebooting, upgrade drivers.</li><li>When flashing boards that have directly connected USB sockets (most newer boards) ensure you have the correct software and drivers installed (see the TrueGlide Memo and Wiki (Memo &amp; Wiki tab))</li></ul>"
+    },
+    "firmwareFlasherRecoveryText": {
+        "message": "If you have lost communication with your board follow these steps to restore communication:<ul><li>Power off</li><li>Enable 'No reboot sequence', enable 'Full chip erase'.</li><li>Jumper the BOOT pins or hold BOOT button.</li><li>Power on (activity LED will NOT flash if done correctly).</li><li>Install all STM32 drivers and Zadig if required.</li><li>Close the App, then restart it.</li><li>Release BOOT button if your FC has one.</li><li>Flash with correct firmware (using manual baud rate if specified in your FC's manual).</li><li>Power off.</li><li>Remove BOOT jumper.</li><li>Power on (activity LED should flash).</li><li>Connect normally.</li></ul>"
+    },
+    "pidTuningRcExpoPowerHelp": {
+        "message": "The exponent that is used when calculating RC Expo. In firmware versions prior to 3.0, value is fixed at 3."
+    },
+    "failsafeFeaturesHelpOld": {
+        "message": "Failsafe configuration has changed considerably. Use firmware <strong>v1.12.0+</strong> to enable the improved configuration panel."
+    },
+    "osdDescribeFontVersion1": {
+        "message": "Font version: 1 (firmware 4.0 or older)"
+    },
+    "osdDescribeFontVersion2": {
+        "message": "Font version: 2 (firmware 4.1 or newer)"
+    },
+    "osdWarningTextPowerGuard": {
+        "message": "Throttle limited (TrueGlide)",
+        "description": "One of the warnings that can be selected to be shown in the OSD"
+    },
+    "osdWarningPowerGuard": {
+        "message": "Shows ESC HOT or AMP LIM with the allowed throttle % when the TrueGlide power guard limits the throttle",
+        "description": "Warns when the power guard limits the throttle"
+    },
+    "osdWarningTextMotorRestart": {
+        "message": "Motor restarted (TrueGlide)",
+        "description": "One of the warnings that can be selected to be shown in the OSD"
+    },
+    "osdWarningMotorRestart": {
+        "message": "Shows M1 RESTART... for 3 seconds when TrueGlide restarts a stalled or desynced motor",
+        "description": "Warns when a motor is restarted"
+    },
+    "vtxLuaFileHelp": {
+        "message": "The '$t(vtxButtonSaveLua.message)' button will allow you to save a <i>mcuid</i>.lua file containing the VTX table configuration that can be used with the TX Lua Scripts.<br><br>Version 1.6.0 and above can use the file as is, but for older versions of the scripts it should be renamed to match the modelname on the TX.",
+        "description": "Tooltip message for the Save Lua script button in the VTX tab"
+    },
+    "pidTuningPidControllerTip": {
+        "message": "<b>Legacy vs Float:</b> PID scaling and PID logic is exactly the same. Not necessarily retune needed. Legacy is the old evolved rewrite, which is basic PID controller based on integer math. The float PID controller uses floating point math and has many new features specifically designed for multirotor applications <br> <b>Float vs Integer:</b> PID scaling and PID logic is exactly the same. No retune needed. F1 boards have no onboard FPU and floating point math increases CPU load and integer math will improve performance, but float math might gain slightly more precision."
+    },
+    "dialogFileNameDescription": {
+        "message": "The file will be saved in the '{{folder}}' folder of this app's data (Android/data) in your internal storage."
+    },
+    "cordovaWebviewTroubleshootingMsg": {
+        "message": "You must update your device's webview in order to use TrueGlide Configurator."
+    },
+    "tfFlightPlanIpConsent": {
+        "message": "Browser location failed. To centre the map, your approximate position can be derived from your IP address by geojs.io, a third-party service. Allow?"
+    },
+    "tfLandingTrademarks": {
+        "message": "Betaflight and the other trademarks mentioned belong to their owners; TrueGlide is neither affiliated with nor endorsed by the Betaflight project."
+    },
+    "tfSafetyHead": {
+        "message": "Safety"
+    },
+    "tfSafetyNotice": {
+        "message": "Software provided without warranty. Check every setting, test with props off, then fly in an open area. The pilot alone is responsible for the drone and for following the rules of their country (Switzerland: FOCA; France: DGAC)."
+    },
+    "tfLandingNotices": {
+        "message": "Third-party component licenses"
+    },
+    "tfOnlineTitle": {
+        "message": "Online update"
+    },
+    "tfOnlineIntro": {
+        "message": "Downloads the latest published TrueGlide firmware for your board. The file is checked (checksum) before it is loaded; nothing is flashed until you click \"Flash Firmware\". If the board is connected and backup before flashing is enabled (Options), the configuration is backed up before flashing and can be restored afterwards."
+    },
+    "tfOnlineCheck": {
+        "message": "Check for update"
+    },
+    "tfOnlinePublished": {
+        "message": "Published version: {{version}} (revision {{revision}}, {{date}})."
+    },
+    "tfOnlineDownload": {
+        "message": "Download"
+    },
+    "tfOnlineLastBoard": {
+        "message": "Board seen at the last connection: {{board}}."
+    },
+    "tfOnlineNotPublished": {
+        "message": "No firmware published for {{board}} ({{model}})."
+    },
+    "tfOnlineUnavailable": {
+        "message": "Online update unavailable ({{error}}): check the Internet connection, or load a .hex file."
+    },
+    "tfOnlineDownloading": {
+        "message": "Downloading and checking…"
+    },
+    "tfOnlineReady": {
+        "message": "{{file}} downloaded and checked: click \"Flash Firmware\"."
+    },
+    "tfOnlineFailed": {
+        "message": "Download rejected ({{error}}): nothing was loaded."
+    },
+    "tfDashFirmware": {
+        "message": "Firmware"
+    },
+    "tfDashUpdateNow": {
+        "message": "Update"
+    },
+    "tfDashUpToDate": {
+        "message": "Up to date: latest published version {{version}} (revision {{revision}})."
+    },
+    "tfDashUpdateAvailable": {
+        "message": "New version published: {{version}} (revision {{revision}}, {{date}}). \"Update\" disconnects the drone and opens the flasher with this firmware."
+    },
+    "tfDashBoardUnknown": {
+        "message": "The board does not report its name: choose it in Firmware Flasher, online update."
+    },
+    "tfLandingModelsHead": {
+        "message": "TRUEGLIDE and its two variants"
+    },
+    "tfLandingModel_standard": {
+        "message": "TRUEGLIDE:"
+    },
+    "tfLandingModel_standardText": {
+        "message": "the base firmware, for racing, freestyle and cinematic; Betaflight with every TrueGlide feature."
+    },
+    "tfLandingModel_truenav": {
+        "message": "TRUENAV (combined variant):"
+    },
+    "tfLandingModel_truenavText": {
+        "message": "TRUEGLIDE + full GPS navigation (missions, position hold, return to home)."
+    },
+    "tfLandingModel_leger": {
+        "message": "TRUENAV_LIGHT (navigation variant):"
+    },
+    "tfLandingModel_legerText": {
+        "message": "TRUENAV without the racing features, for long-range drones."
+    },
+    "tfLandingModelsNote": {
+        "message": "Flash a single file of your choice; you can switch at any time."
+    },
+    "tgPortChoose": {
+        "message": "Select a port"
+    },
+    "tfFailsafeDropConfirm": {
+        "message": "Failsafe procedure \"Drop\": when the radio signal is lost, the motors are cut and the drone falls.\n\nSend anyway?"
+    },
+    "tfPowerGuardLowConfirm": {
+        "message": "power_guard_current = $1 A: throttle will be limited almost at once, the drone will not be able to fly (bench test value). 0 = off.\n\nSave anyway?"
+    },
+    "tfGoogleTilesConfirm": {
+        "message": "Show the satellite or hybrid background: the map images come from Google, which receives your IP address and the area shown. Accept (once for this browser)?\n\nWithout consent: OpenStreetMap."
+    },
+    "tfGoogleTilesShow": {
+        "message": "Satellite view (Google)"
+    },
+    "tfFlasherEraseConfirm": {
+        "message": "Full chip erase is on: ALL the board settings will be erased (a backup is made before flashing when the board is connected).\n\nContinue?"
+    },
+    "tfFlasherRestoreOffer": {
+        "message": "Flash done with full chip erase. Restore now the settings backup made before flashing?"
     }
 }

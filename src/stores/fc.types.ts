@@ -164,6 +164,8 @@ export interface BoardAlignmentConfig {
 export interface FcConfig {
     apiVersion: string;
     flightControllerIdentifier: string;
+    // TrueGlide: displayed firmware name ("TRUEGLIDE"), read by the Dashboard; empty for Betaflight
+    firmwareDisplayName: string;
     flightControllerVersion: string;
     version: number;
     buildInfo: string;

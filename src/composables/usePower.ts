@@ -110,9 +110,10 @@ export function usePower() {
 
     // Visibility computed properties
     const powerDraw = computed(() => batteryState.voltage * batteryState.amperage);
-    const voltageDrop = computed(() => {
-        if (batteryState.cellCount <= 0) {
-            return 0;
+    // TrueGlide: null (shown "—") without a battery or before the full-cell voltage is read, never a made-up 0.00 V
+    const voltageDrop = computed((): number | null => {
+        if (batteryState.cellCount <= 0 || !(batteryConfig.vbatmaxcellvoltage > 0)) {
+            return null;
         }
         return batteryConfig.vbatmaxcellvoltage * batteryState.cellCount - batteryState.voltage;
     });
@@ -454,6 +455,12 @@ export function usePower() {
         };
     };
 
+    // Scales in use before the calibration wrote its proposal, so "discard" can put them back
+    const scalesBeforeCalibration: { vbat: number | null; amperage: { index: number; scale: number } | null } = {
+        vbat: null,
+        amperage: null,
+    };
+
     // Helper function to calibrate voltage
     const calibrateVoltage = () => {
         if (batteryConfig.voltageMeterSource !== 1) {
@@ -471,6 +478,7 @@ export function usePower() {
         }
 
         vbatnewscale.value = newScale;
+        scalesBeforeCalibration.vbat ??= voltageConfigs[0].vbatscale;
         voltageConfigs[0].vbatscale = newScale;
         fcStore.voltageMeterConfigs[0].vbatscale = newScale;
         return true;
@@ -504,6 +512,7 @@ export function usePower() {
         }
 
         amperagenewscale.value = newScale;
+        scalesBeforeCalibration.amperage ??= { index: ampsource - 1, scale: currentConfigs[ampsource - 1].scale };
         currentConfigs[ampsource - 1].scale = newScale;
         fcStore.currentMeterConfigs[ampsource - 1].scale = newScale;
         return true;
@@ -520,6 +529,8 @@ export function usePower() {
 
     // Apply calibration
     const applyCalibration = () => {
+        scalesBeforeCalibration.vbat = null;
+        scalesBeforeCalibration.amperage = null;
         if (vbatscalechanged.value) {
             analyticsChanges["PowerVBatUpdated"] = "Calibrated";
         }
@@ -531,6 +542,18 @@ export function usePower() {
 
     // Discard calibration
     const discardCalibration = () => {
+        // calibrate() already wrote the proposed scales into the form: put back the ones in use before
+        if (scalesBeforeCalibration.vbat !== null) {
+            voltageConfigs[0].vbatscale = scalesBeforeCalibration.vbat;
+            fcStore.voltageMeterConfigs[0].vbatscale = scalesBeforeCalibration.vbat;
+        }
+        if (scalesBeforeCalibration.amperage !== null) {
+            const { index, scale } = scalesBeforeCalibration.amperage;
+            currentConfigs[index].scale = scale;
+            fcStore.currentMeterConfigs[index].scale = scale;
+        }
+        scalesBeforeCalibration.vbat = null;
+        scalesBeforeCalibration.amperage = null;
         // Reset calibration changes
         vbatscalechanged.value = false;
         amperagescalechanged.value = false;

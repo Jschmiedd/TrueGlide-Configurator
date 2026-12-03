@@ -533,7 +533,7 @@ export function useVtx() {
         syncStateToFC();
 
         const vtxJsonConfig: VtxJsonConfig = {
-            description: "Betaflight VTX Config file",
+            description: "VTX Config file",
             version: "1.0",
             vtx_table: {
                 bands_list: [],

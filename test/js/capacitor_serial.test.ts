@@ -74,13 +74,13 @@ describe("CapacitorSerial", () => {
 
     it("lists a device under its native key, named after the product", () => {
         expect(serial.ports).toEqual([
-            { path: PATH, displayName: "Betaflight STM32 VCP", vendorId: 1155, productId: 22336, device },
+            { path: PATH, displayName: "TrueGlide STM32 VCP", vendorId: 1155, productId: 22336, device },
         ]);
     });
 
     it.each([
-        [{ manufacturer: "STMicroelectronics" }, "Betaflight STMicroelectronics"],
-        [{}, "Betaflight VID:1155 PID:22336"],
+        [{ manufacturer: "STMicroelectronics" }, "TrueGlide STMicroelectronics"],
+        [{}, "TrueGlide VID:1155 PID:22336"],
     ])("falls back to the manufacturer, then the ids, for a nameless device", (names, displayName) => {
         const { product: _product, ...nameless } = device;
 

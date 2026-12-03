@@ -232,13 +232,13 @@ class CapacitorSerial extends EventTarget {
     getDisplayName(device: NativeSerialDevice): string {
         // Try to get a friendly name from manufacturer/product
         if (device.product) {
-            return `Betaflight ${device.product}`;
+            return `TrueGlide ${device.product}`;
         }
         if (device.manufacturer) {
-            return `Betaflight ${device.manufacturer}`;
+            return `TrueGlide ${device.manufacturer}`;
         }
         // Fallback to VID:PID
-        return `Betaflight VID:${device.vendorId} PID:${device.productId}`;
+        return `TrueGlide VID:${device.vendorId} PID:${device.productId}`;
     }
 
     async loadDevices(): Promise<void> {

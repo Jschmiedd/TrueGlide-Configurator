@@ -24,17 +24,15 @@
                     </div>
                     <HelpIcon :text="$t('pidTuningPidSlidersHelp')" />
                 </div>
+                <p class="text-xs text-dimmed mb-2">{{ $t("tfPidBothMethods") }}</p>
 
                 <!-- Basic Sliders -->
                 <div
                     class="flex items-center gap-2 sm:gap-3 py-1"
                     :class="{ 'opacity-50 pointer-events-none': sliderDGainDisabled }"
                 >
-                    <div
-                        class="min-w-28 sm:min-w-32 text-right text-xs shrink-0"
-                        v-html="$t('pidTuningDGainSlider')"
-                    ></div>
-                    <span class="min-w-10 text-center text-sm font-semibold">{{ sliderDGainDisplay }}</span>
+                    <div class="w-28 sm:w-36 text-right text-xs shrink-0" v-html="$t('pidTuningDGainSlider')"></div>
+                    <span class="w-10 shrink-0 text-center text-sm font-semibold">{{ sliderDGainDisplay }}</span>
                     <USlider
                         v-model="sliderDGain"
                         :min="0"
@@ -51,11 +49,8 @@
                     class="flex items-center gap-2 sm:gap-3 py-1"
                     :class="{ 'opacity-50 pointer-events-none': sliderPIGainDisabled }"
                 >
-                    <div
-                        class="min-w-28 sm:min-w-32 text-right text-xs shrink-0"
-                        v-html="$t('pidTuningPIGainSlider')"
-                    ></div>
-                    <span class="min-w-10 text-center text-sm font-semibold">{{ sliderPIGainDisplay }}</span>
+                    <div class="w-28 sm:w-36 text-right text-xs shrink-0" v-html="$t('pidTuningPIGainSlider')"></div>
+                    <span class="w-10 shrink-0 text-center text-sm font-semibold">{{ sliderPIGainDisplay }}</span>
                     <USlider
                         v-model="sliderPIGain"
                         :min="0"
@@ -72,11 +67,8 @@
                     class="flex items-center gap-2 sm:gap-3 py-1"
                     :class="{ 'opacity-50 pointer-events-none': sliderFFGainDisabled }"
                 >
-                    <div
-                        class="min-w-28 sm:min-w-32 text-right text-xs shrink-0"
-                        v-html="$t('pidTuningResponseSlider')"
-                    ></div>
-                    <span class="min-w-10 text-center text-sm font-semibold">{{ sliderFFGainDisplay }}</span>
+                    <div class="w-28 sm:w-36 text-right text-xs shrink-0" v-html="$t('pidTuningResponseSlider')"></div>
+                    <span class="w-10 shrink-0 text-center text-sm font-semibold">{{ sliderFFGainDisplay }}</span>
                     <USlider
                         v-model="sliderFeedforwardGain"
                         :min="0"
@@ -98,11 +90,8 @@
                     class="flex items-center gap-2 sm:gap-3 py-1"
                     :class="{ 'opacity-50 pointer-events-none': dMaxSliderDisabled }"
                 >
-                    <div
-                        class="min-w-28 sm:min-w-32 text-right text-xs shrink-0"
-                        v-html="$t('pidTuningDMaxGainSlider')"
-                    ></div>
-                    <span class="min-w-10 text-center text-sm font-semibold">{{ sliderDMaxGainDisplay }}</span>
+                    <div class="w-28 sm:w-36 text-right text-xs shrink-0" v-html="$t('pidTuningDMaxGainSlider')"></div>
+                    <span class="w-10 shrink-0 text-center text-sm font-semibold">{{ sliderDMaxGainDisplay }}</span>
                     <USlider
                         v-model="sliderDMaxGain"
                         :min="0"
@@ -110,7 +99,7 @@
                         :step="0.05"
                         :disabled="dMaxSliderDisabled"
                         class="flex-1"
-                        @update:model-value="onSliderChange()"
+                        @update:model-value="onSliderChange('avance')"
                     />
                     <HelpIcon :text="$t('pidTuningDMaxGainSliderHelp')" />
                 </div>
@@ -120,11 +109,8 @@
                     class="flex items-center gap-2 sm:gap-3 py-1"
                     :class="{ 'opacity-50 pointer-events-none': iGainSliderDisabled }"
                 >
-                    <div
-                        class="min-w-28 sm:min-w-32 text-right text-xs shrink-0"
-                        v-html="$t('pidTuningIGainSlider')"
-                    ></div>
-                    <span class="min-w-10 text-center text-sm font-semibold">{{ sliderIGainDisplay }}</span>
+                    <div class="w-28 sm:w-36 text-right text-xs shrink-0" v-html="$t('pidTuningIGainSlider')"></div>
+                    <span class="w-10 shrink-0 text-center text-sm font-semibold">{{ sliderIGainDisplay }}</span>
                     <USlider
                         v-model="sliderIGain"
                         :min="0"
@@ -132,7 +118,7 @@
                         :step="0.05"
                         :disabled="iGainSliderDisabled"
                         class="flex-1"
-                        @update:model-value="onSliderChange()"
+                        @update:model-value="onSliderChange('avance')"
                     />
                     <HelpIcon :text="$t('pidTuningIGainSliderHelp')" />
                 </div>
@@ -143,10 +129,10 @@
                     :class="{ 'opacity-50 pointer-events-none': rpRatioSliderDisabled }"
                 >
                     <div
-                        class="min-w-28 sm:min-w-32 text-right text-xs shrink-0"
+                        class="w-28 sm:w-36 text-right text-xs shrink-0"
                         v-html="$t('pidTuningRollPitchRatioSlider')"
                     ></div>
-                    <span class="min-w-10 text-center text-sm font-semibold">{{ sliderRPRatioDisplay }}</span>
+                    <span class="w-10 shrink-0 text-center text-sm font-semibold">{{ sliderRPRatioDisplay }}</span>
                     <USlider
                         v-model="sliderRollPitchRatio"
                         :min="0"
@@ -154,7 +140,7 @@
                         :step="0.05"
                         :disabled="rpRatioSliderDisabled"
                         class="flex-1"
-                        @update:model-value="onSliderChange()"
+                        @update:model-value="onSliderChange('avance')"
                     />
                     <HelpIcon :text="$t('pidTuningRollPitchRatioSliderHelp')" />
                 </div>
@@ -165,10 +151,10 @@
                     :class="{ 'opacity-50 pointer-events-none': pitchPISliderDisabled }"
                 >
                     <div
-                        class="min-w-28 sm:min-w-32 text-right text-xs shrink-0"
+                        class="w-28 sm:w-36 text-right text-xs shrink-0"
                         v-html="$t('pidTuningPitchPIGainSlider')"
                     ></div>
-                    <span class="min-w-10 text-center text-sm font-semibold">{{ sliderPitchPIDisplay }}</span>
+                    <span class="w-10 shrink-0 text-center text-sm font-semibold">{{ sliderPitchPIDisplay }}</span>
                     <USlider
                         v-model="sliderPitchPIGain"
                         :min="0"
@@ -176,7 +162,7 @@
                         :step="0.05"
                         :disabled="pitchPISliderDisabled"
                         class="flex-1"
-                        @update:model-value="onSliderChange()"
+                        @update:model-value="onSliderChange('avance')"
                     />
                     <HelpIcon :text="$t('pidTuningPitchPIGainSliderHelp')" />
                 </div>
@@ -186,11 +172,8 @@
                     class="flex items-center gap-2 sm:gap-3 py-1"
                     :class="{ 'opacity-50 pointer-events-none': masterSliderDisabled }"
                 >
-                    <div
-                        class="min-w-28 sm:min-w-32 text-right text-xs shrink-0"
-                        v-html="$t('pidTuningMasterSlider')"
-                    ></div>
-                    <span class="min-w-10 text-center text-sm font-semibold">{{ sliderMasterDisplay }}</span>
+                    <div class="w-28 sm:w-36 text-right text-xs shrink-0" v-html="$t('pidTuningMasterSlider')"></div>
+                    <span class="w-10 shrink-0 text-center text-sm font-semibold">{{ sliderMasterDisplay }}</span>
                     <USlider
                         v-model="sliderMasterMultiplier"
                         :min="0"
@@ -198,7 +181,7 @@
                         :step="0.05"
                         :disabled="masterSliderDisabled"
                         class="flex-1"
-                        @update:model-value="onSliderChange()"
+                        @update:model-value="onSliderChange('avance')"
                     />
                     <HelpIcon :text="$t('pidTuningMasterSliderHelp')" />
                 </div>
@@ -257,7 +240,7 @@
                         :step="1"
                         :min="0"
                         :max="250"
-                        :disabled="rollPitchDisabled"
+                        @update:model-value="saisieDirecte('rp')"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -267,7 +250,7 @@
                         :step="1"
                         :min="0"
                         :max="250"
-                        :disabled="rollPitchDisabled"
+                        @update:model-value="saisieDirecte('rp')"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -277,7 +260,7 @@
                         :step="1"
                         :min="0"
                         :max="250"
-                        :disabled="rollPitchDisabled"
+                        @update:model-value="saisieDirecte('rp')"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -287,7 +270,7 @@
                         :step="1"
                         :min="0"
                         :max="250"
-                        :disabled="rollPitchDisabled"
+                        @update:model-value="saisieDirecte('rp')"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -297,7 +280,7 @@
                         :step="1"
                         :min="0"
                         :max="2000"
-                        :disabled="rollPitchDisabled"
+                        @update:model-value="saisieDirecte('rp')"
                         size="xs"
                         orientation="vertical"
                         :format-options="{ useGrouping: false }"
@@ -311,7 +294,7 @@
                         :step="1"
                         :min="0"
                         :max="250"
-                        :disabled="rollPitchDisabled"
+                        @update:model-value="saisieDirecte('rp')"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -321,7 +304,7 @@
                         :step="1"
                         :min="0"
                         :max="250"
-                        :disabled="rollPitchDisabled"
+                        @update:model-value="saisieDirecte('rp')"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -331,7 +314,7 @@
                         :step="1"
                         :min="0"
                         :max="250"
-                        :disabled="rollPitchDisabled"
+                        @update:model-value="saisieDirecte('rp')"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -341,7 +324,7 @@
                         :step="1"
                         :min="0"
                         :max="250"
-                        :disabled="rollPitchDisabled"
+                        @update:model-value="saisieDirecte('rp')"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -351,7 +334,7 @@
                         :step="1"
                         :min="0"
                         :max="2000"
-                        :disabled="rollPitchDisabled"
+                        @update:model-value="saisieDirecte('rp')"
                         size="xs"
                         orientation="vertical"
                         :format-options="{ useGrouping: false }"
@@ -365,7 +348,7 @@
                         :step="1"
                         :min="0"
                         :max="250"
-                        :disabled="yawDisabled"
+                        @update:model-value="saisieDirecte('yaw')"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -375,7 +358,7 @@
                         :step="1"
                         :min="0"
                         :max="250"
-                        :disabled="yawDisabled"
+                        @update:model-value="saisieDirecte('yaw')"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -385,7 +368,7 @@
                         :step="1"
                         :min="0"
                         :max="250"
-                        :disabled="yawDisabled"
+                        @update:model-value="saisieDirecte('yaw')"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -395,7 +378,7 @@
                         :step="1"
                         :min="0"
                         :max="250"
-                        :disabled="yawDisabled"
+                        @update:model-value="saisieDirecte('yaw')"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -405,7 +388,7 @@
                         :step="1"
                         :min="0"
                         :max="2000"
-                        :disabled="yawDisabled"
+                        @update:model-value="saisieDirecte('yaw')"
                         size="xs"
                         orientation="vertical"
                         :format-options="{ useGrouping: false }"
@@ -665,7 +648,7 @@
                         v-model="advancedTuning.levelAngleLimit"
                         :step="1"
                         :min="10"
-                        :max="200"
+                        :max="80"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -1953,11 +1936,20 @@ const integratedYawEnabled = computed({
     set: (val) => (fcStore.advancedTuning.useIntegratedYaw = val ? 1 : 0),
 });
 
-// PID table input disabled states — matches original updatePidSlidersDisplay()
-// Roll & Pitch disabled when slider mode is RP (1) or RPY (2)
-const rollPitchDisabled = computed(() => sliderPidsMode.value > 0);
-// Yaw disabled only in RPY mode (2)
-const yawDisabled = computed(() => sliderPidsMode.value === 2);
+// TrueGlide: PID numbers and sliders both usable, without changing the slider mode by hand. Typing a number of an
+// axis driven by the sliders (roll/pitch in RP or RPY, yaw in RPY) takes that axis off the sliders (RPY -> RP for yaw,
+// otherwise OFF), so the firmware keeps the typed value; moving a slider puts the sliders back (the mode in use
+// before) and recalculates the numbers from them.
+let modeAvantSaisie: number | null = null;
+function saisieDirecte(axe: string) {
+    const pilote = axe === "yaw" ? sliderPidsMode.value === 2 : sliderPidsMode.value > 0;
+    if (!pilote) {
+        return;
+    }
+    modeAvantSaisie = modeAvantSaisie ?? sliderPidsMode.value;
+    sliderPidsMode.value = axe === "yaw" ? 1 : 0;
+    fcStore.tuningSliders.slider_pids_mode = sliderPidsMode.value;
+}
 
 // Sliders (values are 0.0-2.0)
 const sliderPidsMode = ref(2);
@@ -2019,24 +2011,24 @@ const sliderMasterDisplay = computed(() => sliderMasterMultiplier.value.toFixed(
 // Slider disabled states — matches original updateExpertModePidSlidersDisplay()
 // Disable when mode is OFF, or when slider is outside non-expert range and not in expert mode
 const sliderDGainDisabled = computed(() => {
-    return !sliderPidsMode.value || (dGainOutsideRange.value && !props.expertMode);
+    return dGainOutsideRange.value && !props.expertMode;
 });
 
 const sliderPIGainDisabled = computed(() => {
-    return !sliderPidsMode.value || (piGainOutsideRange.value && !props.expertMode);
+    return piGainOutsideRange.value && !props.expertMode;
 });
 
 const sliderFFGainDisabled = computed(() => {
-    return !sliderPidsMode.value || (ffGainOutsideRange.value && !props.expertMode);
+    return ffGainOutsideRange.value && !props.expertMode;
 });
 
 // Advanced slider disabled states — disabled when mode is OFF, or not in expert mode
-// Matches original: disabled = !sliderPidsMode || (changed && !expertMode)
-const dMaxSliderDisabled = computed(() => !sliderPidsMode.value || (dMaxGainChanged.value && !props.expertMode));
-const iGainSliderDisabled = computed(() => !sliderPidsMode.value || (iGainChanged.value && !props.expertMode));
-const rpRatioSliderDisabled = computed(() => !sliderPidsMode.value || (rpRatioChanged.value && !props.expertMode));
-const pitchPISliderDisabled = computed(() => !sliderPidsMode.value || (pitchPIChanged.value && !props.expertMode));
-const masterSliderDisabled = computed(() => !sliderPidsMode.value || (masterChanged.value && !props.expertMode));
+// TrueGlide: usable in every mode (moving one turns the sliders back on); otherwise as the original
+const dMaxSliderDisabled = computed(() => dMaxGainChanged.value && !props.expertMode);
+const iGainSliderDisabled = computed(() => iGainChanged.value && !props.expertMode);
+const rpRatioSliderDisabled = computed(() => rpRatioChanged.value && !props.expertMode);
+const pitchPISliderDisabled = computed(() => pitchPIChanged.value && !props.expertMode);
+const masterSliderDisabled = computed(() => masterChanged.value && !props.expertMode);
 
 // Advanced sliders visibility — show in expert mode OR when changed from default (matches original)
 const showAdvancedSliders = computed(() => {
@@ -2145,13 +2137,20 @@ function collectSliderValues() {
 }
 
 // Slider change handler — accepts optional slider key for non-expert clamping
-async function onSliderChange(activeSliderKey?: "sliderDGain" | "sliderPIGain" | "sliderFeedforwardGain") {
+// TrueGlide: "avance" = a slider without non-expert clamping (D max, I, master...), still a slider move
+async function onSliderChange(activeSliderKey?: "sliderDGain" | "sliderPIGain" | "sliderFeedforwardGain" | "avance") {
     isUserInteracting.value = true;
+
+    // TrueGlide: a slider moved while the sliders are off (numbers typed, or mode OFF) turns them back on
+    if (activeSliderKey && (modeAvantSaisie !== null || sliderPidsMode.value === 0)) {
+        sliderPidsMode.value = modeAvantSaisie ?? 2;
+    }
+    modeAvantSaisie = null;
 
     // Clamp the slider the user is actually dragging to the non-expert range.
     // We only clamp the active slider — other sliders may legitimately be
     // outside range (loaded from FC via CLI) and must not be silently reset.
-    if (!props.expertMode && activeSliderKey) {
+    if (!props.expertMode && activeSliderKey && activeSliderKey !== "avance") {
         const refMap = {
             sliderDGain,
             sliderPIGain,

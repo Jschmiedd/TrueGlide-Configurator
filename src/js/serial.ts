@@ -23,6 +23,8 @@ import WebSerial, { type WebSerialPort } from "./protocols/WebSerial";
 import WebBluetooth from "./protocols/WebBluetooth";
 import Websocket from "./protocols/WebSocket";
 import VirtualSerial, { type VirtualDevice } from "./protocols/VirtualSerial";
+import OfflineBoardSerial, { OFFLINE_PATH } from "./protocols/OfflineBoardSerial.js";
+import { Recorder } from "./trueglide/offline/board.js";
 import { isAndroid, isTauri, isTauriMacOS } from "./utils/checkCompatibility";
 import CapacitorSerial from "./protocols/CapacitorSerial";
 import CapacitorBle from "./protocols/CapacitorBle";
@@ -45,7 +47,7 @@ const WEBSOCKET_URL = urlPattern("wss?");
 const TCP_URL = urlPattern("tcp");
 
 /** The slot names a platform registers its transports under. */
-export type SerialProtocolName = "serial" | "bluetooth" | "tcp" | "websocket" | "virtual";
+export type SerialProtocolName = "serial" | "bluetooth" | "tcp" | "websocket" | "virtual" | "offline";
 
 /**
  * What a caller connects to: a port path, a URL, "manual" or "virtual". A function also
@@ -131,6 +133,8 @@ class Serial extends EventTarget {
     logHead: string;
     _hasRawTcp: boolean;
     _protocols: ProtocolSlot[];
+    /** TrueGlide: what the connected board answers, kept for a harvest (src/js/trueglide/offline/harvest.js). */
+    recorder: Recorder | null = null;
 
     constructor() {
         super();
@@ -177,6 +181,8 @@ class Serial extends EventTarget {
 
         // Always add virtual protocol
         this._protocols.push({ name: "virtual", instance: new VirtualSerial() });
+        // TrueGlide: offline board, answering with what was harvested from a real board
+        this._protocols.push({ name: "offline", instance: new OfflineBoardSerial() });
 
         // Forward events from all protocols to the Serial class
         this._setupEventForwarding();
@@ -206,6 +212,9 @@ class Serial extends EventTarget {
                     // Drop lifecycle events arriving from a non-active transport.
                     if (lifecycleEvents.has(eventType) && instance !== this._protocol) {
                         return;
+                    }
+                    if (eventType === "receive" && this.recorder) {
+                        this.recorder.received(new Uint8Array((event as CustomEvent<ArrayBuffer>).detail));
                     }
 
                     this.dispatchEvent(
@@ -263,6 +272,9 @@ class Serial extends EventTarget {
         if (isFn || s === "virtual") {
             return this._instance("virtual");
         }
+        if (s === OFFLINE_PATH) {
+            return this._instance("offline");
+        }
         // WebSocket endpoints (ws://, wss://) use the HTTP upgrade handshake. Thus they need the
         // WebSocket protocol, and not raw TCP. Tauri has two different slots: "websocket" and the
         // Rust "tcp" slot. If a platform registers only one slot, use "tcp". The web shell uses
@@ -305,6 +317,9 @@ class Serial extends EventTarget {
         let result: boolean | void = false;
         try {
             this._protocol = this.selectProtocol(path);
+            // TrueGlide: record every real board (never the virtual or offline one) for a harvest
+            this.recorder =
+                path === OFFLINE_PATH || path === "virtual" || typeof path === "function" ? null : new Recorder();
             // A path with no slot on this platform throws here, and is logged below.
             result = await this._protocol!.connect(path, options);
         } catch (error) {
@@ -344,6 +359,7 @@ class Serial extends EventTarget {
         try {
             // Guard the method too: virtual mode has no send(), and that is a
             // normal path, not an error to log.
+            this.recorder?.sent(new Uint8Array(data));
             result = (await this._protocol?.send?.(data)) ?? { bytesSent: 0 };
         } catch (error) {
             result = { bytesSent: 0 };

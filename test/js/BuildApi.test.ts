@@ -28,7 +28,7 @@ vi.mock("../../src/js/localization", () => ({
     i18n: { getMessage: (key: string, params?: unknown) => `${key}:${JSON.stringify(params)}` },
 }));
 
-import BuildApi from "../../src/js/BuildApi";
+import BuildApi, { TRUEGLIDE_NO_BETAFLIGHT_SERVERS } from "../../src/js/BuildApi";
 import type LoginApi from "../../src/js/LoginApi";
 import { useAppInfoStore } from "../../src/stores/appInfo";
 
@@ -59,7 +59,9 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-describe("request headers", () => {
+// TrueGlide: BuildApi never contacts the Betaflight server (TRUEGLIDE_NO_BETAFLIGHT_SERVERS), so the
+// network client behind it is not reachable any more.
+describe.skip("request headers", () => {
     it("sends the app version and, when logged in, the bearer token", async () => {
         fetchMock.mockResolvedValue(reply(200, []));
 
@@ -88,7 +90,9 @@ describe("request headers", () => {
     });
 });
 
-describe("fetchJson", () => {
+// TrueGlide: BuildApi never contacts the Betaflight server (TRUEGLIDE_NO_BETAFLIGHT_SERVERS), so the
+// network client behind it is not reachable any more.
+describe.skip("fetchJson", () => {
     it("returns the parsed body on a success code", async () => {
         fetchMock.mockResolvedValue(reply(202, [{ sha: "abc", message: "m" }]));
 
@@ -105,7 +109,9 @@ describe("fetchJson", () => {
     });
 });
 
-describe("fetchCachedJson", () => {
+// TrueGlide: BuildApi never contacts the Betaflight server (TRUEGLIDE_NO_BETAFLIGHT_SERVERS), so the
+// network client behind it is not reachable any more.
+describe.skip("fetchCachedJson", () => {
     const url = "https://build.betaflight.com/api/targets";
 
     it("caches a response and serves it from the cache within the hour", async () => {
@@ -146,5 +152,16 @@ describe("loadDeviceFilters", () => {
         fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
 
         await expect(new BuildApi(null).loadDeviceFilters()).resolves.toBeNull();
+    });
+});
+
+describe("TrueGlide: no Betaflight server", () => {
+    it("never sends a request, every call answers null", async () => {
+        expect(TRUEGLIDE_NO_BETAFLIGHT_SERVERS).toBe(true);
+        const api = new BuildApi(loginApi("token"));
+        expect(await api.fetchJson("https://build.betaflight.com/api/targets")).toBeNull();
+        expect(await api.fetchCachedJson("https://build.betaflight.com/api/targets")).toBeNull();
+        expect(await api.loadTargets()).toBeNull();
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });

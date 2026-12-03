@@ -37,6 +37,8 @@ import CliTab from "../components/tabs/CliTab.vue";
 import PowerTab from "../components/tabs/PowerTab.vue";
 import SensorsTab from "../components/tabs/SensorsTab.vue";
 import FlightPlanTab from "../components/tabs/FlightPlanTab.vue";
+import TrueGlideEscTab from "../components/tabs/TrueGlideEscTab.vue";
+import TrueGlideStudioTab from "../components/tabs/TrueGlideStudioTab.vue";
 import LedStripTab from "../components/tabs/LedStripTab.vue";
 import FailsafeTab from "../components/tabs/FailsafeTab.vue";
 import MotorsTab from "../components/tabs/MotorsTab.vue";
@@ -48,6 +50,13 @@ import PreflightTab from "../components/tabs/PreflightTab.vue";
 import VtxTab from "../components/tabs/VtxTab.vue";
 import PresetsTab from "../components/tabs/PresetsTab.vue";
 import AutotuneTab from "../components/tabs/AutotuneTab.vue";
+import TrueGlideProtectionsTab from "../components/tabs/TrueGlideProtectionsTab.vue";
+import TrueGlideSpeederTab from "../components/tabs/TrueGlideSpeederTab.vue";
+import TrueGlideNavigationTab from "../components/tabs/TrueGlideNavigationTab.vue";
+import TrueGlideCameraTab from "../components/tabs/TrueGlideCameraTab.vue";
+import TrueGlideRadioTab from "../components/tabs/TrueGlideRadioTab.vue";
+import TrueGlideDashboardTab from "../components/tabs/TrueGlideDashboardTab.vue";
+import TrueGlideTuneTab from "../components/tabs/TrueGlideTuneTab.vue";
 import BlackboxViewerTab from "../components/tabs/BlackboxViewerTab.vue";
 
 export const VueTabComponents = {
@@ -68,6 +77,8 @@ export const VueTabComponents = {
     power: PowerTab,
     sensors: SensorsTab,
     flight_plan: FlightPlanTab,
+    esc: TrueGlideEscTab,
+    studio: TrueGlideStudioTab,
     led_strip: LedStripTab,
     failsafe: FailsafeTab,
     motors: MotorsTab,
@@ -79,5 +90,12 @@ export const VueTabComponents = {
     vtx: VtxTab,
     presets: PresetsTab,
     autotune: AutotuneTab,
+    dashboard: TrueGlideDashboardTab,
+    tf_protections: TrueGlideProtectionsTab,
+    tf_speeder: TrueGlideSpeederTab,
+    tf_navigation: TrueGlideNavigationTab,
+    tf_camera: TrueGlideCameraTab,
+    tf_radio: TrueGlideRadioTab,
+    trueglide_tune: TrueGlideTuneTab,
     blackbox_viewer: BlackboxViewerTab,
 } satisfies Record<string, Component>;

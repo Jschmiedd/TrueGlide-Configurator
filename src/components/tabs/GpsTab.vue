@@ -310,7 +310,7 @@ import type { FeatureDefinition } from "../../js/Features";
 import type { GpsData } from "../../stores/fc.types";
 import BaseTab from "./BaseTab.vue";
 import { updateTabList } from "../../js/utils/updateTabList";
-import { initMap, type MapLayer } from "../../js/utils/map";
+import { initMap, chooseLayer, defaultMapLayer, type MapLayer } from "../../js/utils/map";
 import { fromLonLat } from "ol/proj";
 import { ispConnected } from "../../js/utils/connection";
 import { gpsProtocols as getGpsProtocols } from "../../js/sensor_types";
@@ -383,7 +383,8 @@ export default defineComponent({
             observeContainer,
             teardown: teardownMapViewport,
         } = useMapViewport(mapContainerRef, () => mapInstance.value?.map);
-        const activeLayer = ref<MapLayer>("satellite");
+        // TrueGlide: Google satellite tiles only after consent, otherwise the OpenStreetMap plan
+        const activeLayer = ref<MapLayer>(defaultMapLayer("satellite") as MapLayer);
         const isOnline = ref(false);
         const isWaiting = ref(true);
         const showMap = ref(false);
@@ -619,8 +620,9 @@ export default defineComponent({
             updateTabList(featuresHelper);
         };
 
-        const setLayer = (layerKey: MapLayer) => {
+        const setLayer = (wanted: MapLayer) => {
             if (!mapInstance.value?.layers) return;
+            const layerKey = chooseLayer(wanted, mapInstance.value) as MapLayer;
             Object.entries(mapInstance.value.layers).forEach(([key, layer]) => {
                 layer.setVisible(key === layerKey);
             });

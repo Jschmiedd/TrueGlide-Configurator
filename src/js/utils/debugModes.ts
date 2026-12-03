@@ -588,7 +588,18 @@ function lookupByModeName<T>(table: Record<string, T>, name?: string): T | undef
  * data is unknown). The array is fresh; callers may mutate it freely.
  */
 export function getDebugModes(apiVersion?: string): string[] {
-    return [...FIRMWARE_DEBUG_MODES[resolveTableVersion(apiVersion)]];
+    const tableVersion = resolveTableVersion(apiVersion);
+    const modes = [...FIRMWARE_DEBUG_MODES[tableVersion]];
+    // TrueGlide firmware (src/main/build/debug.h): POWER_GUARD and MOTOR_HEALTH are appended after the Betaflight
+    // modes of its base. API 1.48 = Betaflight 2026.6 base, which ends at AUTOPILOT_STOP (PITOT came later on the
+    // Betaflight development branch, never in a 1.48 release); API 1.49 = Betaflight 2026.12 base, ends at PB04.
+    if (tableVersion === "1.48.0") {
+        modes.splice(modes.indexOf("AUTOPILOT_STOP") + 1);
+    }
+    if (tableVersion === "1.48.0" || tableVersion === "1.49.0") {
+        modes.push("POWER_GUARD", "MOTOR_HEALTH");
+    }
+    return modes;
 }
 
 const debugFields = (all: string, ...fields: string[]): Record<string, string> => {
@@ -1566,6 +1577,29 @@ export function getDebugFieldNames(apiVersion?: string): Record<string, Record<s
     }
 
     if (semver.gte(version, API_VERSION_1_48)) {
+        // TrueGlide: src/main/flight/power_guard.c powerGuardUpdate()
+        result.POWER_GUARD = {
+            "debug[all]": "TrueGlide Power Guard",
+            "debug[0]": "Throttle Cap (‰)",
+            "debug[1]": "Temperature Cap (‰)",
+            "debug[2]": "Current Cap (‰)",
+            "debug[3]": "Hottest ESC Temperature (°C)",
+            "debug[4]": "Battery Current (A * 10)",
+        };
+
+        // TrueGlide: src/main/flight/motor_health.c, desync recoveries since power-on
+        result.MOTOR_HEALTH = {
+            "debug[all]": "TrueGlide Motor Health",
+            "debug[0]": "Motor 1 Recoveries",
+            "debug[1]": "Motor 2 Recoveries",
+            "debug[2]": "Motor 3 Recoveries",
+            "debug[3]": "Motor 4 Recoveries",
+            "debug[4]": "Motor 5 Recoveries",
+            "debug[5]": "Motor 6 Recoveries",
+            "debug[6]": "Motor 7 Recoveries",
+            "debug[7]": "Motor 8 Recoveries",
+        };
+
         result.AUTOPILOT_PID = debugFields(
             "Autopilot PID",
             "Velocity Error [dbg-axis]",

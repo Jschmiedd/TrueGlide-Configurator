@@ -8,8 +8,8 @@
             </UiBox>
 
             <div class="grid-row grid-box col5">
-                <!-- Left Column: Model Preview + Channel Bars -->
-                <div class="col-span-2">
+                <!-- Left Column: Model Preview + Channel Bars (TrueGlide: 3 of 5 columns, larger preview) -->
+                <div class="col-span-2 tg-rx-left">
                     <UiBox
                         :title="$t('receiverModelPreview')"
                         type="neutral"
@@ -17,7 +17,8 @@
                         :padding="false"
                         class="bg-muted"
                     >
-                        <div class="background_paper h-48 w-full" ref="modelPreviewContainer">
+                        <!-- TrueGlide: larger preview (close to the Setup tab), the model also rises with the throttle -->
+                        <div class="background_paper tg-receiver-preview w-full" ref="modelPreviewContainer">
                             <canvas ref="modelCanvas"></canvas>
                         </div>
                     </UiBox>
@@ -62,7 +63,7 @@
                 </div>
 
                 <!-- Right Column: Configuration -->
-                <div class="col-span-3">
+                <div class="col-span-3 tg-rx-right">
                     <!-- Receiver Mode -->
                     <div class="receiver">
                         <UiBox :title="$t('configurationReceiver')" type="neutral" collapsible>
@@ -624,6 +625,7 @@ import { entriesFromModeRanges } from "@/js/utils/modeRanges";
 import Model from "@/js/model";
 import RateCurve, { axisRateCurveParams, type CurrentRates } from "@/js/RateCurve";
 import { degToRad } from "@/js/utils/common";
+import { nextLift } from "@/js/trueglide/model_lift";
 import { bit_check } from "@/js/bit";
 import { get as getConfig, set as setConfig } from "@/js/ConfigStorage";
 import { updateTabList } from "@/js/utils/updateTabList";
@@ -670,6 +672,7 @@ const selectedRxMode = ref(0);
 
 // Model preview state
 let model: InstanceType<typeof Model> | null = null;
+let modelLift: number | null = null; // TrueGlide: model height shown, 0 (throttle low) to 1 (full throttle)
 let rateCurve: RateCurve | null = null;
 let currentRates: CurrentRates | null = null;
 let timer: THREE.Timer | null = null;
@@ -1391,6 +1394,11 @@ function renderModel(timestamp?: number) {
 
         model.rotateBy(-degToRad(pitch), -degToRad(yaw), -degToRad(roll));
     }
+    // TrueGlide: the model rises with the throttle stick (channel 4), smoothed (about 60 frames per second here)
+    if ((model as unknown as { setLift?: unknown } | null)?.setLift && channels?.[3]) {
+        modelLift = nextLift(modelLift, channels[3], 0.2) as number;
+        (model as unknown as { setLift: (lift: number) => void }).setLift(modelLift);
+    }
 }
 
 // D3 Chart setup
@@ -1512,6 +1520,23 @@ onUnmounted(() => {
         @media all and (max-width: 575px),
             all and (max-width: 950px) and (max-height: 500px) and (orientation: landscape) {
             padding-bottom: 6rem;
+        }
+    }
+
+    /* TrueGlide: model preview close to the Setup tab size (the column is narrower), the channel bars stay below */
+    .tg-receiver-preview {
+        height: 30rem;
+    }
+    /* wide screens: the preview takes 3 of the 5 columns, and is taller */
+    @media all and (min-width: 1536px) {
+        .tg-rx-left {
+            grid-column: span 3 / span 3;
+        }
+        .tg-rx-right {
+            grid-column: span 2 / span 2;
+        }
+        .tg-receiver-preview {
+            height: 36rem;
         }
     }
 

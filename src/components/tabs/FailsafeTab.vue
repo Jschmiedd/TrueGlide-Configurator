@@ -95,7 +95,7 @@
                         <SettingRow :label="$t('failsafeDelayItem')" :help="$t('failsafeDelayHelp')">
                             <UInputNumber
                                 v-model="failsafeDelay"
-                                :min="1"
+                                :min="0.1"
                                 :max="20"
                                 :step="0.1"
                                 size="xs"
@@ -396,6 +396,7 @@ import UiBox from "@/components/elements/UiBox.vue";
 import SettingRow from "@/components/elements/SettingRow.vue";
 import WikiButton from "@/components/elements/WikiButton.vue";
 import { i18n } from "@/js/localization";
+import { dropNeedsConfirm } from "@/js/trueglide/failsafe_guard.js";
 import adjustBoxNameIfPeripheralWithModeID from "@/js/peripherals";
 import semver from "semver";
 import { API_VERSION_1_45, API_VERSION_1_46, API_VERSION_1_47, API_VERSION_1_48 } from "@/js/data_storage";
@@ -750,10 +751,24 @@ const gpsRescueAllowArmingWithoutFix = computed({
 
 // --- Save ---
 
-const { saveConfig, isSaving } = useFailsafeSave(initializeDefaults);
+const { saveConfig: runSaveConfig, isSaving } = useFailsafeSave(initializeDefaults);
+
+// TrueGlide (audit du 06/11/2026, mineur) : procédure « Tombe » (DROP) choisie : moteurs coupés à la perte du
+// signal, le drone tombe. Confirmation avant l'envoi, seulement quand elle vient d'être choisie.
+let loadedProcedure: number | null = null;
+const saveConfig = () => {
+    if (
+        dropNeedsConfirm(loadedProcedure, failsafeConfig.value?.failsafe_procedure) &&
+        !globalThis.confirm(i18n.getMessage("tfFailsafeDropConfirm"))
+    ) {
+        return;
+    }
+    return runSaveConfig();
+};
 
 onMounted(async () => {
     await loadConfig();
+    loadedProcedure = failsafeConfig.value?.failsafe_procedure ?? null;
     initializeDefaults();
     await nextTick();
 });

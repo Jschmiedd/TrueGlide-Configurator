@@ -9,6 +9,13 @@
             </div>
         </div>
         <div class="map-instructions">
+            <UButton
+                v-if="mapInstance && !satelliteShown"
+                size="xs"
+                variant="subtle"
+                :label="$t('tfGoogleTilesShow')"
+                @click="showSatellite"
+            />
             <p v-html="$t('flightPlanMapInstructions')"></p>
         </div>
     </UiBox>
@@ -20,7 +27,8 @@ import type { Coordinate } from "ol/coordinate";
 import MapBrowserEvent from "ol/MapBrowserEvent";
 import type { Layer } from "ol/layer";
 import UiBox from "@/components/elements/UiBox.vue";
-import { initMap } from "@/js/utils/map";
+import { initMap, chooseLayer, googleTilesAllowed } from "@/js/utils/map";
+import { setFlightPlanMapCenter } from "@/js/trueglide/map_center.js";
 import { fromLonLat, toLonLat } from "ol/proj";
 import { Feature } from "ol";
 import { Point, LineString } from "ol/geom";
@@ -61,21 +69,39 @@ const dragStartCoordinate = ref<Coordinate | null>(null);
 const isLoading = ref(true);
 
 // Helper function to initialize map with given coordinates
-const initializeMapAtLocation = (latitude: number, longitude: number, logMessage: string) => {
+// TrueGlide: the map is shown at once (whole world) and centred when the position is known, instead of staying
+// blank while the browser waits for the location permission (an unanswered prompt left no map, and points added
+// with the + button went to 0°, 0°)
+const LOCATED_ZOOM = 15; // Zoom level 15 shows approximately 1 nautical mile (1852m) in view
+const initializeMapAtLocation = (latitude: number, longitude: number, logMessage: string, zoom = LOCATED_ZOOM) => {
     // Location lookups resolve asynchronously; the tab may have been left by then.
     if (!mapRef.value) {
         return;
     }
-    mapInstance.value = initMap({
-        target: mapRef.value,
-        defaultZoom: 15, // Zoom level 15 shows approximately 1 nautical mile (1852m) in view
-        defaultLat: latitude,
-        defaultLon: longitude,
-        defaultLayer: "satellite",
-    });
-
+    if (mapInstance.value) {
+        const view = mapInstance.value.map.getView();
+        view.setCenter(fromLonLat([longitude, latitude]));
+        view.setZoom(zoom);
+    } else {
+        mapInstance.value = initMap({
+            target: mapRef.value,
+            defaultZoom: zoom,
+            defaultLat: latitude,
+            defaultLon: longitude,
+            defaultLayer: "satellite",
+        });
+        setupMapLayers();
+        // centre gardé pour le bouton « + » (vue du monde du départ exclue : ce n'est pas un lieu choisi)
+        mapInstance.value.map.on("moveend", () => {
+            const view = mapInstance.value?.map.getView();
+            const center = view?.getCenter();
+            if (view && center && (view.getZoom() ?? 0) >= 10) {
+                const [lon, lat] = toLonLat(center);
+                setFlightPlanMapCenter(lon, lat);
+            }
+        });
+    }
     console.log(logMessage);
-    setupMapLayers();
 };
 
 // Final fallback coordinates (Sydney Harbour Bridge, Australia)
@@ -106,6 +132,9 @@ onMounted(() => {
     // observer only needs the container.
     observeContainer();
 
+    // TrueGlide: map visible right away, before any location answer
+    initializeMapAtLocation(20, 0, "Map shown (world view) while waiting for the location", 2);
+
     if (!navigator.geolocation) {
         console.warn("Browser geolocation not supported");
         void initializeWithoutBrowserLocation();
@@ -131,6 +160,16 @@ onMounted(() => {
 });
 
 // Setup map layers and event handlers
+// TrueGlide : fond satellite (Google) seulement après accord ; sinon plan OpenStreetMap
+const satelliteShown = ref(googleTilesAllowed());
+const showSatellite = () => {
+    if (!mapInstance.value || chooseLayer("satellite", mapInstance.value) !== "satellite") {
+        return;
+    }
+    Object.entries(mapInstance.value.layers).forEach(([key, layer]) => layer.setVisible(key === "satellite"));
+    satelliteShown.value = true;
+};
+
 const setupMapLayers = () => {
     if (!mapInstance.value) {
         console.error("Map instance not available");

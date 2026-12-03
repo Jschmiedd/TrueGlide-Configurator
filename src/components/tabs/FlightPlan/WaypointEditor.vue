@@ -121,6 +121,7 @@ import {
     speedToUnit,
     speedFromUnit,
 } from "@/composables/useFlightPlanUnits";
+import { flightPlanMapCenter } from "@/js/trueglide/map_center.js";
 
 const { t } = useTranslation();
 const {
@@ -370,8 +371,10 @@ const buildPayload = () => {
 
 // Reset form to defaults
 const resetForm = () => {
-    form.latitude = 0;
-    form.longitude = 0;
+    // TrueGlide: new point at the centre of the map (0°, 0° only without a map)
+    const center = flightPlanMapCenter.value as { latitude: number; longitude: number } | null;
+    form.latitude = center?.latitude ?? 0;
+    form.longitude = center?.longitude ?? 0;
     loadedWaypoint = null;
     convertedAltitude = null;
     convertedSpeed = null;

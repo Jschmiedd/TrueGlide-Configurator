@@ -45,7 +45,6 @@ import {
     isNetworkOnlyBrowser,
 } from "./utils/checkCompatibility";
 import { pinia } from "./pinia_instance";
-import { useNavigationStore } from "../stores/navigation";
 import { useDialogStore } from "../stores/dialog";
 import { MspCancelledError } from "./msp/mspErrors";
 import { isDeleteAccountPath, requestDeleteAccountFocus } from "./utils/deleteAccountLink";
@@ -101,21 +100,12 @@ function cleanupLocalStorage() {
     setConfig({ erase_chip: true }); // force erase chip on first run
 }
 
-// Open OptionsDialog on first launch so new users can set language / theme
+// TrueGlide: the Options dialog no longer opens by itself on first launch (it covered the whole screen on
+// phones); the language is chosen at the bottom of the home page, the theme with the top bar button.
 function openFirstRunOptions() {
-    const firstRunCfg = getConfig("firstRun") ?? {};
-    if (firstRunCfg.firstRun !== undefined) {
-        return;
+    if ((getConfig("firstRun") ?? {}).firstRun === undefined) {
+        setConfig({ firstRun: true });
     }
-
-    if (isPreviewOrDevBuild()) {
-        return;
-    }
-
-    setConfig({ firstRun: true });
-    setTimeout(() => {
-        useNavigationStore(pinia).optionsDialogOpen = true;
-    }, 100);
 }
 
 /**
@@ -261,7 +251,8 @@ async function startProcess() {
             console.warn("Failed to open account deletion from link:", err);
         });
     } else {
-        switchTab("landing", { mode: "disconnected" });
+        // TrueGlide: a link ending in #studio (the former TrueGlide Studio page, the website) opens the Studio tab.
+        switchTab(globalThis.location?.hash === "#studio" ? "studio" : "landing", { mode: "disconnected" });
     }
 
     const nativeAndroid = isAndroid();

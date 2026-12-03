@@ -234,7 +234,7 @@ export function checkCompatibility(): boolean {
     }
 
     let errorMessage =
-        "Betaflight requires a browser with at least one of: Web Serial, Web Bluetooth, Web USB, or WebSocket.<br/>";
+        "TrueGlide Configurator requires a browser with at least one of: Web Serial, Web Bluetooth, Web USB, or WebSocket.<br/>";
 
     if (!hasSerialSupport) {
         errorMessage += "<br/>- Serial API support is not available.";

@@ -19,38 +19,62 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
-import WikiButton from "../../src/components/elements/WikiButton.vue";
 
-function hrefFor(docUrl: string) {
+// TrueGlide: the Wiki button opens the built-in wiki (readable offline) in the Help tab instead of betaflight.com.
+const { switchTab } = vi.hoisted(() => ({ switchTab: vi.fn() }));
+vi.mock("@/js/tab_switch", () => ({ switchTab }));
+
+import WikiButton, { wikiPageForTab } from "../../src/components/elements/WikiButton.vue";
+import { DOCS_LANGUAGES, WIKI_INDEX, getPage, takeRequestedDocsPage } from "../../src/js/trueglide/docs.js";
+
+async function clickFor(docUrl: string) {
     const wrapper = mount(WikiButton, {
         props: { docUrl },
         global: {
             mocks: { $t: (key: string) => key },
-            stubs: { UButton: { props: ["href"], template: '<a :href="href"><slot /></a>' } },
+            stubs: { UButton: { template: "<button @click=\"$emit('click')\"><slot /></button>" } },
         },
     });
-    return wrapper.find("a").attributes("href");
+    await wrapper.find("button").trigger("click");
+    // the tab switch is imported on demand
+    await vi.waitFor(() => expect(switchTab).toHaveBeenCalled());
+    return takeRequestedDocsPage();
 }
 
 describe("WikiButton", () => {
-    // These are the URLs the tabs opened before the link moved into WikiButton: content_ready()
-    // used to overwrite the button's href with the active tab's key under this rule.
     it.each([
-        ["setup", "setup-tab"],
-        ["pid_tuning", "pid-tuning-tab"],
-        ["led_strip", "led-strip-tab"],
-        ["onboard_logging", "onboard-logging-tab"],
-        ["firmware_flasher", "firmware-flasher-tab"],
-        ["auxiliary", "auxiliary-tab"],
-    ])("links the %s tab to its wiki page", (tabKey, page) => {
-        expect(hrefFor(tabKey)).toBe(`https://betaflight.com/docs/wiki/app/${page}`);
+        ["setup", "wiki/menu.md"],
+        ["pid_tuning", "wiki/menu.md"],
+        ["led_strip", "wiki/menu.md"],
+        ["onboard_logging", "wiki/journaux.md"],
+        ["firmware_flasher", "wiki/installation.md"],
+        ["auxiliary", "wiki/menu.md"],
+        ["osd", "wiki/osd-debug.md"],
+        ["gps", "wiki/navigation-gps.md"],
+    ])("opens the built-in wiki page of the %s tab in the Help tab", async (tabKey, page) => {
+        switchTab.mockClear();
+
+        expect(await clickFor(tabKey)).toBe(page);
+        expect(switchTab).toHaveBeenCalledWith("help", { mode: "shared" });
     });
 
-    it("passes a full https URL through unchanged", () => {
-        const url = "https://betaflight.com/docs/wiki/guides/current/some-guide";
+    it("accepts a key written with dashes", () => {
+        expect(wikiPageForTab("firmware-flasher")).toBe("wiki/installation.md");
+    });
 
-        expect(hrefFor(url)).toBe(url);
+    it("opens the wiki index when no tab is given", () => {
+        expect(wikiPageForTab("")).toBe(WIKI_INDEX);
+    });
+
+    it("only points to pages that exist in every wiki language", () => {
+        const keys = ["setup", "firmware_flasher", "trueglide", "trueglide_tune", "osd", "onboard_logging", "gps"];
+        for (const lang of DOCS_LANGUAGES) {
+            for (const key of keys) {
+                expect(getPage(lang, wikiPageForTab(key)), `${lang}/${key}`).not.toBeNull();
+            }
+            expect(getPage(lang, WIKI_INDEX)).not.toBeNull();
+        }
     });
 });

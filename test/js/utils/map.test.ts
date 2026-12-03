@@ -19,7 +19,7 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { toLonLat } from "ol/proj";
 import { initMap, type MapLayer } from "../../../src/js/utils/map";
 
@@ -51,6 +51,23 @@ afterEach(() => {
 });
 
 describe("initMap", () => {
+    // TrueGlide: the Google layers load only once the user agreed (stored in this browser)
+    beforeEach(() => {
+        localStorage.setItem("trueglideGoogleTilesConsent", "yes");
+    });
+    afterEach(() => {
+        localStorage.removeItem("trueglideGoogleTilesConsent");
+    });
+
+    it("TrueGlide: shows the street map and loads nothing from Google without the user's consent", () => {
+        localStorage.removeItem("trueglideGoogleTilesConsent");
+        const { layers } = createMap({ defaultLayer: "satellite" });
+
+        expect(layers.street.getVisible()).toBe(true);
+        expect(layers.satellite.getVisible()).toBe(false);
+        expect((layers.satellite.getSource() as unknown as { getUrls(): string[] | null }).getUrls()).toBeFalsy();
+    });
+
     it.each<MapLayer>(["street", "satellite", "hybrid"])("shows only the %s layer when it is the default", (layer) => {
         const { layers } = createMap({ defaultLayer: layer });
 

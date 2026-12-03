@@ -110,7 +110,7 @@ describe("CapacitorDfu.createPort", () => {
 
         expect(adapter.createPort(DEVICE)).toEqual({
             path: "usb_3276",
-            displayName: "Betaflight STM32 BOOTLOADER",
+            displayName: "TrueGlide STM32 BOOTLOADER",
             vendorId: 0x0483,
             productId: 0xdf11,
             manufacturerName: "STMicroelectronics",
@@ -118,7 +118,7 @@ describe("CapacitorDfu.createPort", () => {
             port: DEVICE,
         });
         const bare = adapter.createPort({ deviceId: "1:2:3", vendorId: 1, productId: 2 });
-        expect([bare.path, bare.displayName]).toEqual(["usb_1:2:3", "Betaflight DFU Device"]);
+        expect([bare.path, bare.displayName]).toEqual(["usb_1:2:3", "TrueGlide DFU Device"]);
     });
 });
 

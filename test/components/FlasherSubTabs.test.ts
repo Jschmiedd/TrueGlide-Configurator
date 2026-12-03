@@ -43,8 +43,8 @@ function fakeBoardSelection(): BoardSelection {
 function mountFlashTab(state: FlasherState, boardSelection: BoardSelection, firmwareAcceptsConfig = false) {
     return shallowMount(FlasherFlashTab, {
         props: {
-            cloudBuild: { state: {} } as never,
-            onSaveFirmware: noop,
+            // TrueGlide: flashes local files only (no cloud build, no firmware download to save)
+            onLoadFirmware: noop,
             flashRingColor: "primary",
             onNoRebootChange: noop,
             onEraseChipChange: noop,
@@ -96,16 +96,17 @@ describe("firmware flasher sub-tabs", () => {
         expect(state.eraseChip).toBe(true);
     });
 
-    it.each([
-        [true, "[default]"],
-        [false, null],
-        [undefined, null],
-    ])("shows the configuration row for a release with unifiedConfig %s as %s", (unifiedConfig, expected) => {
-        const boardSelection = fakeBoardSelection();
-        selectRelease(boardSelection, unifiedConfig);
+    // TrueGlide: no Betaflight release list; a selected release never shows the configuration row, whatever its
+    // unifiedConfig flag (only a local file or a loaded local config does).
+    it.each([[true], [false], [undefined]])(
+        "hides the configuration row for a Betaflight release with unifiedConfig %s",
+        (unifiedConfig) => {
+            const boardSelection = fakeBoardSelection();
+            selectRelease(boardSelection, unifiedConfig);
 
-        expect(configRowText(mountFlashTab(createFlasherState(), boardSelection))).toBe(expected);
-    });
+            expect(configRowText(mountFlashTab(createFlasherState(), boardSelection))).toBe(null);
+        },
+    );
 
     it("shows a loaded local config by name, whatever the release", () => {
         const state = createFlasherState();
