@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" translate="no">
+    <head>
+        <meta name="google" content="notranslate" />
+        <!-- TrueGlide (audit du 06/11/2026) : scripts, polices et cadres seulement depuis ce site ; aucun script extérieur ni
+             script inline. 'unsafe-eval' : Vue compile au démarrage le modèle de <app> (Function), sans lui la page reste blanche. -->
+        <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss: ws: blob: data:; worker-src 'self' blob:; frame-src 'self' https://jschmiedd.github.io; media-src 'self' data: blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+        <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+
+
+        <title>TrueGlide Configurator</title>
+        <meta
+            name="description"
+            content="Configuration and management tool for the Betaflight flight control firmware"
+        />
+        <link rel="icon" href="./assets/favicon-DOCMKqnO.ico" />
+        <link rel="apple-touch-icon" href="./assets/apple-touch-icon-xr_W72A1.png" sizes="128x128" />
+        <meta name="theme-color" content="#eea600" />
+      <script type="module" crossorigin src="./assets/main-CGi_2IDw.js"></script>
+      <link rel="modulepreload" crossorigin href="./assets/Button-Crv-ob90.js">
+      <link rel="modulepreload" crossorigin href="./assets/data_storage-CLaa2Dzt.js">
+      <link rel="modulepreload" crossorigin href="./assets/nuxt_ui_router-wuctZZzr.js">
+      <link rel="modulepreload" crossorigin href="./assets/Slider-yAg7dYg8.js">
+      <link rel="modulepreload" crossorigin href="./assets/LogView-b_wHPU7D.js">
+      <link rel="stylesheet" crossorigin href="./assets/Button-BvT9UkI2.css">
+      <link rel="stylesheet" crossorigin href="./assets/LogView-Sf0ijQdf.css">
+      <link rel="stylesheet" crossorigin href="./assets/main-DcjbbWwX.css">
+    <link rel="manifest" href="./manifest.webmanifest"></head>
+    <body>
+        <!-- Every dialog lives in Vue now (see src/components/dialogs). Do not add markup after
+             <app></app>: it would be parsed as slot content and dropped, since App.vue has no slot. -->
+        <div id="main-wrapper">
+            <app></app>
+        </div>
+        <!-- Teleport target for the compact layout's floating connect control. Vue requires a
+             teleport target to exist outside the component tree that renders into it. -->
+        <div class="floating-connect"></div>
+    </body>
+</html>
