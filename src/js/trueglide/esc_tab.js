@@ -4,11 +4,11 @@
 // version figée, sans fusionner le code. Une seule connexion USB à la fois : le Configurator se déconnecte de la carte
 // en entrant dans l'onglet, et demande à l'onglet de libérer le port avant d'en sortir (refusé pendant un flash).
 
-// Version figée de la page de TrueGlide ESC Configurator (dépôt Jschmiedd/TrueGlide-ESC-Configurator) : v36
-// (0.33.0-dev · 0ed0178 ; nouvelle adresse, versions précédentes laissées telles quelles). Comme la v35, plus : réglages
-// communs comparés et écrits seulement entre ESC de même firmware et même version (plus de « ??? »), fichier de réglages
-// 3S ou 4S proposé. /test/ seulement ; /app/ reste en v34 jusqu'à l'essai au banc et l'accord de Johann.
-export const ESC_TAB_URL = "https://jschmiedd.github.io/TrueGlide-ESC-Configurator/onglet/v36/";
+// Version figée de la page de TrueGlide ESC Configurator (dépôt Jschmiedd/TrueGlide-ESC-Configurator) : v37
+// (b49a442 ; nouvelle adresse, versions précédentes laissées telles quelles). Comme la v36, plus : page d'accueil (ce que
+// TrueGlide ajoute) et « Fermer quand même ? » avant de fermer un fichier hors ligne non enregistré. /test/ seulement ;
+// /app/ reste en v34 jusqu'à l'essai au banc et l'accord de Johann.
+export const ESC_TAB_URL = "https://jschmiedd.github.io/TrueGlide-ESC-Configurator/onglet/v37/";
 export const ESC_TAB_ORIGIN = new URL(ESC_TAB_URL).origin;
 
 const RELEASE_TIMEOUT_MS = 3000;
