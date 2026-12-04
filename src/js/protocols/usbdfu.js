@@ -155,6 +155,9 @@ export class UsbDfuProtocol extends EventTarget {
             return;
         }
         this._connecting = true;
+        // TrueGlide (05/12/2026, audit E1) : un flash qui s'arrête sans « SUCCÈS » ni message d'échec doit le dire
+        this._succeeded = false;
+        this._failureShown = false;
 
         this.hex = hex;
         this.bareBoard = options?.bareBoard;
@@ -216,6 +219,11 @@ export class UsbDfuProtocol extends EventTarget {
     }
 
     flashingMessage(message, type) {
+        // échec affiché, ou action demandée (carte protégée en lecture…) : le message reste, pas de second message
+        const types = this.options?.flashMessageTypes;
+        if (type !== undefined && (type === types?.INVALID || type === types?.ACTION)) {
+            this._failureShown = true;
+        }
         this.options?.flashingMessage?.(message, type);
     }
 
@@ -1271,6 +1279,7 @@ export class UsbDfuProtocol extends EventTarget {
 
                             if (verify) {
                                 console.log(`${this.logHead} Programming: SUCCESSFUL`);
+                                this._succeeded = true;
                                 // update progress bar
                                 this.flashingMessage(
                                     i18n.getMessage("stm32ProgrammingSuccessful"),
@@ -1339,6 +1348,12 @@ export class UsbDfuProtocol extends EventTarget {
         const timeSpent = new Date().getTime() - this.upload_time_start;
 
         console.log(`${this.logHead} Script finished after: ${timeSpent / 1000} seconds`);
+
+        // TrueGlide (05/12/2026, audit E1) : arrêt sur une erreur (ouverture, effacement, écriture…) qui n'a rien affiché :
+        // jamais de fin muette, l'écran dit que le flash n'est pas fait
+        if (this.hex && !this._succeeded && !this._failureShown) {
+            this.flashingMessage(i18n.getMessage("tfFlasherFlashNotDone"), this.options?.flashMessageTypes?.INVALID);
+        }
 
         if (this.callback) {
             this.callback();

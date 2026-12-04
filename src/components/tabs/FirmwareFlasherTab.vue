@@ -627,6 +627,10 @@ export default defineComponent({
             const onCancel = () => {
                 STM32.handleError();
                 enableDfuExitButton(true);
+                // TrueGlide (04/12/2026, essai TG-2612-E1) : aucune carte en mode DFU choisie ou trouvée : le dire,
+                // sinon la page revenait à l'état de départ sans aucun message d'échec
+                flashingMessage($t("tfFlasherNoDfuDevice"), FLASH_MESSAGE_TYPES.INVALID);
+                gui_log($t("tfFlasherNoDfuDevice"));
             };
 
             dialog.openYesNo(
