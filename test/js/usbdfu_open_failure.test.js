@@ -122,3 +122,42 @@ describe("DFU open failure diagnostics", () => {
         await expect(transport.releaseInterface(0)).resolves.toBeUndefined();
     });
 });
+
+// TrueGlide (05/12/2026, audit E1) : jamais de fin de flash muette.
+describe("DFU : un flash arrêté sans message le dit", () => {
+    const types = { INVALID: "invalid", ACTION: "action", FLASHING: "flashing" };
+    function dfuWith(shown) {
+        const dfu = new UsbDfuProtocol(new FailingOpenTransport(accessDenied()));
+        dfu.hex = { data: [] };
+        dfu.options = { flashMessageTypes: types, flashingMessage: (m, t) => shown.push([m, t]) };
+        dfu._succeeded = false;
+        dfu._failureShown = false;
+        return dfu;
+    }
+
+    it("arrêt sur une erreur sans message (effacement, écriture…) : « Flash non fait », jamais un succès", () => {
+        const shown = [];
+        const dfu = dfuWith(shown);
+        dfu.flashingMessage("stm32Flashing", types.FLASHING);
+        dfu.cleanup();
+        expect(shown.at(-1)).toEqual(["tfFlasherFlashNotDone", types.INVALID]);
+    });
+
+    it("échec déjà affiché, ou action demandée : pas de second message", () => {
+        for (const type of [types.INVALID, types.ACTION]) {
+            const shown = [];
+            const dfu = dfuWith(shown);
+            dfu.flashingMessage("deja", type);
+            dfu.cleanup();
+            expect(shown).toEqual([["deja", type]]);
+        }
+    });
+
+    it("flash réussi : pas de message d'échec", () => {
+        const shown = [];
+        const dfu = dfuWith(shown);
+        dfu._succeeded = true;
+        dfu.cleanup();
+        expect(shown).toEqual([]);
+    });
+});

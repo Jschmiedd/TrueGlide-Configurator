@@ -33,7 +33,19 @@ import { isEscTabHoldingPort, requestEscRelease } from "./trueglide/esc_tab.js";
 import { switchTab } from "./tab_switch";
 import { useConnectionStore } from "../stores/connection";
 import { useDialogStore } from "../stores/dialog";
+import { apiTooNew, makeWriteGuard } from "./trueglide/api_guard.js";
 import { isMspCancelled } from "./msp/mspErrors.js";
+
+// TrueGlide (04/12/2026) : carte à l'API plus récente que ce logiciel : message (au plus une fenêtre toutes les 10 s)
+let apiWarnedAt = 0;
+function warnApiTooNew() {
+    const text = i18n.getMessage("tfApiTooNew", [FC.CONFIG.apiVersion, CONFIGURATOR.API_VERSION_MAX_SUPPORTED]);
+    gui_log(text);
+    if (Date.now() - apiWarnedAt > 10000) {
+        apiWarnedAt = Date.now();
+        globalThis.alert?.(text);
+    }
+}
 
 const logHead = "[SERIAL-BACKEND]";
 
@@ -897,6 +909,17 @@ function onOpen(openInfo) {
             if (FC.CONFIG.apiVersion === "0.0.0" || !semver.valid(FC.CONFIG.apiVersion)) {
                 abortConnection();
                 return;
+            }
+
+            // TrueGlide (04/12/2026, essai TG-2612-E1) : API plus récente que celle connue (Betaflight 2026.12, API 1.49) :
+            // lecture seule, et on le dit tout de suite
+            if (apiTooNew(FC.CONFIG.apiVersion, CONFIGURATOR.API_VERSION_MAX_SUPPORTED)) {
+                MSP.writeGuard = makeWriteGuard(MSPCodes);
+                MSP.onWriteRefused = warnApiTooNew;
+                warnApiTooNew();
+            } else {
+                MSP.writeGuard = null;
+                MSP.onWriteRefused = null;
             }
 
             if (semver.gte(FC.CONFIG.apiVersion, CONFIGURATOR.API_VERSION_ACCEPTED)) {

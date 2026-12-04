@@ -59,8 +59,17 @@ describe("TrueGlide firmware source", () => {
 
     it("ne prend pas une révision pour une carte quand le processeur manque dans le nom", () => {
         const parsed = parseTrueGlideFirmwareName("trueglide_2026.6.2_SPEEDYBEEF405MINI_24a71eb.hex");
-        expect(parsed).toEqual({ isTrueGlide: true, model: "STANDARD", version: "2026.6.2", mcu: null, board: "SPEEDYBEEF405MINI" });
-        expect(checkTrueGlideFirmwareFile("trueglide_2026.6.2_SPEEDYBEEF405MINI_24a71eb.hex", "SPEEDYBEEF405MINI").boardMismatch).toBe(false);
+        expect(parsed).toEqual({
+            isTrueGlide: true,
+            model: "STANDARD",
+            version: "2026.6.2",
+            mcu: null,
+            board: "SPEEDYBEEF405MINI",
+        });
+        expect(
+            checkTrueGlideFirmwareFile("trueglide_2026.6.2_SPEEDYBEEF405MINI_24a71eb.hex", "SPEEDYBEEF405MINI")
+                .boardMismatch,
+        ).toBe(false);
     });
 
     it("ignore le chemin du fichier", () => {
@@ -102,12 +111,23 @@ describe("TrueGlide firmware source", () => {
     it("demande confirmation pour un fichier local quand la carte n'est pas lue (mode DFU) (recontrôle Fable N8)", () => {
         const name = "trueglide_2026.6.2_STM32F405_SPEEDYBEEF405MINI.hex";
         // carte lue : même carte, rien ; autre carte, « mismatch »
-        expect(boardConfirmationNeeded(checkTrueGlideFirmwareFile(name, "SPEEDYBEEF405MINI"), { isLocal: true, live: true })).toBe(null);
-        expect(boardConfirmationNeeded(checkTrueGlideFirmwareFile(name, "MATEKF405"), { isLocal: true, live: true })).toBe("mismatch");
+        expect(
+            boardConfirmationNeeded(checkTrueGlideFirmwareFile(name, "SPEEDYBEEF405MINI"), {
+                isLocal: true,
+                live: true,
+            }),
+        ).toBe(null);
+        expect(
+            boardConfirmationNeeded(checkTrueGlideFirmwareFile(name, "MATEKF405"), { isLocal: true, live: true }),
+        ).toBe("mismatch");
         // DFU : aucune carte lue ; le nom gardé d'une connexion précédente n'est pas utilisé
-        expect(boardConfirmationNeeded(checkTrueGlideFirmwareFile(name, ""), { isLocal: true, live: false })).toBe("unknown");
+        expect(boardConfirmationNeeded(checkTrueGlideFirmwareFile(name, ""), { isLocal: true, live: false })).toBe(
+            "unknown",
+        );
         // fichier en ligne : choisi pour la carte dans la liste, rien à demander
-        expect(boardConfirmationNeeded(checkTrueGlideFirmwareFile(name, ""), { isLocal: false, live: false })).toBe(null);
+        expect(boardConfirmationNeeded(checkTrueGlideFirmwareFile(name, ""), { isLocal: false, live: false })).toBe(
+            null,
+        );
     });
 
     it("ne compare pas la carte quand le nom ne contient pas de carte", () => {
@@ -204,5 +224,21 @@ describe("TrueGlide mise à jour en ligne", () => {
         const fetchImpl = fakeFetch({ [`${base}${entry.file}`]: gzipSync(abime) });
         await expect(downloadFirmware(entry, { fetchImpl, baseUrl: base })).rejects.toThrow(/somme de contrôle/);
         await expect(fetchFirmwareIndex({ fetchImpl, baseUrl: base })).rejects.toThrow(/404/);
+    });
+});
+
+describe("nom de fichier avec la révision (essai TG-2612-E1, 04/12/2026)", () => {
+    it("la révision entre la version et le processeur n'est pas prise pour la carte", () => {
+        const p = parseTrueGlideFirmwareName("trueglide_2026.6.2_cb4e3f0f2_STM32F405_SPEEDYBEEF405MINI.hex");
+        expect(p).toMatchObject({
+            isTrueGlide: true,
+            version: "2026.6.2",
+            mcu: "STM32F405",
+            board: "SPEEDYBEEF405MINI",
+        });
+        // sans révision : inchangé
+        expect(parseTrueGlideFirmwareName("trueglide_2026.6.2_STM32F405_SPEEDYBEEF405MINI.hex").board).toBe(
+            "SPEEDYBEEF405MINI",
+        );
     });
 });

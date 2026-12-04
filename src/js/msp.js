@@ -518,7 +518,20 @@ const MSP = {
         }
         return true;
     },
+    // TrueGlide (04/12/2026) : garde d'écriture, posée à la connexion d'une carte à l'API trop récente
+    // ((code) => nom de l'écriture refusée, sinon null ; voir trueglide/api_guard.js). onWriteRefused : avertir l'écran.
+    writeGuard: null,
+    onWriteRefused: null,
     _transmit(code, data, callback_sent, callback_msp, errorAware) {
+        const refused = this.writeGuard?.(code);
+        if (refused) {
+            console.warn(`MSP: ${refused} refusé (API de la carte plus récente que ce logiciel, lecture seule)`);
+            this.onWriteRefused?.(refused);
+            if (errorAware && callback_msp) {
+                callback_msp(undefined, new MspCancelledError(`${refused}: lecture seule`, code, "api"));
+            }
+            return false;
+        }
         const bufferOut = code <= 254 ? this.encode_message_v1(code, data) : this.encode_message_v2(code, data);
         const view = new Uint8Array(bufferOut);
 
