@@ -24,7 +24,7 @@ import { findBoardIndex, loadBoard, saveBoard, setActiveBoard } from "./store.js
 import { boardChanged } from "./harvest_state.js";
 import { cliRefused } from "../studio_tab.js";
 import { forbiddenWrite } from "./safety.js";
-import { harvestedProfiles, restoreCommands } from "./profiles.js";
+import { harvestedProfiles, restoreCommands, unknownSettingWrite } from "./profiles.js";
 
 // TrueGlide (22/11/2026) : résultat d'un envoi réussi, avec tout le résultat de la relecture (relecture en attente,
 // réglages contrôlés, réglages relus avec une autre valeur) ; sinon l'écran disait « non relue » au lieu de « relue à
@@ -62,6 +62,11 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
     const forbidden = forbiddenWrite(writes, MSPCodes);
     if (forbidden) {
         return { ok: false, reason: "interdit", write: forbidden };
+    }
+    // réglage au nom inconnu de la carte (faute de frappe gardée par un ancien logiciel, fichier modifié) : rien n'est envoyé
+    const unknown = unknownSettingWrite(rec, writes);
+    if (unknown) {
+        return { ok: false, reason: "interdit", write: unknown };
     }
     const check = sameBoard(rec.carte, boardIdentity(useFlightControllerStore().config));
     if (!check.ok) {

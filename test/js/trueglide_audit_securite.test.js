@@ -86,7 +86,8 @@ describe("audit 2 : seulement des réglages", () => {
         expect(forbiddenCommands(["set a = 1", "motor 0 2000"])).toEqual(["motor 0 2000"]);
     });
     it("la carte hors ligne ne garde pas une commande moteur", () => {
-        const rec = { msp: {}, unsupported: {}, cli: {}, writes: [] };
+        // réglages connus de la carte récoltée (dump all) : seul un nom connu est gardé (défaut D1, 04/12/2026)
+        const rec = { msp: {}, unsupported: {}, cli: { "dump all": ["set p_roll = 45"] }, writes: [] };
         const b = new OfflineBoard(rec, writeCodes(MSPCodes));
         b.cli("motor 0 2000");
         b.cli("serialpassthrough 0 115200");
@@ -149,7 +150,12 @@ describe("onglet CLI en carte hors ligne (texte brut)", () => {
     const txt = (r) => r.replies.map((b) => String.fromCharCode(...b)).join("");
     const bytes = (s) => Uint8Array.from(Array.from(s, (c) => c.charCodeAt(0)));
     it("entre en mode CLI, applique la liste blanche, garde les réglages", () => {
-        const rec = { msp: {}, unsupported: {}, cli: { "get p_roll": ["p_roll = 45"] }, writes: [] };
+        const rec = {
+            msp: {},
+            unsupported: {},
+            cli: { "get p_roll": ["p_roll = 45"], "dump all": ["set p_roll = 45"] },
+            writes: [],
+        };
         const b = new OfflineBoard(rec, writeCodes(MSPCodes));
         expect(txt(b.handle(bytes("#")))).toMatch(/\r\n# $/);
         expect(txt(b.handle(bytes("get p_roll\n")))).toContain("p_roll = 45");

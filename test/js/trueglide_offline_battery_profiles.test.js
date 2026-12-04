@@ -245,3 +245,39 @@ describe("Récolte et envoi : profils batterie", () => {
         expect(d.profils).toEqual({ pid: null, rates: null, batterie: 3 });
     });
 });
+
+describe("Défaut D1 (essai TG-HL-PROFILS, 04/12/2026) : réglage au nom inconnu", async () => {
+    const { unknownSettingWrite } = await import("../../src/js/trueglide/offline/profiles.js");
+
+    it("CLI hors ligne : une faute de frappe est refusée et rien n'est gardé ; un vrai réglage est gardé", () => {
+        const rec = recording();
+        rec.cli["dump all"].push("rateprofile 0", "set roll_rc_rate = 7");
+        const b = board(rec);
+        expect(b.cli("set roll_rc::rate=9").join("\n")).toContain("réglage inconnu");
+        expect(b.cli("set roll_rc_ratee = 9").join("\n")).toContain("réglage inconnu");
+        expect(rec.writes).toEqual([]);
+        b.cli("set roll_rc_rate = 9");
+        expect(rec.writes).toEqual([{ cli: "set roll_rc_rate = 9" }]);
+    });
+
+    it("à l'envoi : une écriture au nom inconnu (fichier d'un ancien logiciel) est trouvée", () => {
+        const rec = recording();
+        const writes = [
+            { cli: "battery_profile 2" },
+            { cli: "set roll_rc::rate=9" },
+            { cli: "set bat_capacity = 900" },
+        ];
+        expect(unknownSettingWrite(rec, writes)).toEqual({ cli: "set roll_rc::rate=9" });
+        expect(unknownSettingWrite(rec, [{ cli: "set bat_capacity = 900" }])).toBe(null);
+        // majuscules acceptées par le CLI : pas de refus à tort
+        expect(unknownSettingWrite(rec, [{ cli: "set BAT_CAPACITY = 900" }])).toBe(null);
+        // sans dump all récolté (récolte incomplète) : tout « set » est refusé, à l'envoi comme dans le CLI
+        delete rec.cli["dump all"];
+        expect(unknownSettingWrite(rec, [{ cli: "set bat_capacity = 900" }])).toEqual({
+            cli: "set bat_capacity = 900",
+        });
+        expect(unknownSettingWrite(rec, [{ cli: "battery_profile 2" }])).toBe(null);
+        expect(board(rec).cli("set bat_capacity = 900").join("\n")).toContain("récolte incomplète");
+        expect(rec.writes).toEqual([]);
+    });
+});
