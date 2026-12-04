@@ -84,6 +84,13 @@ export function parseTrueGlideFirmwareName(filename) {
     const stem = baseName.slice(entry ? entry.prefix.length : "betaflight_".length).replace(/\.hex$/i, "");
     const parts = stem.split("_").filter((part) => part.length > 0);
 
+    // TrueGlide (essai TG-2612-E1, 04/12/2026) : une révision git entre la version et le processeur
+    // (« trueglide_2026.6.2_cb4e3f0f2_STM32F405_SPEEDYBEEF405MINI.hex ») n'est jamais prise pour la carte
+    const REVISION = /^[0-9a-f]{7,40}$/i;
+    if (parts.length > 3 && REVISION.test(parts[1]) && MCU_NAME.test(parts[2])) {
+        parts.splice(1, 1);
+    }
+
     // <version>_<MCU>_<CARTE> ; sans processeur reconnu (ex. « _SPEEDYBEEF405MINI_24a71eb », révision en dernier),
     // la carte est la partie qui suit la version : une révision n'est jamais prise pour une carte
     if (parts.length > 1 && !MCU_NAME.test(parts[1])) {

@@ -310,7 +310,7 @@
         "message": "Sélectionner la langue par défaut"
     },
     "language_DEFAULT": {
-        "message": "$t(language_default.message)",
+        "message": "Langue du système ({{systemLanguage}})",
         "description": "Don't translate!!!"
     },
     "sensorDataFlashNotFound": {
@@ -11261,5 +11261,8 @@
     },
     "tfFlasherRestoreOffer": {
         "message": "Flash terminé avec effacement complet. Restaurer maintenant la sauvegarde des réglages faite avant le flash ?"
+    },
+    "trueglideFlashNotDone": {
+        "message": "Flash non fait : la carte n'a pas été trouvée en mode flash (DFU). Rien n'a été écrit. Fermez les autres onglets du logiciel, connectez la carte, puis recommencez."
     }
 }

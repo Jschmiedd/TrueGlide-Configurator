@@ -57,6 +57,14 @@ describe("TrueGlide firmware source", () => {
         expect(parsed).toEqual({ isTrueGlide: true, model, version: "2026.6.2", mcu, board });
     });
 
+    it("ignores a git revision between the version and the processor (TG-2612-E1)", () => {
+        const parsed = parseTrueGlideFirmwareName("trueglide_2026.6.2_cb4e3f0f2_STM32F405_SPEEDYBEEF405MINI.hex");
+        expect(parsed.isTrueGlide).toBe(true);
+        expect(parsed.version).toBe("2026.6.2");
+        expect(parsed.mcu).toBe("STM32F405");
+        expect(parsed.board).toBe("SPEEDYBEEF405MINI");
+    });
+
     it("ne prend pas une révision pour une carte quand le processeur manque dans le nom", () => {
         const parsed = parseTrueGlideFirmwareName("trueglide_2026.6.2_SPEEDYBEEF405MINI_24a71eb.hex");
         expect(parsed).toEqual({

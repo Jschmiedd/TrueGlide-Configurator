@@ -140,7 +140,16 @@ const features = [
 const availableLanguages = ["DEFAULT", ...i18n.getLanguagesAvailables()];
 const selectedLanguage = ref(i18n.selectedLanguage);
 const languageItems = computed(() =>
-    availableLanguages.map((lang) => ({ label: i18n.getMessage(`language_${lang}`), value: lang })),
+    availableLanguages.map((lang) => ({
+        // TrueGlide: « DEFAULT » names the system language, as in the Options dialog
+        label:
+            lang === "DEFAULT"
+                ? i18n.getMessage("language_DEFAULT", {
+                      systemLanguage: i18n.getMessage(`language_${i18n.getSystemLocale()}`),
+                  })
+                : i18n.getMessage(`language_${lang}`),
+        value: lang,
+    })),
 );
 
 function changeLanguage(lang: string) {

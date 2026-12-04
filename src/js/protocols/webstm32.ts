@@ -186,6 +186,10 @@ class STM32Protocol {
         // Otherwise a DFU device appearing later would start a flash the UI has already reset.
         connectionStore.bootloaderRebootMode = 0;
         this.serialOptions?.resetFlashingState?.();
+        // TrueGlide (essai TG-2612-E1, 04/12/2026) : un flash qui s'arrête ici n'a rien écrit ; le dire, au lieu
+        // de revenir sans un mot à « Aucun firmware chargé »
+        this.flashingMessage(i18n.getMessage("trueglideFlashNotDone"), "INVALID");
+        gui_log(i18n.getMessage("trueglideFlashNotDone"));
     }
 
     private flashingMessage(message: string | null, type: FlashMessageType): void {
