@@ -10,6 +10,8 @@ import { gui_log } from "../js/gui_log";
 import { serial } from "../js/serial";
 import { reinitializeConnection } from "../js/serial_backend";
 import { getConnectionState } from "../js/connection_state";
+import { useConnectionStore } from "../stores/connection";
+import { OFFLINE_PATH } from "../js/protocols/OfflineBoardSerial.js";
 import FileSystem from "../js/FileSystem";
 import { ispConnected } from "../js/utils/connection";
 import { get as getConfig } from "../js/ConfigStorage";
@@ -762,15 +764,18 @@ export function useCli() {
 
         // `exit` + MSP_SET_REBOOT reboots the FC. Keep tab_switch_in_progress held across the
         // handoff; prepareDisconnect (run on every reboot path) releases it after the disconnect.
+        // TrueGlide (04/12/2026, défaut D2) : carte hors ligne : `exit` la fait seulement sortir du mode texte (elle ne
+        // redémarre pas) ; pas de reconnexion, sinon le logiciel se déconnectait de la carte hors ligne en quittant le CLI.
+        const offlineBoard = useConnectionStore().connectedTo === OFFLINE_PATH;
         const cliOpen = CONFIGURATOR.connectionValid && CONFIGURATOR.cliValid && CONFIGURATOR.cliActive;
         // TrueGlide: on « Déconnecter », only `exit` is sent (the FC reboots by itself) and the
         // tab switch is released, so the disconnect lands on the home tab instead of leaving the
         // CLI on screen; no reboot reconnect is started after a disconnect the user asked for.
         const disconnecting = getConnectionState().intentionalDisconnect;
-        const rebooting = cliOpen && !disconnecting;
+        const rebooting = cliOpen && !disconnecting && !offlineBoard;
         if (cliOpen) {
             send(getCliCommand("exit\r", cliBuffer), function () {
-                if (!disconnecting) {
+                if (!disconnecting && !offlineBoard) {
                     reinitializeConnection();
                 }
             });

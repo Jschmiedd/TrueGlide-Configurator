@@ -83,7 +83,10 @@ describe("TrueGlide offline: harvest and offline board", () => {
     });
 
     it("answers like the board, keeps writes, never runs live commands", () => {
-        const board = new OfflineBoard(harvested(), writeCodes(MSPCodes));
+        // réglages connus de la carte récoltée (dump all) : seul un nom connu est gardé (défaut D1, 04/12/2026)
+        const rec = harvested();
+        rec.cli["dump all"] = ["set motor_poles = 14"];
+        const board = new OfflineBoard(rec, writeCodes(MSPCodes));
         const resp = new FrameReader("response");
         const ask = (bytes) => {
             const { replies, events } = board.handle(u8(bytes));

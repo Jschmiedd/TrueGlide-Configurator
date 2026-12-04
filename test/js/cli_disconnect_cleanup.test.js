@@ -13,12 +13,16 @@ vi.mock("../../src/js/serial_backend", () => ({ reinitializeConnection: (...a) =
 import { useCli } from "../../src/composables/useCli";
 import CONFIGURATOR from "../../src/js/data_storage";
 import { getConnectionState, __resetConnectionStateForTests } from "../../src/js/connection_state";
+import { createPinia, setActivePinia } from "pinia";
+import { useConnectionStore } from "../../src/stores/connection";
+import { OFFLINE_PATH } from "../../src/js/protocols/OfflineBoardSerial.js";
 
 describe("Onglet CLI : nettoyage à la sortie", () => {
     beforeEach(() => {
         sent.length = 0;
         reinit.mockClear();
         __resetConnectionStateForTests();
+        setActivePinia(createPinia());
         CONFIGURATOR.connectionValid = true;
         CONFIGURATOR.cliValid = true;
         CONFIGURATOR.cliActive = true;
@@ -40,5 +44,12 @@ describe("Onglet CLI : nettoyage à la sortie", () => {
         expect(useCli().cleanup()).toBe(true);
         expect(sent.join("")).toContain("exit");
         expect(reinit).toHaveBeenCalledTimes(1);
+    });
+
+    it("carte hors ligne (défaut D2, 04/12/2026) : exit pour quitter le mode texte, mais ni redémarrage ni reconnexion", () => {
+        useConnectionStore().connectedTo = OFFLINE_PATH;
+        expect(useCli().cleanup()).toBe(false);
+        expect(sent.join("")).toContain("exit");
+        expect(reinit).not.toHaveBeenCalled();
     });
 });

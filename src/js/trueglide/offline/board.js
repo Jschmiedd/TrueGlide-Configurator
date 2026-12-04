@@ -8,7 +8,7 @@
 import { isSettingCommand } from "../cli_safety.js";
 import { FrameReader, encodeCli, encodeResponse, fromHex, hex } from "./frames.js";
 import { applyCliSet, applyWrite } from "./writes.js";
-import { profileGet, profileSwitch, setOutsideActive } from "./profiles.js";
+import { knownSettings, profileGet, profileSwitch, setName, setOutsideActive } from "./profiles.js";
 import { applyToViewedProfile, profileResponse, selectProfile, shareCommonBytes } from "./profile_harvest.js";
 
 export const FORMAT = "trueglide-carte";
@@ -259,6 +259,15 @@ export class OfflineBoard {
         // seulement des réglages : jamais une commande qui agit tout de suite sur la carte (moteurs, passerelle…)
         if (!isSettingCommand(c)) {
             return [`# ${c} : refusée hors ligne (seuls les réglages sont gardés pour l'envoi)`];
+        }
+        // nom de réglage inconnu de la carte récoltée (faute de frappe) : refusé, rien n'est gardé pour l'envoi
+        const name = setName(c);
+        const known = knownSettings(this.rec);
+        if (name !== null && !known.size) {
+            return [`# ${c} : récolte incomplète (pas de dump all), refusé : refaire la récolte`];
+        }
+        if (name !== null && !known.has(name)) {
+            return [`# ${c} : réglage inconnu de cette carte, refusé (rien n'est gardé pour l'envoi)`];
         }
         const set = c.match(/^set\s+(\w+)\s*=/i);
         this.rec.writes.push({ cli: c });

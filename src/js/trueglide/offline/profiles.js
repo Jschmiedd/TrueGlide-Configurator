@@ -202,3 +202,41 @@ export function restoreCommands(rec, writes) {
         .filter((k) => used.has(k) && Number.isInteger(active[k]))
         .map((k) => ({ cli: `${k} ${active[k]}` }));
 }
+
+// TrueGlide (04/12/2026, essai TG-HL-PROFILS, défaut D1) : noms des réglages que la carte récoltée connaît (« set nom = »
+// du dump all et du diff all récoltés). Vide si la récolte n'a pas de dump all.
+export function knownSettings(rec) {
+    const names = new Set();
+    for (const key of ["dump all", "diff all"]) {
+        for (const raw of rec?.cli?.[key] ?? []) {
+            const m = String(raw)
+                .trim()
+                .match(/^set\s+(\w+)\s*=/i);
+            if (m) {
+                names.add(m[1].toLowerCase());
+            }
+        }
+    }
+    return names;
+}
+
+// Nom du réglage de « set … » (tel que tapé, même mal formé), sinon null.
+export function setName(command) {
+    const m = String(command ?? "")
+        .trim()
+        .match(/^set\s+([^\s=]+)/i);
+    return m ? m[1].toLowerCase() : null;
+}
+
+// Première écriture « set » dont le nom n'existe pas sur la carte récoltée (faute de frappe…), sinon null. Noms comparés
+// en minuscules (le CLI accepte « set ROLL_RC_RATE = 9 »). Sans dump all récolté (récolte incomplète), on ne peut pas
+// contrôler : tout « set » est refusé (audit f0bde84).
+export function unknownSettingWrite(rec, writes) {
+    const known = knownSettings(rec);
+    return (
+        (writes ?? []).find((w) => {
+            const name = setName(w.cli);
+            return name !== null && !known.has(name);
+        }) ?? null
+    );
+}
