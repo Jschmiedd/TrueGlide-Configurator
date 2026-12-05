@@ -9,22 +9,56 @@
 <link rel="stylesheet" href="fonts/polices.css">
 <link rel="stylesheet" href="assets/site.css">
 <style>
-  /* Accueil : bandeau d'ouverture sur fond graphite (les deux thèmes), puis sections de lecture */
-  .ouverture { background: #121212; color: #ececea; border-bottom: 3px solid #c6f700; }
-  .ouverture .large { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 36px; align-items: center; padding-block: 56px 48px; }
-  .ouverture .logo { width: min(560px, 100%); display: block; margin-bottom: 22px; }
-  .ouverture h1 { font-size: clamp(30px, 4.4vw, 46px); margin: 0 0 14px; color: #ffffff; }
-  .ouverture p { color: #b9bbb4; font-size: 18px; max-width: 34em; margin: 0 0 22px; }
-  .ouverture .boutons { display: flex; gap: 12px; flex-wrap: wrap; }
-  .ouverture .btn { color: #ececea; border-color: #3a3b37; }
-  .ouverture .btn.plein { background: #c6f700; border-color: #c6f700; color: #121212; }
-  .ouverture figure { margin: 0; }
-  .ouverture figure img { border-radius: 10px; border: 1px solid #2f302d; display: block; }
-  .ouverture figcaption { font-size: 13px; color: #8d8f88; margin-top: 8px; }
-  .etat { display: flex; gap: 10px 26px; flex-wrap: wrap; margin-top: 26px; font: 500 14px var(--mono); color: #c6f700; }
-  .etat span::before { content: "■ "; color: #5d6e14; }
+  /* Accueil, version claire : en-tête flottant, bandeau clair au motif TRUEGLIDE (sombre si le thème est sombre) */
+  .entete { position: sticky; top: 10px; margin: 10px auto 0; max-width: 1160px; width: calc(100% - 24px); border: 1px solid var(--bord);
+    border-radius: 16px; background: color-mix(in srgb, var(--fond-2) 82%, transparent); backdrop-filter: blur(10px);
+    box-shadow: 0 6px 24px rgba(20, 24, 10, 0.08); }
+  .entete .large { padding-block: 8px; }
+  .ouverture { position: relative; overflow: hidden; margin-top: -64px; padding-top: 64px;
+    background: radial-gradient(ellipse 70% 55% at 50% 0%, rgba(198, 247, 0, 0.22), transparent 70%), url("assets/fond-trueglide/fond-circuit-clair.svg"), var(--fond);
+    background-repeat: no-repeat, no-repeat; background-position: center top, center top; background-size: auto, max(100%, 1500px) auto;
+    border-bottom: 1px solid var(--bord); }
+  .ouverture .large { padding-block: 64px 56px; text-align: center; }
+  .ouverture .logo { display: flex; align-items: center; justify-content: center; gap: 7%; width: min(620px, 92%); margin: 0 auto 26px; }
+  .ouverture .logo .sphere { flex: 0 0 23%; }
+  .ouverture .logo .sphere img { display: block; width: 100%; height: auto; filter: drop-shadow(0 10px 18px rgba(20, 24, 10, 0.25)); }
+  .ouverture .logo > img { flex: 0 1 70%; min-width: 0; height: auto; }
+  .ouverture .vitre { max-width: 920px; margin: 0 auto; padding: 26px 30px 28px; border-radius: 20px; text-align: left;
+    background: color-mix(in srgb, var(--fond-2) 78%, transparent); backdrop-filter: blur(6px);
+    border: 1px solid var(--bord); box-shadow: 0 18px 50px rgba(20, 24, 10, 0.10); }
+  .ouverture h1 { font-size: clamp(30px, 4.6vw, 50px); margin: 0 0 12px; color: var(--accent); text-align: center; }
+  .ouverture .vitre > p { color: var(--doux); font-size: 18.5px; margin: 0 auto 22px; max-width: 40em; text-align: center; }
+  .ouverture .vitre > p b { color: var(--texte); }
+  .ouverture .points { list-style: none; padding: 0; margin: 0 0 24px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  /* Cartes du haut de page : pictogramme dans une pastille ronde, titre, trait vert-jaune, texte ; tout centré */
+  .ouverture .points li { background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: 24px 20px 20px;
+    font-size: 15px; color: var(--doux); text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .ouverture .points .pastille { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 14px;
+    color: var(--accent); background: var(--accent-doux);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent), 0 0 0 5px color-mix(in srgb, var(--accent-vif) 22%, transparent); }
+  .ouverture .points .picto { width: 28px; height: 28px; }
+  .ouverture .points b { order: 1; color: var(--texte); display: block; font-family: var(--titre); font-size: 19px; margin-bottom: 8px; letter-spacing: .02em; }
+  .ouverture .points li::after { content: ""; order: 2; width: 32px; height: 3px; border-radius: 2px; background: var(--accent-vif); margin: 0 0 10px; }
+  .ouverture .points p { order: 3; margin: 0; line-height: 1.55; }
+  .ouverture .boutons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .ouverture .btn { background: var(--carte); }
+  .ouverture .btn.plein { background: var(--accent-vif); border-color: var(--accent-vif); color: #121212; box-shadow: 0 6px 18px rgba(150, 190, 0, 0.35); }
+  .ouverture .btn.plein:hover { filter: brightness(0.95); }
+  .ouverture figure { margin: 40px auto 0; max-width: 980px; }
+  .ouverture figure img { border-radius: 14px; border: 1px solid var(--bord); display: block; margin: 0 auto; box-shadow: 0 24px 60px rgba(20, 24, 10, 0.18); }
+  .ouverture figcaption { font-size: 13.5px; color: var(--tres-doux); margin-top: 10px; }
+  .etat { display: flex; gap: 8px 10px; flex-wrap: wrap; justify-content: center; margin-top: 22px; font: 500 13.5px var(--mono); }
+  .etat span { background: var(--accent-doux); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 999px; padding: 4px 12px; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ouverture {
+    background-color: #121212; background-image: radial-gradient(ellipse 70% 55% at 50% 0%, rgba(198, 247, 0, 0.14), transparent 70%), url("assets/fond-trueglide/fond-circuit-sombre.svg"); } }
+  :root[data-theme="dark"] .ouverture { background-color: #121212;
+    background-image: radial-gradient(ellipse 70% 55% at 50% 0%, rgba(198, 247, 0, 0.14), transparent 70%), url("assets/fond-trueglide/fond-circuit-sombre.svg"); }
+  section.bloc:nth-of-type(odd) { background: var(--fond-2); }
+  .fonction { transition: transform .15s, box-shadow .15s, border-color .15s; border-top: 3px solid var(--accent-vif); }
+  .fonction:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(20, 24, 10, 0.08); }
+  @media (prefers-reduced-motion: reduce) { .fonction { transition: none; } .fonction:hover { transform: none; } }
 
-  section.bloc { padding-block: 56px 8px; }
+  section.bloc { padding-block: 56px 48px; }
   section.bloc > .large > h2 { font-size: 32px; margin: 0 0 6px; }
   .sous { color: var(--doux); margin: 0 0 26px; max-width: 46em; }
   .fonctions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
@@ -59,50 +93,89 @@
   .docs-liens a span { display: block; color: var(--doux); font-size: 14.5px; margin-top: 4px; }
 
   @media (max-width: 900px) {
-    .ouverture .large, .telecharger, .ecrans, .docs-liens { grid-template-columns: minmax(0, 1fr); }
+    .telecharger, .ecrans, .docs-liens, .ouverture .points { grid-template-columns: minmax(0, 1fr); }
+    .ouverture .vitre { padding: 20px 16px; }
     .fonctions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 560px) {
     .fonctions { grid-template-columns: minmax(0, 1fr); }
     .chronologie li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   }
-  .schema-eco { --or: #ffd700; --bleu: #3fa7f5; --neon: #cfe83f; --texte: #e8edf2; background: #06080b; color: #e8edf2;
-    border-radius: 16px; padding: 18px 16px 4px; margin: 6px 0 26px; }
-  .schema-eco .triangle { max-width: 900px; margin: 0 auto 14px; }
-  .schema-eco .triangle svg { width: 100%; height: auto; display: block; }
-  .schema-eco .parcours-mobile { display: none; list-style: none; padding: 0; margin: 0 0 14px; }
-  .schema-eco .parcours-mobile li { margin: 0 0 12px; line-height: 1.45; }
-  .schema-eco .parcours-mobile li b { color: var(--c); display: block; font-size: 1.05rem; }
-  @media (max-width: 820px) { .schema-eco .triangle { display: none; } .schema-eco .parcours-mobile { display: block; } }
 </style>
+<script src="assets/theme.js"></script>
+<script src="assets/site.js" defer></script>
 </head>
 <body>
 <header class="entete">
   <div class="large">
-    <a class="marque" href="index.html"><img src="assets/img/embleme.png" alt=""><b>TRUE<span>GLIDE</span></b></a>
-    <nav aria-label="Site">
-      <a href="index.html" aria-current="page">Accueil</a>
-      <a href="docs/index.html">Documentation</a>
-      <a href="#telecharger">Télécharger</a>
-      <a href="#essais">Essais</a>
-    </nav>
+    <a class="marque" href="index.html"><img src="assets/img/embleme.png" alt="" width="38" height="38"><b>TRUE<span>GLIDE</span></b></a>
+    <button class="bouton-icone theme-bouton" type="button" aria-pressed="false" title="Thème clair ou sombre">
+      <span class="visuellement-cache">Thème sombre</span>
+      <svg class="icone-lune" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="icone-soleil" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+    <button class="bouton-icone menu-bouton" type="button" aria-expanded="false" aria-controls="menu-site">
+      <span class="visuellement-cache">Menu</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <div class="menu-site" id="menu-site">
+      <nav class="principal" aria-label="Site">
+        <a href="docs/index.html">Wiki</a>
+        <a href="docs/telecharger.html">Télécharger</a>
+        <a href="index.html#essais">Essais</a>
+        <a href="docs/nouvelles.html">Nouvelles</a>
+        <a href="docs/developpement.html">Développement</a>
+      </nav>
+      <div class="outils">
+        <details class="deroulant">
+          <summary>Ouvrir</summary>
+          <ul>
+            <li><a href="https://jschmiedd.github.io/TrueGlide-Configurator/app/" target="_blank" rel="noopener"><b>TRUEGLIDE CONFIGURATOR</b><span>le logiciel de réglage</span></a></li>
+            <li><a href="https://jschmiedd.github.io/TrueGlide-Configurator/app/#studio" target="_blank" rel="noopener"><b>TRUEGLIDE STUDIO</b><span>réglage de départ, ports, missions</span></a></li>
+            <li><a href="https://jschmiedd.github.io/TrueGlide-ESC-Configurator/" target="_blank" rel="noopener"><b>TRUEGLIDE ESC CONFIGURATOR</b><span>réglage et flash des ESC</span></a></li>
+          </ul>
+        </details>
+        <details class="deroulant">
+          <summary>GitHub</summary>
+          <ul>
+            <li><a href="https://github.com/Jschmiedd/Firmware-TrueGlide" target="_blank" rel="noopener"><b>Firmware-TrueGlide</b><span>firmware</span></a></li>
+            <li><a href="https://github.com/Jschmiedd/TrueGlide-Configurator" target="_blank" rel="noopener"><b>TrueGlide-Configurator</b><span>logiciel et site</span></a></li>
+            <li><a href="https://github.com/Jschmiedd/TrueGlide-ESC-Configurator" target="_blank" rel="noopener"><b>TrueGlide-ESC-Configurator</b><span>ESC</span></a></li>
+          </ul>
+        </details>
+        <div class="recherche" role="search">
+          <label class="visuellement-cache" for="recherche">Rechercher dans le wiki</label>
+          <input id="recherche" type="search" placeholder="Rechercher…" autocomplete="off" data-index="docs/recherche.json" data-base="docs/">
+          <ul class="resultats" hidden></ul>
+        </div>
+      </div>
+    </div>
   </div>
 </header>
 
 <section class="ouverture">
   <div class="large">
-    <div>
-      <img class="logo" src="assets/img/logo-sombre.png" alt="TRUEGLIDE · Control &amp; Fly">
-      <h1>Le pilotage de Betaflight, avec des protections et la navigation en plus.</h1>
-      <p><b>TRUEGLIDE</b> est un firmware de contrôleur de vol basé sur Betaflight 2026.6.2. Il ajoute une protection contre la surchauffe, la relance des moteurs, le mode SPEEDER et, dans <b>TRUENAV</b>, les missions GPS. Sans réglage, il vole exactement comme Betaflight. Le logiciel TrueGlide Configurator le règle en français.</p>
-      <div class="boutons">
-        <a class="btn plein" href="#telecharger">Télécharger la 2026.6.2</a>
-        <a class="btn" href="docs/index.html">Documentation</a>
-      </div>
-      <div class="etat"><span>version 2026.6.2</span><span>premier vol 24a71eb : réussi le 03/11/2026</span><span>version d'essai cb4e3f0 : 33 cartes</span></div>
+    <div class="logo">
+      <!-- Sphère en rotation (WebP animé, fond transparent, calculé par outils/sphere_embleme.py) ; image fixe si le visiteur réduit les animations -->
+      <picture class="sphere"><source media="(prefers-reduced-motion: reduce)" srcset="assets/img/sphere-embleme-fixe.webp"><img src="assets/img/sphere-embleme.webp" width="320" height="320" alt=""></picture>
+      <img class="t-clair" src="assets/img/logo-texte-clair.png" width="871" height="288" alt="TRUEGLIDE · Control &amp; Fly"><img class="t-sombre" src="assets/img/logo-texte-sombre.png" width="871" height="288" alt="TRUEGLIDE · Control &amp; Fly">
     </div>
+    <div class="vitre">
+      <h1>Régler simplement, voler en sécurité.</h1>
+      <p><b>TRUEGLIDE</b> est un firmware de contrôleur de vol gratuit et libre, basé sur Betaflight 2026.6.2, avec son logiciel de réglage <b>TRUEGLIDE CONFIGURATOR</b>. Le firmware ajoute des protections pour le matériel (surchauffe, courant, relance des moteurs), le mode SPEEDER et, avec <b>TRUENAV</b>, la navigation GPS. Sans réglage, il vole comme Betaflight. Le logiciel prépare et règle votre drone dans le navigateur, même carte débranchée, et règle aussi les cartes sous Betaflight.</p>
+      <ul class="points">
+        <li><span class="pastille"><svg class='picto' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><rect x='2.5' y='6' width='10' height='12' rx='2'/><path d='M5.5 3.5V6M9.5 3.5V6M5.5 18v2.5M9.5 18v2.5'/><path d='M12.5 10h2M12.5 14h2'/><rect x='17' y='8.5' width='4.5' height='7' rx='1.2'/><path d='M17 10.5h-1.2M17 13.5h-1.2'/></svg></span><b>Mode hors ligne complet</b><p>Branchez votre carte une seule fois pour la lire. Vous pouvez ensuite ajuster tous vos onglets sans câble, où vous voulez, et appliquer les changements au prochain branchement.</p></li>
+        <li><span class="pastille"><svg class='picto' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1'/><circle cx='15' cy='6' r='2'/><circle cx='9' cy='12' r='2'/><circle cx='17' cy='18' r='2'/></svg></span><b>TRUEGLIDE STUDIO</b><p>Profitez d'un préréglage de départ calculé spécifiquement pour la taille, le poids et les moteurs de votre drone, avec chaque valeur expliquée.</p></li>
+        <li><span class="pastille"><svg class='picto' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M12 2.5l7.5 3v5.5c0 4.6-3.2 8.6-7.5 10-4.3-1.4-7.5-5.4-7.5-10V5.5z'/><path d='M8.5 12l2.5 2.5 4.5-5'/></svg></span><b>Tout-en-un et sécurisé</b><p>Flashez vos ESC (Bluejay, BLHeli_S, AM32) directement dans l'interface, suivez un guide de mise en route en 9 étapes et testez vos moteurs en toute sécurité avec une limite automatique à 30&nbsp;% des gaz.</p></li>
+      </ul>
+      <div class="boutons">
+        <a class="btn plein" href="https://jschmiedd.github.io/TrueGlide-Configurator/app/">Ouvrir le logiciel</a>
+        <a class="btn" href="docs/flasher.html">Installer le firmware</a>
+      </div>
+    </div>
+    <div class="etat"><span>TRUEGLIDE 2026.6.2 · base Betaflight 2026.6.2</span><span>premier vol 24a71eb : réussi le 03/11/2026</span><span>version d'essai cb4e3f0 : 33 cartes</span></div>
     <figure>
-      <img src="assets/img/onglets/tableau-de-bord.webp" alt="Tableau de bord du logiciel TrueGlide Configurator, connecté au simulateur TRUEGLIDE">
+      <img class="t-clair" src="assets/img/onglets/tableau-de-bord-clair.webp" alt="Tableau de bord du logiciel TrueGlide Configurator, connecté au simulateur TRUEGLIDE"><img class="t-sombre" src="assets/img/onglets/tableau-de-bord.webp" alt="Tableau de bord du logiciel TrueGlide Configurator, connecté au simulateur TRUEGLIDE">
       <figcaption>Le tableau de bord du logiciel, connecté au firmware <b>TRUEGLIDE</b> qui tourne en simulateur sur PC.</figcaption>
     </figure>
   </div>
@@ -126,7 +199,7 @@
       <div class="fonction">
         <h3>Santé des moteurs</h3>
         <p>Relance un moteur désynchronisé ou calé, et garde une vitesse juste pour le filtre RPM quand la télémétrie DShot se perd.</p>
-        <div class="chiffre">désactivée par défaut</div>
+        <div class="chiffre">désactivée par défaut · relance en essai</div>
       </div>
       <div class="fonction">
         <h3>Navigation GPS (TRUENAV)</h3>
@@ -142,6 +215,45 @@
         <h3>Logiciel en français</h3>
         <p>TrueGlide Configurator : mise en route guidée, assistant de réglage, onglets TrueGlide, et une page de documentation par onglet.</p>
         <div class="chiffre">34 onglets documentés</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="bloc" id="logiciel-fonctions">
+  <div class="large">
+    <h2>Ce que fait TRUEGLIDE CONFIGURATOR</h2>
+    <p class="sous">Le logiciel de réglage, en français, dans le navigateur. Il règle les cartes sous <b>TRUEGLIDE</b> et sous Betaflight. Les fonctions ci-dessous sont essayées avec une vraie carte (SpeedyBee F405 Mini).</p>
+    <div class="fonctions">
+      <div class="fonction">
+        <h3>Carte hors ligne</h3>
+        <p>Préparer son drone sans le brancher : le logiciel récolte une copie de la carte, puis tous les onglets se règlent sur cette copie, à la maison ou au terrain. Avant l'envoi à la vraie carte : sauvegarde de la carte, liste de ce qui partira, question à part pour les réglages à risque, puis relecture. Jusqu'à 3 cartes gardées. Fonctionne avec les cartes sous <b>TRUEGLIDE</b> et sous Betaflight.</p>
+        <div class="chiffre">essayée avec la vraie carte · 02/11/2026</div>
+      </div>
+      <div class="fonction">
+        <h3>TRUEGLIDE STUDIO</h3>
+        <p>Un réglage de départ calculé selon la taille, le poids, la batterie et les moteurs du drone. Chaque valeur est expliquée, avec les réglages de référence d'où elle vient. Prépare aussi les ports et contrôle les broches de la carte.</p>
+        <div class="chiffre">onglet Studio · aussi pour Betaflight</div>
+      </div>
+      <div class="fonction">
+        <h3>Mise en route guidée</h3>
+        <p>Un guide en haut de l'écran conduit, onglet par onglet, de l'installation au failsafe : ce qu'il faut vérifier, puis « Étape réglée, continuer ».</p>
+        <div class="chiffre">9 étapes</div>
+      </div>
+      <div class="fonction">
+        <h3>Limite au banc</h3>
+        <p>Onglet Moteurs : les curseurs s’arrêtent à 30&nbsp;% des gaz, assez pour voir le sens et l'ordre des moteurs. La case est cochée à chaque ouverture ; la lever demande une confirmation, la recocher arrête les moteurs.</p>
+        <div class="chiffre">1000 → 1300 · contrôlée sur la vraie carte</div>
+      </div>
+      <div class="fonction">
+        <h3>Onglet ESC</h3>
+        <p>Régler et flasher les ESC Bluejay, BLHeli_S et AM32 par la carte de vol, sans quitter le logiciel.</p>
+        <div class="chiffre">essayé sur un ESC J-H-40 (livré en BLHeli_S, flashé en Bluejay) · AM32 : lecture seule</div>
+      </div>
+      <div class="fonction">
+        <h3>Flash sûr et plan de vol</h3>
+        <p>Mise à jour en ligne : le fichier est vérifié (taille et somme SHA-256) avant le flash, avec un avertissement si la carte ne correspond pas. Plan de vol sur carte satellite, avec les mètres et les km/h à côté des pieds et des nœuds.</p>
+        <div class="chiffre">33 cartes en ligne</div>
       </div>
     </div>
   </div>
@@ -215,10 +327,11 @@
       <li><time datetime="2026-10-23">23/10/2026</time><div><b>Version d'essai : batterie basse et onglet ESC</b><span>Décollage refusé et retour au départ sur batterie basse (7 tests du firmware), onglet ESC dans le logiciel. Pas encore dans les firmwares publiés ni essayés en vol.</span></div></li>
       <li><time datetime="2026-10-28">28/10/2026</time><div><b>Première carte</b><span>SpeedyBee F405 Mini : flash et contrôles à plat, hélices retirées.</span></div></li>
       <li><time datetime="2026-10-29">29/10/2026</time><div><b>Premiers vols</b><span>Vols en ANGLE, fonctions TrueGlide désactivées, journaux blackbox analysés.</span></div></li>
-      <li><time datetime="2026-10-30">30/10/2026</time><div><b>Fonctions TrueGlide au banc</b><span>Limites ESC et courant, relance moteur, température sur la radio, Speeder : vérifiés sans hélices.</span></div></li>
+      <li><time datetime="2026-10-30">30/10/2026</time><div><b>Fonctions TrueGlide au banc</b><span>Limites ESC et courant, relance moteur, température sur la radio, Speeder : vérifiés sans hélices sur le firmware de ce jour. La relance moteur a changé le 31/10 : à refaire sur la version en ligne.</span></div></li>
       <li><time datetime="2026-10-31">31/10/2026</time><div><b>Contrôles et corrections</b><span>Erreurs trouvées par les contrôles corrigées et testées ; baromètre vérifié au banc. Firmware en ligne retiré en attendant les essais en vol.</span></div></li>
       <li><time datetime="2026-11-02">02/11/2026</time><div><b>Logiciel essayé avec la vraie carte</b><span>Studio, carte hors ligne (3 cartes, ports jugés comme le firmware), plan de vol en mètres, onglet ESC v15 : essayés, puis publiés sur le logiciel en ligne.</span></div></li>
       <li><time datetime="2026-11-03">03/11/2026</time><div><b>Premier vol du firmware corrigé</b><span>TRUEGLIDE 24a71eb sur SpeedyBee F405 Mini, fonctions TrueGlide coupées : stable, aucun défaut dans le journal blackbox, 0 erreur I2C.</span></div></li>
+      <li><time datetime="2026-11-03">03/11/2026</time><div><b>Limite au banc dans l'onglet Moteurs</b><span>Curseurs arrêtés à 30&nbsp;% des gaz : contrôlé sur la vraie carte, puis publié dans le logiciel en ligne.</span></div></li>
       <li><time datetime="2026-11-03">03/11/2026</time><div><b>Version d'essai en ligne</b><span>31 cartes courantes compilées (contrôle strict -Werror) et publiées dans la mise à jour en ligne, puis TMOTORVELOXF7SE et HOBBYWING_XROTORF7CONV (même révision) : 33 cartes.</span></div></li>
       <li class="a-venir"><time>à venir</time><div><b>Fonctions TrueGlide en vol</b><span>Limite de courant, température des ESC, relance moteur, Speeder.</span></div></li>
       <li class="a-venir"><time>à venir</time><div><b>Toutes les cartes</b><span>Firmware corrigé compilé et publié pour toutes les cartes.</span></div></li>
@@ -243,94 +356,6 @@
   <div class="large">
     <h2>L'écosystème TrueGlide</h2>
     <p class="sous">Des produits séparés, qui travaillent ensemble. La sécurité est le maître mot de chacun.</p>
-    <!-- Schéma repris tel quel du site TALKTRUE FPV XRIG (fpv-calculateur-v4, docs/site/index.html), pour un dessin
-         identique sur les deux sites. Le mettre à jour en même temps que celui d'XRIG. -->
-    <div class="schema-eco">
-    <div class="triangle">
-      <svg viewBox="0 0 1300 820" role="img" aria-label="Parcours : 1 XRIG Configurateur, avec à gauche la stack XPro (FC + ESC, XPro ESC Configurator, en construction) et à droite les châssis TALKTRUE ; 2 soufflerie ; gamme TrueFoam (3 TrueFoam intégré, TrueFoam sur PC : GUI v2412, GUI Multi-Core, Engine) ; gamme XPro (XPro) ; gamme TrueGlide (TrueGlide, TrueGlide ESC Configurator)">
-  <defs>
-    <marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9aa7b4"/></marker>
-    <marker id="flo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ffd700"/></marker>
-    <marker id="flc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#3fa7f5"/></marker>
-    <marker id="flb2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e8edf2"/></marker>
-    <marker id="flv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#c084fc"/></marker>
-  </defs>
-  <path d="M560 140 L150 395" fill="none" stroke="#ffd700" stroke-width="2.5" marker-end="url(#flo)"/>
-  <path d="M600 140 L330 395" fill="none" stroke="#9aa7b4" stroke-width="2.5" marker-end="url(#fl)"/>
-  <path d="M360 400 L625 145" fill="none" stroke="#9aa7b4" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#fl)"/>
-  <path d="M528 82 L332 82" fill="none" stroke="#c084fc" stroke-width="2.5" marker-end="url(#flv)"/>
-  <path d="M968 66 L774 66" fill="none" stroke="#e8edf2" stroke-width="2.5" marker-end="url(#flb2)"/>
-  <path d="M774 104 L968 104" fill="none" stroke="#e8edf2" stroke-width="2.5" marker-end="url(#flb2)"/>
-  <path d="M690 140 L752 395" fill="none" stroke="#3fa7f5" stroke-width="2.5" marker-end="url(#flc)"/>
-  <path d="M790 395 L720 140" fill="none" stroke="#9aa7b4" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#fl)"/>
-  <path d="M764 136 L975 395" fill="none" stroke="#ffd700" stroke-width="2.5" marker-end="url(#flo)"/>
-  <path d="M1015 395 L772 130" fill="none" stroke="#9aa7b4" stroke-width="2.5" stroke-dasharray="7 6" marker-end="url(#fl)"/>
-  <g fill="none" stroke-width="1.8" stroke-dasharray="2 5">
-    <path d="M120 552 L120 670 L987 670 L987 556" stroke="#ffd700" marker-end="url(#flo)"/>
-    <path d="M120 615 L757 615 L757 556" stroke="#3fa7f5" marker-end="url(#flc)"/>
-    <path d="M345 552 L345 615" stroke="#3fa7f5"/>
-  </g>
-  <g fill="#3fa7f5"><circle cx="120" cy="615" r="3"/><circle cx="345" cy="615" r="3"/></g>
-  <g font-family="Inter, sans-serif" font-size="14" text-anchor="middle">
-    <text x="335" y="250" transform="rotate(-31.9 335 250)" fill="#ffd700">calcul dans le configurateur</text>
-    <text x="448" y="262" transform="rotate(-43.4 448 262)" fill="#e8edf2">étude + modèle 3D</text>
-    <text x="542" y="271" transform="rotate(-43.9 542 271)" fill="#3fa7f5" font-size="13">traînée S·Cx + perte de poussée</text>
-    <text x="430" y="72" fill="#c084fc" font-size="13">réglages de la stack (prévu)</text>
-    <text x="871" y="56" fill="#e8edf2" font-size="13">châssis de référence (STL)</text>
-    <text x="876" y="124" fill="#e8edf2" font-size="13">plans DXF et STL générés</text>
-    <text x="688" y="286" transform="rotate(76.3 688 286)" fill="#3fa7f5" font-size="13">configuration / étude S·Cx</text>
-    <text x="770" y="252" transform="rotate(74.6 770 252)" fill="#cfe83f" font-size="13">mesures en vol</text>
-    <text x="850" y="284" transform="rotate(50.8 850 284)" fill="#ffd700" font-size="13">fichier réglage de départ</text>
-    <text x="895" y="205" transform="rotate(48.3 895 205)" fill="#cfe83f" font-size="13">mesures en vol</text>
-    <text x="560" y="640" fill="#3fa7f5">fichier XPro : poussée, vitesse (soufflerie), traînée S·Cx (CFD ou soufflerie)</text>
-    <text x="560" y="694" fill="#ffd700">fichier TrueGlide : poussée, courant au stationnaire (soufflerie)</text>
-  </g>
-  <g font-family="Rajdhani, Inter, sans-serif" text-anchor="middle">
-    <rect x="530" y="30" width="240" height="105" rx="16" fill="#111820" stroke="#ffd700" stroke-width="2"/>
-    <text x="650" y="72" font-size="26" font-weight="700" fill="#ffd700">XRIG Configurateur</text>
-    <text x="650" y="102" font-size="17" fill="#e8edf2">Configurer · Étudier</text>
-    <text x="650" y="123" font-size="14" fill="#9aa7b4" font-family="Inter, sans-serif">en ligne, gratuit</text>
-    <rect x="20" y="400" width="200" height="150" rx="16" fill="#111820" stroke="#ffd700" stroke-width="2"/><text x="120.0" y="438" font-size="22" font-weight="700" fill="#ffd700">Soufflerie</text><text x="120.0" y="468" font-size="16" fill="#e8edf2">calcul rapide</text><text x="120.0" y="497" font-size="14" fill="#e8edf2" font-family="Inter, sans-serif">poussée, traînée, vitesse</text><text x="120.0" y="520" font-size="14" fill="#9aa7b4" font-family="Inter, sans-serif">autonomie, instantané</text>
-    <rect x="235" y="365" width="408" height="235" rx="18" fill="none" stroke="#3fa7f5" stroke-width="1.5" stroke-dasharray="6 6" opacity=".8"/>
-    <text x="630" y="586" text-anchor="end" font-size="14" font-weight="700" fill="#3fa7f5" letter-spacing="1.5">GAMME TRUEFOAM · CFD</text>
-    <rect x="248" y="400" width="195" height="150" rx="16" fill="#111820" stroke="#3fa7f5" stroke-width="2"/><text x="345.5" y="438" font-size="22" font-weight="700" fill="#3fa7f5">TrueFoam</text><text x="345.5" y="468" font-size="16" fill="#e8edf2">Calcul de l'air (CFD)</text><text x="345.5" y="497" font-size="14" fill="#e8edf2" font-family="Inter, sans-serif">intégré (PRO)</text><text x="345.5" y="520" font-size="14" fill="#9aa7b4" font-family="Inter, sans-serif">sur notre serveur</text>
-    <rect x="452" y="400" width="180" height="150" rx="16" fill="#111820" stroke="#3fa7f5" stroke-width="2"/><text x="542.0" y="438" font-size="20" font-weight="700" fill="#3fa7f5">TrueFoam PC</text><text x="542.0" y="468" font-size="16" fill="#e8edf2">GUI v2412 · Multi-Core</text><text x="542.0" y="497" font-size="14" fill="#e8edf2" font-family="Inter, sans-serif">Engine (bientôt)</text><text x="542.0" y="520" font-size="14" fill="#9aa7b4" font-family="Inter, sans-serif">logiciels à installer</text>
-    <rect x="655" y="365" width="210" height="235" rx="18" fill="none" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="6 6" opacity=".8"/>
-    <text x="668" y="586" text-anchor="start" font-size="14" font-weight="700" fill="#c084fc" letter-spacing="1.5">GAMME XPRO · PRIVÉE</text>
-    <rect x="70" y="30" width="262" height="105" rx="16" fill="#111820" stroke="#c084fc" stroke-width="2" stroke-dasharray="8 6"/>
-    <rect x="131" y="19" width="140" height="22" rx="11" fill="#c084fc"/>
-    <text x="201" y="35" font-size="13" font-weight="700" fill="#06080b" letter-spacing="1.2">EN CONSTRUCTION</text>
-    <text x="201" y="70" font-size="24" font-weight="700" fill="#c084fc">Stack XPro</text>
-    <text x="201" y="96" font-size="15" fill="#e8edf2">FC + ESC · XPro ESC Configurator</text>
-    <text x="201" y="118" font-size="14" fill="#9aa7b4" font-family="Inter, sans-serif">gamme XPro, privée · en construction</text>
-    <rect x="970" y="30" width="262" height="105" rx="16" fill="#111820" stroke="#e8edf2" stroke-width="2"/>
-    <text x="1101" y="66" font-size="24" font-weight="700" fill="#e8edf2">Châssis TALKTRUE</text>
-    <text x="1101" y="94" font-size="16" fill="#e8edf2">prototypes et référence</text>
-    <text x="1101" y="118" font-size="14" fill="#9aa7b4" font-family="Inter, sans-serif">TOWA, Dixi, Dizzi, Fonzzi…</text>
-    <rect x="668" y="400" width="185" height="150" rx="16" fill="#111820" stroke="#cfe83f" stroke-width="2"/><text x="760.5" y="438" font-size="22" font-weight="700" fill="#cfe83f">XPro</text><text x="760.5" y="468" font-size="16" fill="#e8edf2">Analyser · Optimiser</text><text x="760.5" y="497" font-size="14" fill="#e8edf2" font-family="Inter, sans-serif">après chaque vol</text><text x="760.5" y="520" font-size="14" fill="#9aa7b4" font-family="Inter, sans-serif">suivi du drone</text>
-    <rect x="878" y="365" width="410" height="235" rx="18" fill="none" stroke="#cfe83f" stroke-width="1.5" stroke-dasharray="6 6" opacity=".7"/>
-    <text x="1276" y="586" text-anchor="end" font-size="15" font-weight="700" fill="#cfe83f" letter-spacing="2">GAMME TRUEGLIDE · PUBLIQUE</text>
-    <rect x="892" y="400" width="190" height="150" rx="16" fill="#111820" stroke="#cfe83f" stroke-width="2"/><text x="987.0" y="438" font-size="22" font-weight="700" fill="#cfe83f">TrueGlide</text><text x="987.0" y="468" font-size="16" fill="#e8edf2">Firmware · Studio</text><text x="987.0" y="497" font-size="14" fill="#e8edf2" font-family="Inter, sans-serif">réglage de départ</text><text x="987.0" y="520" font-size="14" fill="#9aa7b4" font-family="Inter, sans-serif">pour tous les drones</text>
-    <rect x="1094" y="400" width="180" height="150" rx="16" fill="#111820" stroke="#cfe83f" stroke-width="2"/><text x="1184.0" y="438" font-size="20" font-weight="700" fill="#cfe83f">TrueGlide ESC</text><text x="1184.0" y="468" font-size="16" fill="#e8edf2">Configurator</text><text x="1184.0" y="497" font-size="14" fill="#e8edf2" font-family="Inter, sans-serif">réglages des ESC</text><text x="1184.0" y="520" font-size="14" fill="#9aa7b4" font-family="Inter, sans-serif">public</text>
-  </g>
-  <g><circle cx="530" cy="30" r="15" fill="#ffd700"/><text x="530" y="36" text-anchor="middle" font-family="Rajdhani, Inter, sans-serif" font-size="19" font-weight="700" fill="#06080b">1</text><circle cx="20" cy="400" r="15" fill="#ffd700"/><text x="20" y="406" text-anchor="middle" font-family="Rajdhani, Inter, sans-serif" font-size="19" font-weight="700" fill="#06080b">2</text><circle cx="248" cy="400" r="15" fill="#3fa7f5"/><text x="248" y="406" text-anchor="middle" font-family="Rajdhani, Inter, sans-serif" font-size="19" font-weight="700" fill="#06080b">3</text><circle cx="892" cy="400" r="15" fill="#cfe83f"/><text x="892" y="406" text-anchor="middle" font-family="Rajdhani, Inter, sans-serif" font-size="19" font-weight="700" fill="#06080b">4</text><circle cx="668" cy="400" r="15" fill="#cfe83f"/><text x="668" y="406" text-anchor="middle" font-family="Rajdhani, Inter, sans-serif" font-size="19" font-weight="700" fill="#06080b">5</text></g>
-  <text x="650" y="726" text-anchor="middle" font-family="Rajdhani, Inter, sans-serif" font-size="15" font-weight="700" fill="#9aa7b4" letter-spacing="1.5">POINTILLÉS FINS : CE QUE CONTIENT CHAQUE FICHIER (ÉCRIT PAR LE CONFIGURATEUR)</text>
-  <text x="650" y="764" text-anchor="middle" font-family="Inter, sans-serif" font-size="16" fill="#e8edf2"><tspan fill="#ffd700" font-weight="700">1</tspan> Configurer → <tspan fill="#ffd700" font-weight="700">2</tspan> Soufflerie → <tspan fill="#3fa7f5" font-weight="700">3</tspan> CFD TrueFoam (facultatif) → <tspan fill="#cfe83f" font-weight="700">4</tspan> Réglage de départ → <tspan fill="#cfe83f" font-weight="700">5</tspan> Vol et optimisation → retour en <tspan fill="#ffd700" font-weight="700">1</tspan></text>
-  <text x="650" y="804" text-anchor="middle" font-family="Inter, sans-serif" font-size="14" fill="#9aa7b4">Trait plein : envoyé · tirets : revient · violet « EN CONSTRUCTION » : pas encore disponible · chaque donnée inconnue reste vide, jamais devinée.</text>
-</svg>
-    </div>
-    <ol class="parcours-mobile">
-      <li style="--c:var(--or)"><b>1 · XRIG Configurateur</b> configurer et étudier votre drone, en ligne et gratuit.</li>
-      <li style="--c:var(--texte)"><b>Châssis TALKTRUE</b> (TOWA, Dixi, Dizzi, Fonzzi…) : les prototypes servent de châssis de référence (STL), et le configurateur génère les plans DXF et STL.</li>
-      <li style="--c:#c084fc"><b>Stack XPro · gamme XPro (privée) · en construction</b> stack complète (FC + ESC) et son logiciel XPro ESC Configurator ; réglages de la stack préparés par le configurateur : prévu.</li>
-      <li style="--c:var(--or)"><b>2 · Soufflerie et calcul rapide</b> (dans le configurateur) : poussée, traînée estimée, vitesse, autonomie, instantanés.</li>
-      <li style="--c:var(--bleu)"><b>3 · TrueFoam · gamme TrueFoam</b> calcul complet de l'air (CFD), intégré au configurateur (PRO) sur notre serveur : la traînée S·Cx et la perte de poussée reviennent dans le calcul. Sur PC : TrueFoam GUI v2412, GUI Multi-Core et Engine (bientôt).</li>
-      <li style="--c:var(--neon)"><b>4 · TrueGlide</b> (firmware et Studio) reçoit le fichier « réglage de départ » : poussée et courant au stationnaire.</li>
-      <li style="--c:var(--neon)"><b>5 · TrueGlide XPro</b> reçoit le fichier « configuration / étude » : poussée, vitesse et traînée S·Cx ; il analyse et optimise après chaque vol.</li>
-      <li style="--c:var(--neon)"><b>TrueGlide ESC Configurator · gamme TrueGlide (publique)</b> les réglages des ESC.</li>
-      <li style="--c:var(--texte)"><b>Retour en 1</b> : les mesures faites en vol par TrueGlide et XPro reviennent dans votre configuration du Garage.</li>
-    </ol>
-    </div>
     <div class="fonctions">
       <div class="fonction">
         <h3>Firmware TRUEGLIDE</h3>
@@ -345,7 +370,7 @@
       <div class="fonction">
         <h3>TRUEGLIDE ESC CONFIGURATOR</h3>
         <p>Pour régler et flasher les ESC Bluejay, BLHeli_S et AM32 par la carte de vol. Logiciel séparé, libre (licence AGPL v3), dérivé d'ESC Configurator.</p>
-        <div class="chiffre"><a href="https://jschmiedd.github.io/TrueGlide-ESC-Configurator/">Découvrir</a> · essayé sur un ESC réel (BLS 35A)</div>
+        <div class="chiffre"><a href="https://jschmiedd.github.io/TrueGlide-ESC-Configurator/">Découvrir</a> · essayé sur un ESC J-H-40 (livré en BLHeli_S, flashé en Bluejay) · AM32 : lecture seule</div>
       </div>
       <div class="fonction">
         <h3>TRUEGLIDE STUDIO</h3>
