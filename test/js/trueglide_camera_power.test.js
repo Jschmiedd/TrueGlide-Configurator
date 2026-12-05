@@ -1,7 +1,13 @@
 // TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
 import { describe, expect, it } from "vitest";
-import { CAMERA_CONTROLS, cameraPowerCommand, parsePinio, pinioConflict } from "../../src/js/trueglide/camera_power";
+import {
+    CAMERA_CONTROLS,
+    cameraPowerCommand,
+    cameraPreselect,
+    parsePinio,
+    pinioConflict,
+} from "../../src/js/trueglide/camera_power";
 
 // CLI replies as printed by the firmware (cli.c: arrays joined by ",", "resource %s %d %c%02d")
 const veloxF7Se = [
@@ -50,5 +56,21 @@ describe("TrueGlide camera power (PINIO)", () => {
         expect(pinioConflict(vtx, 40)).toBe("VTX PIT MODE");
         expect(pinioConflict(free, 40)).toBe(null);
         expect(pinioConflict({ ...free, box: 40, use: "USER1" }, 40)).toBe(null);
+    });
+    it("preselects an output already on ARM (essai TG-2612-E2, SpeedyBee F405 Mini : PINIO1 → ARM)", () => {
+        const { outputs } = parsePinio(["pinio_box = 0,255,255,255", "resource PINIO 1 B11"]);
+        expect(outputs).toEqual([{ index: 1, pin: "B11", box: 0, use: "ARM" }]);
+        expect(cameraPreselect(outputs)).toEqual({ index: 1, control: 0 });
+    });
+
+    it("preselects a USER output, else the first free one, else nothing", () => {
+        const { outputs } = parsePinio(veloxF7Se);
+        expect(cameraPreselect(outputs).index).toBe(outputs.find((o) => o.use === null).index);
+        expect(cameraPreselect(outputs).control).toBe(40);
+        expect(cameraPreselect([{ index: 3, pin: "C01", box: 42, use: "USER3" }])).toEqual({ index: 3, control: 42 });
+        expect(cameraPreselect([{ index: 1, pin: "C01", box: 39, use: "VTX PIT MODE" }])).toEqual({
+            index: null,
+            control: 40,
+        });
     });
 });

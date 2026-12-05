@@ -64,3 +64,13 @@ export function cameraPowerCommand(boxes, index, controlId) {
 export function pinioConflict(output, controlId) {
     return output.box !== PINIO_NONE && output.box !== controlId ? output.use : null;
 }
+
+// Output and control to show first: an output already driven by a camera control (USER1..4 or ARM),
+// else the first free one. ARM counts too (TG-2612-E2: PINIO1 → ARM left the list empty).
+export function cameraPreselect(outputs) {
+    const isCamera = (box) => CAMERA_CONTROLS.some((c) => c.id === box);
+    const current = outputs.find((o) => isCamera(o.box));
+    const free = outputs.find((o) => o.use === null);
+    const pick = current ?? free ?? null;
+    return { index: pick ? pick.index : null, control: current ? current.box : 40 };
+}

@@ -272,7 +272,9 @@ class Model {
             },
             (progress) => {
                 // Optional: Handle loading progress
-                if (progress.total > 0) {
+                // A compressed (gzip) response gives the compressed size as total while loaded counts the
+                // decompressed bytes (TG-2612-E2: « 505% »): the total is then meaningless, so report bytes only.
+                if (progress.total > 0 && progress.loaded <= progress.total) {
                     const pct = Math.round((progress.loaded / progress.total) * 100);
                     if (pct !== this._lastPct) {
                         // throttle identical values

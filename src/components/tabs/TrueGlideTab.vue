@@ -135,7 +135,13 @@ import {
     ALL_SETTINGS,
     toDisplay,
 } from "@/js/trueglide/settings";
-import { CAMERA_CONTROLS, cameraPowerCommand, parsePinio, pinioConflict } from "@/js/trueglide/camera_power";
+import {
+    CAMERA_CONTROLS,
+    cameraPowerCommand,
+    cameraPreselect,
+    parsePinio,
+    pinioConflict,
+} from "@/js/trueglide/camera_power";
 
 const fcStore = useFlightControllerStore();
 
@@ -264,12 +270,9 @@ async function loadCamera() {
     const pinio = parsePinio(lines);
     camera.boxes = pinio.boxes;
     camera.outputs = pinio.outputs;
-    // preselect an output already switched by a USER mode, else the first free one
-    const current = pinio.outputs.find((o) => o.box >= 40 && o.box <= 43);
-    const free = pinio.outputs.find((o) => o.use === null);
-    const pick = current ?? free ?? null;
-    camera.index = pick ? pick.index : null;
-    camera.control = current ? current.box : 40;
+    const pick = cameraPreselect(pinio.outputs);
+    camera.index = pick.index;
+    camera.control = pick.control;
 }
 
 const cameraOutputItems = computed(() =>
