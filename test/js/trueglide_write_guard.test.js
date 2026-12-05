@@ -39,8 +39,8 @@ describe("write_guard", () => {
         expect(looksLost(diff(), ["###ERROR"])).toBe(true);
     });
     it("nomme le fichier de sauvegarde", () => {
-        expect(backupFileName("Mini Pouce", new Date("2026-11-06T18:30:05Z"))).toBe(
-            "Mini_Pouce_sauvegarde_avant_envoi_2026-11-06-18-30-05.txt",
+        expect(backupFileName("Drone B", new Date("2026-11-06T18:30:05Z"))).toBe(
+            "Drone_B_sauvegarde_avant_envoi_2026-11-06-18-30-05.txt",
         );
     });
 });
@@ -231,11 +231,11 @@ describe("relecture : CLI muet juste après le redémarrage", () => {
             if (n < 3) {
                 throw new Error("CLI pas prêt");
             }
-            return ["craft_name = Mini Pouce"];
+            return ["craft_name = Drone B"];
         };
-        const r = await verifySent(["set craft_name = Mini Pouce"], [], getFn);
+        const r = await verifySent(["set craft_name = Drone B"], [], getFn);
         expect(r).toEqual({ checked: 1, mismatches: [], unchecked: 0 });
-        const r2 = await verifySent(["set craft_name = Mini Pouce"], [], async () => {
+        const r2 = await verifySent(["set craft_name = Drone B"], [], async () => {
             throw new Error("muet");
         });
         expect(r2).toEqual({ checked: 0, mismatches: [], unchecked: 1 });
