@@ -21,7 +21,8 @@
     {
       "titre": "Carte branchée",
       "pages": [
-        { "slug": "tableau-de-bord", "titre": "Tableau de bord", "onglet": "dashboard", "menu": "Tableau de bord", "fichier": "src/components/tabs/TrueGlideDashboardTab.vue", "mode": "sitl" }
+        { "slug": "tableau-de-bord", "titre": "Tableau de bord", "onglet": "dashboard", "menu": "Tableau de bord", "fichier": "src/components/tabs/TrueGlideDashboardTab.vue", "mode": "sitl" },
+        { "slug": "carte-hors-ligne", "titre": "Carte hors ligne" }
       ]
     },
     {

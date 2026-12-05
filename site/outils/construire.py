@@ -41,6 +41,14 @@ GITHUB = [
 HORS_WIKI = {"telecharger", "nouvelles", "developpement"}
 
 
+GUIDES_PDF = [
+    ("TRUEGLIDE_carte_hors_ligne_mode_emploi.pdf", "Carte hors ligne", "Récolter, régler sans la carte, envoyer : 18 étapes en images (document du 7 novembre 2026)."),
+    ("TRUEGLIDE_mise_en_route_depuis_Betaflight.pdf", "Mise en route depuis Betaflight", "Passer un drone de Betaflight à TRUEGLIDE : sauvegarde, flash, recopie du matériel, vérifications (document du 7 novembre 2026)."),
+    ("TRUEGLIDE_STUDIO_mode_emploi.pdf", "Studio", "Régler un drone avec TRUEGLIDE STUDIO, puis avec la carte hors ligne : 21 étapes en images (document du 7 novembre 2026)."),
+    ("TRUEGLIDE_plan_de_vol_mode_emploi.pdf", "Plan de vol", "Préparer une mission avec points de passage dans l'onglet Plan de vol (document du 7 novembre 2026)."),
+]
+
+
 def entete(prefixe, courant):
     """En-tête commun à tout le site (accueil et documentation) ; prefixe = chemin vers la racine ("" ou "../").
     courant : "accueil", "wiki", ou le slug d'une page du menu (telecharger, nouvelles, developpement)."""
@@ -204,6 +212,8 @@ def main():
         ]
         if cartes:
             sections.append(f"    <h2>{html.escape(g['titre'])}</h2>\n    <div class=\"cartes\">\n" + "\n".join(cartes) + "\n    </div>")
+    cartes_pdf = "\n".join(f'      <a href="guides/{f}"><b>{html.escape(n)}</b><span>{html.escape(d)}</span></a>' for f, n, d in GUIDES_PDF)
+    sections.append("    <h2>Modes d'emploi en images (PDF)</h2>\n    <div class=\"cartes\">\n" + cartes_pdf + "\n    </div>")
     sommaire = f"""<div class="large doc">
   <aside>
 {menu("index")}
