@@ -2,7 +2,7 @@
 
 Configurateur du firmware **TrueGlide** (Talk True FPV), dérivé du **Betaflight App / Configurator 2026.6.2**
 (GPL v3, fichier `LICENSE`), modifié par TalkTrueFPV depuis octobre 2026 et fourni **sans aucune garantie**. Il
-garde tous les onglets de Betaflight et y ajoute les réglages TrueGlide. Contact : talktruefpv@gmail.com.
+garde tous les onglets de Betaflight et y ajoute les réglages TrueGlide. Contact : signalement GitHub, https://github.com/Jschmiedd/TrueGlide-Configurator/issues.
 
 - Marque TrueGlide : logo, nom, couleurs vert fluo (mode sombre) et vert foncé (mode clair).
 - Compatible avec les firmwares TrueGlide STANDARD et TRUENAV (MSP API 1.48), et avec Betaflight 2025.12 / 2026.6.
@@ -81,9 +81,9 @@ tourne dans un Web Worker. Seulement si la carte récoltée a le même nom, le m
   étalonnages, compteurs de vol.
 - Envoi : comme avant, commandes du CLI une par une, arrêt sans sauvegarde à la première refusée.
 
-Vérifié le 26/10/2026 : vraie carte = firmware F405 Mini sur l'ordinateur avec la configuration KarRmen ; récolte,
+Vérifié le 26/10/2026 : vraie carte = firmware F405 Mini sur l'ordinateur avec la configuration d'un drone d'essai ; récolte,
 préparation en 16 s, nom, ralenti et profil PID changés hors ligne, 2 changements envoyés et relus sur la vraie carte,
 aucune erreur ; 30 onglets ouverts sur la carte simulée sans erreur. Même parcours le 26/10/2026 avec Betaflight
-2025.12.2 (firmware de la vraie carte KarRmen, mêmes options de construction) : préparation en 16 s, 2 changements
+2025.12.2 (firmware de la vraie carte d'essai, mêmes options de construction) : préparation en 16 s, 2 changements
 envoyés et relus, aucune erreur ; carte simulée identique à la vraie (`dump all` : 992 réglages sur 992).
 

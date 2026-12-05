@@ -16,7 +16,7 @@ serial UART1 131073 115200 57600 0 115200
 serial UART3 0 115200 57600 0 115200
 resource MOTOR 1 B06
 set motor_pwm_protocol = DSHOT300
-set craft_name = KarRmen
+set craft_name = DRONE1
 profile 0
 set p_pitch = 58
 set p_roll = 55
@@ -49,8 +49,8 @@ describe("carte simulée : commandes à envoyer (dump all)", () => {
     });
 
     it("un réglage général : la commande seule", () => {
-        const sim = changer(REAL, "set craft_name = KarRmen", "set craft_name = KARRMEN2");
-        expect(dumpDelta(REAL, sim)).toEqual(["set craft_name = KARRMEN2"]);
+        const sim = changer(REAL, "set craft_name = DRONE1", "set craft_name = DRONE2");
+        expect(dumpDelta(REAL, sim)).toEqual(["set craft_name = DRONE2"]);
     });
 
     it("un réglage de profil : le bon profil d'abord, puis le profil actif rétabli", () => {
@@ -100,20 +100,20 @@ describe("carte simulée : commandes à envoyer (dump all)", () => {
             "# restore original profile selection\nprofile 1",
         );
         expect(dumpDelta(REAL, sim)).toEqual(["profile 1"]);
-        const sim2 = changer(sim, "set craft_name = KarRmen", "set craft_name = KARRMEN2");
-        expect(dumpDelta(REAL, sim2)).toEqual(["set craft_name = KARRMEN2", "profile 1"]);
+        const sim2 = changer(sim, "set craft_name = DRONE1", "set craft_name = DRONE2");
+        expect(dumpDelta(REAL, sim2)).toEqual(["set craft_name = DRONE2", "profile 1"]);
     });
 
     it("n'envoie jamais les étalonnages ni les compteurs de vol de la carte simulée", () => {
         const real = changer(
             REAL,
-            "set craft_name = KarRmen",
-            "set craft_name = KarRmen\nset acc_calibration = 12,-3,40,1\nset stats_total_flights = 57",
+            "set craft_name = DRONE1",
+            "set craft_name = DRONE1\nset acc_calibration = 12,-3,40,1\nset stats_total_flights = 57",
         );
         const sim = changer(
             REAL,
-            "set craft_name = KarRmen",
-            "set craft_name = KarRmen\nset acc_calibration = 0,0,0,0\nset stats_total_flights = 0",
+            "set craft_name = DRONE1",
+            "set craft_name = DRONE1\nset acc_calibration = 0,0,0,0\nset stats_total_flights = 0",
         );
         expect(dumpDelta(real, sim)).toEqual([]);
     });

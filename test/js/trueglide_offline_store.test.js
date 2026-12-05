@@ -37,19 +37,19 @@ describe("Cartes hors ligne : jusqu'à 3 dans le navigateur", () => {
     it("garde 3 cartes, la dernière ajoutée devient active", () => {
         const s = memory();
         expect(MAX_BOARDS).toBe(3);
-        addBoard(rec("a", "KarRmen"), s);
-        addBoard(rec("b", "Mini Pouce"), s);
-        addBoard(rec("c", "Black Hornet"), s);
-        expect(listBoards(s).map((b) => b.rec.carte.drone)).toEqual(["KarRmen", "Mini Pouce", "Black Hornet"]);
-        expect(loadBoard(s).carte.drone).toBe("Black Hornet");
+        addBoard(rec("a", "DRONE1"), s);
+        addBoard(rec("b", "Drone B"), s);
+        addBoard(rec("c", "Drone C"), s);
+        expect(listBoards(s).map((b) => b.rec.carte.drone)).toEqual(["DRONE1", "Drone B", "Drone C"]);
+        expect(loadBoard(s).carte.drone).toBe("Drone C");
     });
 
     it("une nouvelle récolte du même drone remplace sa carte (changements préparés compris)", () => {
         const s = memory();
-        addBoard(rec("a", "KarRmen", { writes: [{ code: 1, payload: "00" }] }), s);
-        addBoard(rec("b", "Mini Pouce"), s);
+        addBoard(rec("a", "DRONE1", { writes: [{ code: 1, payload: "00" }] }), s);
+        addBoard(rec("b", "Drone B"), s);
         expect(placeFor("a", s)).toBe(0);
-        addBoard(rec("a", "KarRmen"), s);
+        addBoard(rec("a", "DRONE1"), s);
         expect(listBoards(s)).toHaveLength(2);
         expect(listBoards(s)[0].rec.writes).toEqual([]);
         expect(loadBoard(s).carte.uid).toBe("a");
@@ -67,8 +67,8 @@ describe("Cartes hors ligne : jusqu'à 3 dans le navigateur", () => {
 
     it("la carte active reçoit les écritures ; les autres ne changent pas", () => {
         const s = memory();
-        addBoard(rec("a", "KarRmen"), s);
-        addBoard(rec("b", "Mini Pouce"), s);
+        addBoard(rec("a", "DRONE1"), s);
+        addBoard(rec("b", "Drone B"), s);
         setActiveBoard(0, s);
         const active = loadBoard(s);
         active.writes.push({ code: 2, payload: "01" });
@@ -81,18 +81,18 @@ describe("Cartes hors ligne : jusqu'à 3 dans le navigateur", () => {
 
     it("reprend l'ancienne carte unique gardée avant cette version", () => {
         const s = memory();
-        s.setItem("trueglide-carte-hors-ligne", JSON.stringify(rec("a", "KarRmen")));
+        s.setItem("trueglide-carte-hors-ligne", JSON.stringify(rec("a", "DRONE1")));
         expect(loadBoard(s).carte.uid).toBe("a");
-        addBoard(rec("b", "Mini Pouce"), s);
+        addBoard(rec("b", "Drone B"), s);
         expect(listBoards(s)).toHaveLength(2);
         expect(s.getItem("trueglide-carte-hors-ligne")).toBe(null);
     });
 
     it("nom affiché : nom du drone puis carte ; sinon le nom lu dans la récolte", () => {
-        expect(boardLabel(rec("a", "KarRmen"))).toBe("KarRmen (SPEEDYBEEF405MINI)");
+        expect(boardLabel(rec("a", "DRONE1"))).toBe("DRONE1 (SPEEDYBEEF405MINI)");
         // MSP2_GET_TEXT type 2 : « 02, longueur, texte »
-        const old = rec("a", undefined, { msp: { "12294:02": "02074b6172526d656e" } });
-        expect(boardLabel(old)).toBe("KarRmen (SPEEDYBEEF405MINI)");
+        const old = rec("a", undefined, { msp: { "12294:02": "020644524f4e4531" } });
+        expect(boardLabel(old)).toBe("DRONE1 (SPEEDYBEEF405MINI)");
         expect(boardLabel(rec("a", ""))).toBe("SPEEDYBEEF405MINI");
     });
 });
