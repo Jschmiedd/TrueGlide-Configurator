@@ -31,6 +31,12 @@ describe("API trop récente : lecture seule", () => {
         expect(guard(MSPCodes.MSP_SET_REBOOT)).toBe(null);
     });
 
+    it("connexion : l'horloge et l'interdiction d'armer passent (essai TG-2612-E3, connexion bloquée)", () => {
+        const guard = makeWriteGuard(MSPCodes);
+        expect(guard(MSPCodes.MSP_SET_RTC)).toBe(null);
+        expect(guard(MSPCodes.MSP_ARMING_DISABLE)).toBe(null);
+    });
+
     it("écritures sans « SET » dans le nom : bloquées aussi (audit du 05/12/2026)", () => {
         const guard = makeWriteGuard(MSPCodes);
         for (const name of [
@@ -78,8 +84,44 @@ describe("API trop récente : lecture seule", () => {
         expect(sent).toHaveLength(0);
         MSP.send_message(MSPCodes.MSP_STATUS_EX, false);
         expect(sent.length).toBeGreaterThan(0);
+        // séquence de connexion : MSP_SET_RTC part, son rappel (finishOpen) viendra avec la réponse
+        const before = sent.length;
+        MSP.send_message(MSPCodes.MSP_SET_RTC, [0, 0, 0, 0, 0, 0], false, () => {});
+        expect(sent.length).toBe(before + 1);
+        expect(warned).toEqual(["MSP_SET_CF_SERIAL_CONFIG", "MSP_EEPROM_WRITE"]);
         MSP.writeGuard = null;
         MSP.callbacks_cleanup?.();
+        vi.doUnmock("../../src/js/serial.js");
+    });
+});
+
+// Essai TG-2612-E3 (05/12/2026) : connexion d'une carte à l'API 1.49 avec la garde active. Même chaîne que
+// serial_backend.js (setArmingEnabled → setRtc → finishOpen) ; la carte répond à chaque requête envoyée.
+describe("connexion avec la garde active (API 1.49)", () => {
+    it("va jusqu'à finishOpen", { timeout: 60000 }, async () => {
+        vi.resetModules();
+        const sent = [];
+        vi.doMock("../../src/js/serial.js", () => ({
+            serial: { connected: true, send: (data, cb) => (sent.push(data), cb?.({ bytesSent: data.byteLength })) },
+        }));
+        const { default: MSP } = await import("../../src/js/msp.js");
+        const { mspHelper } = await import("../../src/js/msp/MSPHelper.js");
+        const { default: FC } = await import("../../src/js/fc.js");
+        FC.CONFIG.armingDisabled = false;
+        MSP.writeGuard = makeWriteGuard(MSPCodes);
+        const finishOpen = vi.fn();
+        const setRtc = () =>
+            MSP.send_message(MSPCodes.MSP_SET_RTC, mspHelper.crunch(MSPCodes.MSP_SET_RTC), false, finishOpen);
+        mspHelper.setArmingEnabled(false, false, setRtc);
+        // réponse de la carte à chaque requête en attente, dans l'ordre
+        for (let i = 0; i < 5 && MSP.callbacks.length > 0; i++) {
+            const pending = MSP.callbacks.shift();
+            clearTimeout(pending.timer);
+            pending.callback?.();
+        }
+        expect(sent).toHaveLength(2);
+        expect(finishOpen).toHaveBeenCalledTimes(1);
+        MSP.writeGuard = null;
         vi.doUnmock("../../src/js/serial.js");
     });
 });

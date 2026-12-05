@@ -22,8 +22,12 @@ export const EXTRA_WRITE_NAMES = [
     "MSP2_BETAFLIGHT_BIND",
     "MSP_DISPLAYPORT",
 ];
-// toujours permis : redémarrer la carte (vers le bootloader pour la flasher)
-export const ALWAYS_ALLOWED = ["MSP_SET_REBOOT"];
+// toujours permis (essai TG-2612-E3, 05/12/2026 : MSP_SET_RTC bloqué arrêtait la connexion avant finishOpen) :
+export const ALWAYS_ALLOWED = [
+    "MSP_SET_REBOOT", // redémarrage (vers le bootloader pour flasher un autre firmware), rien d'enregistré
+    "MSP_SET_RTC", // heure de la carte, en mémoire vive seulement, rien d'enregistré
+    "MSP_ARMING_DISABLE", // ne fait qu'interdire l'armement pendant la connexion, en mémoire vive
+];
 // lectures (ne changent rien sur la carte ; MSP_CALCULATE_* et MSP_VALIDATE_* calculent sans enregistrer)
 export const READ_NAMES = [
     "MSP_API_VERSION",
@@ -65,7 +69,6 @@ export const READ_NAMES = [
     "MSP_FILTER_CONFIG",
     "MSP_PID_ADVANCED",
     "MSP_SENSOR_CONFIG",
-    "MSP_ARMING_DISABLE",
     "MSP_STATUS",
     "MSP_RAW_IMU",
     "MSP_SERVO",
