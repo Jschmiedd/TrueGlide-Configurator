@@ -561,6 +561,15 @@
     "tfFlasherContentTitle": {
         "message": "File refused"
     },
+    "tfApiTooNew": {
+        "message": "Warning: this board uses MSP API $1 (Betaflight 2026.12 or newer), newer than this app knows ($2). Some pages may show wrong values (for example every port « Disabled »). To protect the board, the tabs write nothing: read only. Warning: the CLI tab stays active, a typed command (set, save) is sent at your own risk. Flashing another firmware is still possible."
+    },
+    "tfFlasherFlashNotDone": {
+        "message": "Flash not done: it stopped on an error. The board may not be programmed: do not fly it. Flash again."
+    },
+    "tfFlasherNoDfuDevice": {
+        "message": "Nothing was flashed: no board in DFU mode was found or selected. Plug the board in over USB, then try again."
+    },
     "tfFlasherContentRefused": {
         "message": "The content of this file is not a firmware for {{fileBoard}}, although its name says so (renamed file?). Flashing refused: use your board's file."
     },

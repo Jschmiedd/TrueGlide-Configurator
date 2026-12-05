@@ -564,6 +564,15 @@
     "tfFlasherContentTitle": {
         "message": "Fichier refusé"
     },
+    "tfApiTooNew": {
+        "message": "Attention : cette carte utilise l'API MSP $1 (Betaflight 2026.12 ou plus récent), plus récente que celle que ce logiciel connaît ($2). Certaines pages peuvent s'afficher faux (par exemple tous les ports « Désactivé »). Pour protéger la carte, les onglets n'écrivent rien : lecture seule. Attention : l'onglet CLI reste actif, une commande tapée (set, save) est envoyée à vos risques. Le flash d'un autre firmware reste possible."
+    },
+    "tfFlasherFlashNotDone": {
+        "message": "Flash non fait : il s'est arrêté sur une erreur. La carte n'a peut-être pas été programmée : ne la faites pas voler. Recommencez le flash."
+    },
+    "tfFlasherNoDfuDevice": {
+        "message": "Rien n'a été flashé : aucune carte en mode DFU n'a été trouvée ou choisie. Branchez la carte en USB, puis recommencez."
+    },
     "tfFlasherContentRefused": {
         "message": "Le contenu de ce fichier n'est pas un firmware pour {{fileBoard}}, alors que son nom le dit (fichier renommé ?). Flash refusé : prenez le fichier de votre carte."
     },
