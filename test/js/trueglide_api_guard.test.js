@@ -3,7 +3,14 @@
 // Carte à l'API MSP plus récente que ce logiciel (Betaflight 2026.12, API 1.49) : lecture seule (essai TG-2612-E1).
 import { describe, expect, it, vi } from "vitest";
 import MSPCodes from "../../src/js/msp/MSPCodes.js";
-import { apiTooNew, makeWriteGuard } from "../../src/js/trueglide/api_guard.js";
+import {
+    ALWAYS_ALLOWED,
+    NOT_CODES,
+    READ_NAMES,
+    apiTooNew,
+    isBlockedWriteName,
+    makeWriteGuard,
+} from "../../src/js/trueglide/api_guard.js";
 
 describe("API trop récente : lecture seule", () => {
     it("1.49 est trop récent pour un logiciel qui connaît 1.48 ; 1.48 et 1.47 ne le sont pas", () => {
@@ -22,6 +29,36 @@ describe("API trop récente : lecture seule", () => {
         expect(guard(MSPCodes.MSP_CF_SERIAL_CONFIG)).toBe(null);
         expect(guard(MSPCodes.MSP_STATUS_EX)).toBe(null);
         expect(guard(MSPCodes.MSP_SET_REBOOT)).toBe(null);
+    });
+
+    it("écritures sans « SET » dans le nom : bloquées aussi (audit du 05/12/2026)", () => {
+        const guard = makeWriteGuard(MSPCodes);
+        for (const name of [
+            "MSP_RESET_CONF",
+            "MSP2_SEND_DSHOT_COMMAND",
+            "MSP_ACC_CALIBRATION",
+            "MSP_MAG_CALIBRATION",
+            "MSP_DATAFLASH_ERASE",
+            "MSP_OSD_CHAR_WRITE",
+            "MSP2_BETAFLIGHT_BIND",
+        ]) {
+            expect(guard(MSPCodes[name])).toBe(name);
+        }
+    });
+
+    it("chaque code de MSPCodes est classé : lecture, écriture bloquée, redémarrage permis, ou pas un code", () => {
+        const unclassified = Object.keys(MSPCodes).filter(
+            (name) =>
+                !READ_NAMES.includes(name) &&
+                !isBlockedWriteName(name) &&
+                !ALWAYS_ALLOWED.includes(name) &&
+                !NOT_CODES.includes(name),
+        );
+        expect(unclassified).toEqual([]);
+        // aucune lecture déclarée n'est en même temps une écriture
+        expect(READ_NAMES.filter(isBlockedWriteName)).toEqual([]);
+        // chaque lecture déclarée existe encore
+        expect(READ_NAMES.filter((n) => !(n in MSPCodes))).toEqual([]);
     });
 
     it("MSP : une écriture refusée n'est pas envoyée et l'écran est averti ; une lecture part", async () => {
