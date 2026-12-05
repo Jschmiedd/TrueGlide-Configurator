@@ -11264,5 +11264,14 @@
     },
     "trueglideFlashNotDone": {
         "message": "Flash non fait : la carte n'a pas été trouvée en mode flash (DFU). Rien n'a été écrit. Fermez les autres onglets du logiciel, connectez la carte, puis recommencez."
+    },
+    "trueglidePortsViewTable": {
+        "message": "Tableau"
+    },
+    "trueglidePortsViewTiles": {
+        "message": "Tuiles"
+    },
+    "trueglidePortsColumnPort": {
+        "message": "Port"
     }
 }

@@ -11003,5 +11003,14 @@
     },
     "trueglideFlashNotDone": {
         "message": "Flash not done: the board was not found in flash mode (DFU). Nothing was written. Close the other tabs of the app, connect the board, then try again."
+    },
+    "trueglidePortsViewTable": {
+        "message": "Table"
+    },
+    "trueglidePortsViewTiles": {
+        "message": "Tiles"
+    },
+    "trueglidePortsColumnPort": {
+        "message": "Port"
     }
 }
