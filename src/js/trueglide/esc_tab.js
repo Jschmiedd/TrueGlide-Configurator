@@ -4,11 +4,11 @@
 // version figée, sans fusionner le code. Une seule connexion USB à la fois : le Configurator se déconnecte de la carte
 // en entrant dans l'onglet, et demande à l'onglet de libérer le port avant d'en sortir (refusé pendant un flash).
 
-// Version figée de la page de TrueGlide ESC Configurator (dépôt Jschmiedd/TrueGlide-ESC-Configurator) : v34
-// (0.33.0-dev · 739d256 ; nouvelle adresse, versions précédentes laissées telles quelles). Comme la v33, plus : mode hors
-// ligne (fichier de réglages), aperçu des changements et relecture de chaque ESC écrit. Validée au banc (TGE-V34) ;
-// /test/ et /app/ en v34 depuis le 22/11.
-export const ESC_TAB_URL = "https://jschmiedd.github.io/TrueGlide-ESC-Configurator/onglet/v34/";
+// Version figée de la page de TrueGlide ESC Configurator (dépôt Jschmiedd/TrueGlide-ESC-Configurator) : v41
+// (e3390c0 ; nouvelle adresse, versions précédentes laissées telles quelles). Comme la v37, plus : v38 liste des drones
+// « Régler hors ligne », v39 heure locale et ligne batterie, v40 carré fixé en haut à gauche, v41 date de la question de
+// restauration en heure locale. Validée au banc sur un ESC AM32 (TGE-AM32-H7, 07/12/2026) : /test/ et /app/.
+export const ESC_TAB_URL = "https://jschmiedd.github.io/TrueGlide-ESC-Configurator/onglet/v41/";
 export const ESC_TAB_ORIGIN = new URL(ESC_TAB_URL).origin;
 
 const RELEASE_TIMEOUT_MS = 3000;
