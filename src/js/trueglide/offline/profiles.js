@@ -2,7 +2,8 @@
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
 // TrueGlide (29/11/2026) : profils PID et rates en carte hors ligne. La récolte lit « dump all », qui contient les
 // valeurs de chaque profil : le CLI hors ligne peut donc changer de profil (« profile N », « rateprofile N »), régler
-// ce profil, et l'envoi remet à la fin le profil actif de la carte récoltée.
+// ce profil. TrueGlide (08/12/2026, essai BLACK HORNET V1) : à l'envoi, comme dans le CLI de la vraie carte, le dernier
+// profil choisi de chaque sorte reste actif (un diff all collé finit par ses profils actifs : ils sont gardés).
 
 // TrueGlide (02/12/2026) : profils batterie aussi (firmware TRUEGLIDE ; Betaflight n'en a pas)
 const SWITCH = /^(profile|rateprofile|battery_profile)\s+(\d+)$/i;
@@ -131,7 +132,7 @@ export function profileSwitch(rec, command) {
         kind,
         reply: [
             `# ${kind} ${n}`,
-            `# (carte hors ligne : les réglages suivants vont dans le ${KIND_LABEL[kind]} ${n} ; à l'envoi, la carte revient ensuite sur ses profils actifs)`,
+            `# (carte hors ligne : les réglages suivants vont dans le ${KIND_LABEL[kind]} ${n} ; à l'envoi, le dernier profil choisi reste actif, comme sur la carte)`,
         ],
     };
 }
@@ -183,24 +184,19 @@ export function profileGet(rec, command) {
     return [`${name} = ${value}`, `# (${KIND_LABEL[kind]} ${current[kind]}, d'après la récolte)`];
 }
 
-// Lignes à ajouter à la fin d'un envoi qui change de profil : retour aux profils actifs de la carte récoltée.
-export function restoreCommands(rec, writes) {
-    const used = new Set();
+// Profils actifs de la vraie carte après l'envoi de ces écritures : la dernière sélection de chaque sorte, comme le CLI
+// de la carte ({} si les écritures ne changent pas de profil).
+export function finalProfiles(writes) {
+    const out = {};
     for (const w of writes ?? []) {
-        const m = String(w.cli ?? "")
+        const m = String(typeof w === "string" ? w : (w?.cli ?? ""))
             .trim()
             .match(SWITCH);
         if (m) {
-            used.add(m[1].toLowerCase());
+            out[m[1].toLowerCase()] = Number(m[2]);
         }
     }
-    const active = harvestedProfiles(rec);
-    if (!used.size || !active) {
-        return [];
-    }
-    return ["profile", "rateprofile", "battery_profile"]
-        .filter((k) => used.has(k) && Number.isInteger(active[k]))
-        .map((k) => ({ cli: `${k} ${active[k]}` }));
+    return out;
 }
 
 // TrueGlide (04/12/2026, essai TG-HL-PROFILS, défaut D1) : noms des réglages que la carte récoltée connaît (« set nom = »

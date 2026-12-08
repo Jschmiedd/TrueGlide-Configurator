@@ -4,8 +4,26 @@
 //  - carte simulée : les commandes du CLI (écart entre les « dump all ») ;
 //  - carte hors ligne qui rejoue la récolte : les écritures MSP, par leur nom.
 
+import { finalProfiles } from "./profiles.js";
+
 const MAX_LIGNES = 40;
-const PROFIL = /^(profile|rateprofile|battery_profile)\s+(\d+)$/;
+
+// Profils actifs qui changent après l'envoi (numérotés à partir de 1 comme dans le logiciel), sinon null.
+function profileChanges(rec, fin) {
+    const avant = rec?.carte ?? {};
+    const change = (n, old) => Number.isInteger(n) && Number.isInteger(old) && n !== old;
+    const pid = change(fin.profile, avant.profil);
+    const rates = change(fin.rateprofile, avant.profilRate);
+    const batterie = change(fin.battery_profile, avant.profilBatterie);
+    if (!pid && !rates && !batterie) {
+        return null;
+    }
+    return {
+        pid: pid ? fin.profile + 1 : null,
+        rates: rates ? fin.rateprofile + 1 : null,
+        batterie: batterie ? fin.battery_profile + 1 : null,
+    };
+}
 
 /**
  * @returns {{ lignes: string[], reste: number, profils: { pid: number|null, rates: number|null, batterie: number|null } | null }}
@@ -18,37 +36,12 @@ export function describePrepared(rec, MSPCodes) {
     let profils = null;
     if (commandes.length) {
         tout = [...commandes];
-        // profil actif à la fin : la dernière sélection de chaque sorte
-        let pid = null;
-        let rates = null;
-        let batterie = null;
-        for (const c of commandes) {
-            const m = PROFIL.exec(c.trim());
-            if (m) {
-                if (m[1] === "profile") {
-                    pid = Number(m[2]);
-                } else if (m[1] === "rateprofile") {
-                    rates = Number(m[2]);
-                } else if (m[1] === "battery_profile") {
-                    batterie = Number(m[2]);
-                }
-            }
-        }
-        const avant = rec?.carte ?? {};
-        const pidChange = pid !== null && Number.isInteger(avant.profil) && pid !== avant.profil;
-        const ratesChange = rates !== null && Number.isInteger(avant.profilRate) && rates !== avant.profilRate;
-        const batterieChange =
-            batterie !== null && Number.isInteger(avant.profilBatterie) && batterie !== avant.profilBatterie;
-        if (pidChange || ratesChange || batterieChange) {
-            profils = {
-                pid: pidChange ? pid + 1 : null,
-                rates: ratesChange ? rates + 1 : null,
-                batterie: batterieChange ? batterie + 1 : null,
-            };
-        }
+        profils = profileChanges(rec, finalProfiles(commandes));
     } else {
         const noms = Object.fromEntries(Object.entries(MSPCodes ?? {}).map(([k, v]) => [v, k]));
         tout = (rec?.writes ?? []).map((w) => (w.cli !== undefined ? w.cli : (noms[w.code] ?? `MSP ${w.code}`)));
+        // TrueGlide (08/12/2026) : les profils choisis hors ligne restent actifs à l'envoi ; on l'annonce aussi ici
+        profils = profileChanges(rec, finalProfiles(rec?.writes));
     }
     return { lignes: tout.slice(0, MAX_LIGNES), reste: Math.max(0, tout.length - MAX_LIGNES), profils };
 }

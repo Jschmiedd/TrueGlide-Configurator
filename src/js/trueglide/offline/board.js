@@ -144,7 +144,8 @@ export class OfflineBoard {
             this.rawLine.push(o);
             return null;
         }
-        const line = String.fromCharCode(...this.rawLine).trim();
+        // TrueGlide (08/12/2026, essai BLACK HORNET V1) : octets UTF-8 décodés comme tels (avant : « é » devenait « Ã© »)
+        const line = new TextDecoder().decode(Uint8Array.from(this.rawLine)).trim();
         this.rawLine = [];
         if (/^exit$/i.test(line)) {
             this.rawCli = false;
@@ -234,6 +235,11 @@ export class OfflineBoard {
 
     cli(command) {
         const c = command.trim();
+        // TrueGlide (08/12/2026, essai BLACK HORNET V1) : commentaire ou ligne vide d'un diff all collé, ignorés sans
+        // réponse comme sur la carte (avant : « pas de réponse récoltée » après chaque commentaire)
+        if (!c || c.startsWith("#")) {
+            return [];
+        }
         // réglage d'un autre profil que l'actif : valeur du dump all récolté et des réglages gardés pour ce profil
         const fromProfile = profileGet(this.rec, c);
         if (fromProfile) {

@@ -31,6 +31,15 @@ describe("question avant l'envoi des changements préparés", () => {
         expect(describePrepared(rec, MSPCodes).lignes).toEqual(["MSP_SET_PID", "MSP_EEPROM_WRITE", "set x = 1"]);
     });
 
+    // essai BLACK HORNET V1 (08/12/2026) : diff all collé hors ligne, profils actifs choisis à la fin
+    it("carte qui rejoue la récolte : profils choisis à la fin du diff all annoncés", () => {
+        const rec = {
+            carte: { profil: 0, profilRate: 0, profilBatterie: 0 },
+            writes: [{ cli: "profile 0" }, { cli: "set p_roll = 40" }, { cli: "rateprofile 1" }, { cli: "profile 2" }, { cli: "rateprofile 3" }, { cli: "battery_profile 0" }],
+        };
+        expect(describePrepared(rec, MSPCodes).profils).toEqual({ pid: 3, rates: 4, batterie: null });
+    });
+
     it("liste longue coupée, avec le nombre restant", () => {
         const rec = { simulee: { commandes: Array.from({ length: 45 }, (_, i) => `set a${i} = 1`) } };
         const d = describePrepared(rec, MSPCodes);

@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import MSPCodes from "../../src/js/msp/MSPCodes.js";
 import { OfflineBoard, emptyRecording, writeCodes } from "../../src/js/trueglide/offline/board.js";
-import { restoreCommands } from "../../src/js/trueglide/offline/profiles.js";
+import { finalProfiles } from "../../src/js/trueglide/offline/profiles.js";
 import { verifySent } from "../../src/js/trueglide/write_guard.js";
 
 function recording({ withProfiles = true } = {}) {
@@ -81,15 +81,20 @@ describe("Carte hors ligne : réglages de chaque profil", () => {
         expect(old.writes).toEqual([]);
     });
 
-    it("l'envoi remet la carte sur ses profils actifs à la fin", () => {
+    // essai BLACK HORNET V1 (08/12/2026) : un diff all collé finit par ses profils actifs ; ils doivent le rester
+    it("à l'envoi, le dernier profil choisi de chaque sorte reste actif, comme dans le CLI de la carte", () => {
         const rec = recording();
         const b = board(rec);
         b.cli("profile 3");
         b.cli("set p_roll = 55");
         b.cli("rateprofile 0");
         b.cli("set roll_rc_rate = 150");
-        expect(restoreCommands(rec, rec.writes).map((w) => w.cli)).toEqual(["profile 1", "rateprofile 2"]);
-        expect(restoreCommands(recording(), [])).toEqual([]);
+        b.cli("profile 2");
+        expect(b.cli("profile 2").join("\n")).toContain("le dernier profil choisi reste actif");
+        expect(finalProfiles(rec.writes)).toEqual({ profile: 2, rateprofile: 0 });
+        // rien n'est ajouté à la fin de l'envoi
+        expect(rec.writes.at(-1)).toEqual({ cli: "profile 2" });
+        expect(finalProfiles([])).toEqual({});
     });
 
     it("la relecture après l'envoi retrouve le réglage dans la section de son profil", async () => {
@@ -151,8 +156,8 @@ describe("Carte hors ligne : dump all dans l'ordre réel du firmware (simulateur
         const b = board(rec);
         b.cli("profile 5");
         b.cli("set p_roll = 77");
-        const commands = [...rec.writes, ...restoreCommands(rec, rec.writes)].map((w) => w.cli);
-        expect(commands).toEqual(["profile 5", "set p_roll = 77", "profile 0"]);
+        const commands = rec.writes.map((w) => w.cli);
+        expect(commands).toEqual(["profile 5", "set p_roll = 77"]);
         // le firmware écrit « p_roll = 77 » dans la section profile 5 du diff relu
         const at = dump.indexOf("profile 5");
         const after = dump.map((l, i) =>
@@ -163,5 +168,29 @@ describe("Carte hors ligne : dump all dans l'ordre réel du firmware (simulateur
             mismatches: [],
             unchecked: 0,
         });
+    });
+});
+
+// essai BLACK HORNET V1 (08/12/2026) : diff all collé dans l'onglet CLI hors ligne
+describe("CLI hors ligne : texte collé", () => {
+    const type = (b, text) => {
+        const out = b.handle(new TextEncoder().encode(text)).replies;
+        return out.map((r) => Array.from(r, (o) => String.fromCharCode(o)).join("")).join("");
+    };
+
+    it("commentaires et lignes vides ignorés, sans réponse", () => {
+        const b = board(recording());
+        type(b, "#");
+        expect(type(b, "# ports : récepteur ELRS sur UART1\n")).toBe("\r\n# ");
+        expect(type(b, "\n")).toBe("\r\n# ");
+        expect(b.cli("# nom")).toEqual([]);
+    });
+
+    it("accents lus en UTF-8 (« é » ne devient plus « Ã© »)", () => {
+        const b = board(recording());
+        type(b, "#");
+        const reply = type(b, "bonjour été\n");
+        expect(reply).toContain("bonjour été");
+        expect(reply).not.toContain("Ã");
     });
 });

@@ -9,7 +9,7 @@ import MSPCodes from "../../src/js/msp/MSPCodes.js";
 import { OfflineBoard, emptyRecording, key, writeCodes } from "../../src/js/trueglide/offline/board.js";
 import { FrameReader, hex } from "../../src/js/trueglide/offline/frames.js";
 import { harvestProfiles, profileKeys } from "../../src/js/trueglide/offline/profile_harvest.js";
-import { restoreCommands } from "../../src/js/trueglide/offline/profiles.js";
+import { finalProfiles } from "../../src/js/trueglide/offline/profiles.js";
 import { forbiddenWrite } from "../../src/js/trueglide/offline/safety.js";
 import { boardIdentity, sameBoard } from "../../src/js/trueglide/offline/identity.js";
 import { describePrepared } from "../../src/js/trueglide/offline/describe.js";
@@ -134,9 +134,8 @@ describe("Carte hors ligne : profils batterie", () => {
             C.MSP_SET_BATTERY_CONFIG,
             "battery_profile 0",
         ]);
-        const all = [...rec.writes, ...restoreCommands(rec, rec.writes)];
-        expect(forbiddenWrite(all, MSPCodes)).toBeFalsy();
-        expect(all.at(-1)).toEqual({ cli: "battery_profile 0" });
+        expect(forbiddenWrite(rec.writes, MSPCodes)).toBeFalsy();
+        expect(finalProfiles(rec.writes)).toEqual({ battery_profile: 0 });
     });
 
     it("nom du profil batterie (texte 11) gardé par profil", () => {
@@ -159,7 +158,8 @@ describe("Carte hors ligne : profils batterie", () => {
         b.cli("set bat_capacity = 900");
         expect(b.cli("get bat_capacity")[0]).toBe("bat_capacity = 900");
         expect(b.cli("battery_profile 3").join("\n")).toContain("profil inexistant (0 à 2)");
-        expect(restoreCommands(rec, rec.writes)).toEqual([{ cli: "battery_profile 0" }]);
+        // le profil batterie 2 reste actif à l'envoi (dernier choisi)
+        expect(finalProfiles(rec.writes)).toEqual({ battery_profile: 2 });
     });
 
     it("firmware sans profils batterie (Betaflight) : refusé, rien de gardé", () => {

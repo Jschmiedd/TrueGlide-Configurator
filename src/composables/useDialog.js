@@ -1,4 +1,5 @@
 import { useDialogStore } from "@/stores/dialog";
+import { i18n } from "@/js/localization";
 
 export function useDialog() {
     const store = useDialogStore();
@@ -9,8 +10,9 @@ export function useDialog() {
             {
                 title,
                 text,
-                yesText: options.yesText || "Yes",
-                noText: options.noText || "No",
+                // TrueGlide (08/12/2026) : « Oui » / « Non » traduits (avant : « Yes » / « No » en dur, vus après un flash)
+                yesText: options.yesText || i18n.getMessage("yes"),
+                noText: options.noText || i18n.getMessage("no"),
                 ...options,
             },
             {
