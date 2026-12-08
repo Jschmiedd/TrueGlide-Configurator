@@ -6,7 +6,7 @@ import MSPCodes from "../../src/js/msp/MSPCodes";
 import { OfflineBoard, emptyRecording, key, writeCodes } from "../../src/js/trueglide/offline/board.js";
 import { FrameReader, hex } from "../../src/js/trueglide/offline/frames.js";
 import { harvestProfiles, profileKeys } from "../../src/js/trueglide/offline/profile_harvest.js";
-import { restoreCommands } from "../../src/js/trueglide/offline/profiles.js";
+import { finalProfiles } from "../../src/js/trueglide/offline/profiles.js";
 import { forbiddenWrite } from "../../src/js/trueglide/offline/safety.js";
 
 const C = MSPCodes;
@@ -72,10 +72,10 @@ describe("Carte hors ligne : profils dans l'onglet Réglages de PID", () => {
         ask(b, C.MSP_SELECT_SETTING, [0]);
         expect(ask(b, C.MSP_PID).payload).toBe(PID_ACTIVE);
         expect(rec.writes.map((w) => w.cli ?? w.code)).toEqual(["profile 2", C.MSP_SET_PID, "profile 0"]);
-        // l'envoi : dans l'ordre, puis retour aux profils actifs ; aucun MSP_SELECT_SETTING (interdit à l'envoi)
-        const all = [...rec.writes, ...restoreCommands(rec, rec.writes)];
-        expect(forbiddenWrite(all, MSPCodes)).toBeFalsy();
-        expect(all.at(-1)).toEqual({ cli: "profile 0" });
+        // l'envoi : dans l'ordre ; le retour au profil 0 dans l'onglet est gardé, il reste actif ; aucun
+        // MSP_SELECT_SETTING (interdit à l'envoi)
+        expect(forbiddenWrite(rec.writes, MSPCodes)).toBeFalsy();
+        expect(finalProfiles(rec.writes)).toEqual({ profile: 0 });
     });
 
     it("refusé : profil inexistant, ou récolte sans les autres profils (ancienne récolte)", () => {

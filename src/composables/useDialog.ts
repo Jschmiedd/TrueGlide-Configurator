@@ -20,6 +20,7 @@
  */
 
 import type { RadioGroupItem, RadioGroupValue } from "@nuxt/ui";
+import { i18n } from "@/js/localization";
 import { useDialogStore, type DialogListeners, type DialogProps, type DialogType } from "@/stores/dialog";
 
 /** A dialog button handler; callers pass null or omit it when the button only closes. */
@@ -77,8 +78,9 @@ export function useDialog() {
             {
                 title,
                 text,
-                yesText: options.yesText || "Yes",
-                noText: options.noText || "No",
+                // TrueGlide (08/12/2026) : « Oui » / « Non » traduits (avant : « Yes » / « No » en dur, vus après un flash)
+                yesText: options.yesText || i18n.getMessage("yes"),
+                noText: options.noText || i18n.getMessage("no"),
                 ...options,
             },
             {
