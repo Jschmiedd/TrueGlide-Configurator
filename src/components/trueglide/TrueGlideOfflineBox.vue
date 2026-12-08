@@ -196,13 +196,13 @@ function sendQuestion() {
     if (d.profils) {
         const parts = [];
         if (d.profils.pid !== null) {
-            parts.push(msg("tfOfflineSendProfilePid", [d.profils.pid]));
+            parts.push(msg("tfOfflineSendProfilePid", [d.profils.pid, d.profils.avant.pid]));
         }
         if (d.profils.rates !== null) {
-            parts.push(msg("tfOfflineSendProfileRates", [d.profils.rates]));
+            parts.push(msg("tfOfflineSendProfileRates", [d.profils.rates, d.profils.avant.rates]));
         }
         if (d.profils.batterie !== null && d.profils.batterie !== undefined) {
-            parts.push(msg("tfOfflineSendProfileBattery", [d.profils.batterie]));
+            parts.push(msg("tfOfflineSendProfileBattery", [d.profils.batterie, d.profils.avant.batterie]));
         }
         text += `\n\n${msg("tfOfflineSendProfiles", [parts.join(", ")])}`;
     }

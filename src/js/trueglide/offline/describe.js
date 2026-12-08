@@ -22,11 +22,13 @@ function profileChanges(rec, fin) {
         pid: pid ? fin.profile + 1 : null,
         rates: rates ? fin.rateprofile + 1 : null,
         batterie: batterie ? fin.battery_profile + 1 : null,
+        // profils actifs de la carte avant l'envoi (récolte), mêmes numéros
+        avant: { pid: avant.profil + 1, rates: avant.profilRate + 1, batterie: avant.profilBatterie + 1 },
     };
 }
 
 /**
- * @returns {{ lignes: string[], reste: number, profils: { pid: number|null, rates: number|null, batterie: number|null } | null }}
+ * @returns {{ lignes: string[], reste: number, profils: { pid: number|null, rates: number|null, batterie: number|null, avant: object } | null }}
  * profils : profils actifs de la vraie carte après l'envoi (numérotés à partir de 1 comme dans le logiciel), quand
  * les commandes en changent ; null sinon.
  */
