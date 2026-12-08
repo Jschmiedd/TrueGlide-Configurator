@@ -29,7 +29,12 @@ describe("question avant l'envoi des changements préparés", () => {
             carte: { profil: 3, profilRate: 3 },
             simulee: { commandes: ["rateprofile 0", "set roll_srate = 55"] },
         };
-        expect(describePrepared(rec, MSPCodes).profils).toEqual({ pid: null, rates: 1, batterie: null });
+        expect(describePrepared(rec, MSPCodes).profils).toMatchObject({
+            pid: null,
+            rates: 1,
+            batterie: null,
+            avant: { pid: 4, rates: 4 },
+        });
     });
 
     it("réglage d'un autre profil puis retour au profil actif : pas d'alerte", () => {
@@ -56,9 +61,21 @@ describe("question avant l'envoi des changements préparés", () => {
     it("carte qui rejoue la récolte : profils choisis à la fin du diff all annoncés", () => {
         const rec = {
             carte: { profil: 0, profilRate: 0, profilBatterie: 0 },
-            writes: [{ cli: "profile 0" }, { cli: "set p_roll = 40" }, { cli: "rateprofile 1" }, { cli: "profile 2" }, { cli: "rateprofile 3" }, { cli: "battery_profile 0" }],
+            writes: [
+                { cli: "profile 0" },
+                { cli: "set p_roll = 40" },
+                { cli: "rateprofile 1" },
+                { cli: "profile 2" },
+                { cli: "rateprofile 3" },
+                { cli: "battery_profile 0" },
+            ],
         };
-        expect(describePrepared(rec, MSPCodes).profils).toEqual({ pid: 3, rates: 4, batterie: null });
+        expect(describePrepared(rec, MSPCodes).profils).toEqual({
+            pid: 3,
+            rates: 4,
+            batterie: null,
+            avant: { pid: 1, rates: 1, batterie: 1 },
+        });
     });
 
     it("liste longue coupée, avec le nombre restant", () => {

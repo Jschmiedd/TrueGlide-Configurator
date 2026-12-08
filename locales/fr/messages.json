@@ -10158,16 +10158,16 @@
         "message": "… et $1 autre(s)."
     },
     "tfOfflineSendProfilePid": {
-        "message": "profil PID $1"
+        "message": "profil PID actif après l'envoi : $1 (avant : $2)"
     },
     "tfOfflineSendProfileRates": {
-        "message": "profil de rates $1"
+        "message": "profil de rates actif après l'envoi : $1 (avant : $2)"
     },
     "tfOfflineSendProfileBattery": {
-        "message": "profil batterie $1"
+        "message": "profil batterie actif après l'envoi : $1 (avant : $2)"
     },
     "tfOfflineSendProfiles": {
-        "message": "Attention : après l'envoi, la vraie carte sera sur le $1 (choisi hors ligne). Annuler pour revenir au bon profil hors ligne, puis enregistrer."
+        "message": "Attention, les profils actifs de la vraie carte vont changer : $1. C'est le dernier profil choisi hors ligne (fin du fichier collé, ou onglet). Annuler pour choisir un autre profil hors ligne."
     },
     "tfMotorsBenchLimit": {
         "message": "Limite au banc (30 % des gaz)"

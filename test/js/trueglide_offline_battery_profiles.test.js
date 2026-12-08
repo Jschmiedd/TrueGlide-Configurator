@@ -242,7 +242,7 @@ describe("Récolte et envoi : profils batterie", () => {
             { carte: { profil: 0, profilRate: 0, profilBatterie: 0 }, simulee: { commandes: ["battery_profile 2"] } },
             MSPCodes,
         );
-        expect(d.profils).toEqual({ pid: null, rates: null, batterie: 3 });
+        expect(d.profils).toEqual({ pid: null, rates: null, batterie: 3, avant: { pid: 1, rates: 1, batterie: 1 } });
     });
 });
 
