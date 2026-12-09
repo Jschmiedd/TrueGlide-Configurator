@@ -8,7 +8,15 @@
 import { isSettingCommand } from "../cli_safety.js";
 import { FrameReader, encodeCli, encodeResponse, fromHex, hex } from "./frames.js";
 import { applyCliSet, applyWrite } from "./writes.js";
-import { knownSettings, profileGet, profileSwitch, setName, setOutsideActive } from "./profiles.js";
+import {
+    currentProfiles,
+    harvestedProfiles,
+    knownSettings,
+    profileGet,
+    profileSwitch,
+    setName,
+    setOutsideActive,
+} from "./profiles.js";
 import { applyToViewedProfile, profileResponse, selectProfile, shareCommonBytes } from "./profile_harvest.js";
 
 export const FORMAT = "trueglide-carte";
@@ -260,8 +268,21 @@ export class OfflineBoard {
             }
             return sw.reply;
         }
-        if (!c || CLI_READ.test(c)) {
-            return [`# ${c}`, "# (carte hors ligne : pas de réponse récoltée pour cette commande)"];
+        // TrueGlide (09/12/2026, essai BLACK HORNET V1) : « profile » seul, hors ligne : le profil qui sera actif après
+        // l'envoi (dernier choisi), et celui de la récolte
+        const ask = c.match(/^(profile|rateprofile|battery_profile)$/i);
+        if (ask) {
+            const kind = ask[1].toLowerCase();
+            const now = currentProfiles(this.rec)?.[kind];
+            const before = harvestedProfiles(this.rec)?.[kind];
+            if (Number.isInteger(now)) {
+                return [`# ${kind} ${now}`, `# (carte hors ligne : actif après l'envoi ; à la récolte : ${before})`];
+            }
+        }
+        // une seule ligne (09/12/2026) : une réponse de deux lignes dont la première tombait encore dans l'autocomplétion
+        // laissait une ligne grise seule après « Done! »
+        if (CLI_READ.test(c)) {
+            return [`# ${c} : pas de réponse récoltée (carte hors ligne)`];
         }
         if (/^(save|exit|defaults|bl|dfu|reboot|flash_erase)\b/i.test(c)) {
             return [`# ${c} : impossible hors ligne`];

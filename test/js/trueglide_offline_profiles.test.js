@@ -202,4 +202,23 @@ describe("CLI hors ligne : texte collé", () => {
         expect(reply).toContain("bonjour été");
         expect(reply).not.toContain("Ã");
     });
+
+    it("« profile » seul : le profil actif après l'envoi, et celui de la récolte", () => {
+        const rec = recording();
+        const b = board(rec);
+        b.cli("profile 2");
+        b.cli("rateprofile 0");
+        expect(b.cli("profile")).toEqual([
+            "# profile 2",
+            "# (carte hors ligne : actif après l'envoi ; à la récolte : 1)",
+        ]);
+        expect(b.cli("rateprofile")[0]).toBe("# rateprofile 0");
+        expect(rec.writes.map((w) => w.cli)).toEqual(["profile 2", "rateprofile 0"]);
+    });
+
+    it("commande de lecture sans réponse récoltée : une seule ligne", () => {
+        expect(board(recording()).cli("mixer list")).toEqual([
+            "# mixer list : pas de réponse récoltée (carte hors ligne)",
+        ]);
+    });
 });
