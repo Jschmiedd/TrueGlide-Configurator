@@ -280,7 +280,10 @@ export class OfflineBoard {
             const now = currentProfiles(this.rec)?.[kind];
             const before = harvestedProfiles(this.rec)?.[kind];
             if (Number.isInteger(now)) {
-                return [`# ${kind} ${now}`, `# (carte hors ligne : actif après l'envoi ; à la récolte : ${before})`];
+                return [
+                    `# ${kind} ${now}`,
+                    `# (carte hors ligne : actif après l'envoi ; à la récolte : ${Number.isInteger(before) ? before : "inconnu"})`,
+                ];
             }
         }
         // une seule ligne (09/12/2026) : une réponse de deux lignes dont la première tombait encore dans l'autocomplétion

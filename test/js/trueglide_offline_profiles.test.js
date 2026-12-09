@@ -221,4 +221,14 @@ describe("CLI hors ligne : texte collé", () => {
             "# mixer list : pas de réponse récoltée (carte hors ligne)",
         ]);
     });
+
+    it("« profile » seul : profil de la récolte inconnu écrit « inconnu »", () => {
+        const rec = recording();
+        const b = board(rec);
+        rec.writes.push({ cli: "battery_profile 1" });
+        expect(b.cli("battery_profile")).toEqual([
+            "# battery_profile 1",
+            "# (carte hors ligne : actif après l'envoi ; à la récolte : inconnu)",
+        ]);
+    });
 });
