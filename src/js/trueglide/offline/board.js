@@ -235,10 +235,14 @@ export class OfflineBoard {
 
     cli(command) {
         const c = command.trim();
-        // TrueGlide (08/12/2026, essai BLACK HORNET V1) : commentaire ou ligne vide d'un diff all collé, ignorés sans
-        // réponse comme sur la carte (avant : « pas de réponse récoltée » après chaque commentaire)
-        if (!c || c.startsWith("#")) {
+        // TrueGlide (08/12/2026, essai BLACK HORNET V1) : ligne vide ignorée ; commentaire d'un diff all collé renvoyé
+        // tel quel, comme l'écho de la carte (avant : « pas de réponse récoltée » après chaque commentaire). L'écho est
+        // nécessaire : l'autocomplétion du CLI envoie un repère « # 0.123… » et attend de le relire (09/12 : « Failed! »).
+        if (!c) {
             return [];
+        }
+        if (c.startsWith("#")) {
+            return [c];
         }
         // réglage d'un autre profil que l'actif : valeur du dump all récolté et des réglages gardés pour ce profil
         const fromProfile = profileGet(this.rec, c);
