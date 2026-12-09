@@ -178,12 +178,21 @@ describe("CLI hors ligne : texte collé", () => {
         return out.map((r) => Array.from(r, (o) => String.fromCharCode(o)).join("")).join("");
     };
 
-    it("commentaires et lignes vides ignorés, sans réponse", () => {
+    it("commentaires renvoyés tels quels (écho, sans message), lignes vides ignorées ; rien de gardé", () => {
+        const rec = recording();
+        const b = board(rec);
+        type(b, "#");
+        expect(type(b, "# ports : récepteur ELRS sur UART1\n")).toBe("\r\n# ports : récepteur ELRS sur UART1\r\n# ");
+        expect(type(b, "\n")).toBe("\r\n# ");
+        expect(b.cli("# nom")).toEqual(["# nom"]);
+        expect(rec.writes).toEqual([]);
+    });
+
+    // 09/12/2026 : « Building AutoComplete Cache ... Failed! » quand le repère n'était plus renvoyé
+    it("le repère de l'autocomplétion (« # 0.123… ») revient dans la réponse", () => {
         const b = board(recording());
         type(b, "#");
-        expect(type(b, "# ports : récepteur ELRS sur UART1\n")).toBe("\r\n# ");
-        expect(type(b, "\n")).toBe("\r\n# ");
-        expect(b.cli("# nom")).toEqual([]);
+        expect(type(b, "# 0.4242\n")).toContain("# 0.4242");
     });
 
     it("accents lus en UTF-8 (« é » ne devient plus « Ã© »)", () => {
