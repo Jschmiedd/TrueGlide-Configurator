@@ -1042,16 +1042,16 @@
         "message": "… and $1 more."
     },
     "tfOfflineSendProfilePid": {
-        "message": "PID profile $1"
+        "message": "active PID profile after sending: $1 (before: $2)"
     },
     "tfOfflineSendProfileRates": {
-        "message": "rate profile $1"
+        "message": "active rate profile after sending: $1 (before: $2)"
     },
     "tfOfflineSendProfileBattery": {
-        "message": "battery profile $1"
+        "message": "active battery profile after sending: $1 (before: $2)"
     },
     "tfOfflineSendProfiles": {
-        "message": "Warning: after sending, the real board will be on $1 (chosen offline). Cancel to go back to the right profile offline, then save."
+        "message": "Warning, the real board's active profiles will change: $1. This is the last profile chosen offline (end of the pasted file, or tab). Cancel to choose another profile offline."
     },
     "tfMotorsBenchLimit": {
         "message": "Bench limit (30 % throttle)"
