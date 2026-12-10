@@ -19,6 +19,7 @@
  * If not, see <http://www.gnu.org/licenses/>.
  */
 
+import { i18n } from "@/js/localization";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { useDialog } from "../../src/composables/useDialog";
@@ -46,11 +47,17 @@ describe("useDialog", () => {
     });
 
     describe("openYesNo", () => {
+        // TrueGlide (08/12/2026) : les boutons par défaut sont traduits (« Oui » / « Non »), plus « Yes » / « No » en dur
         it("opens YesNoDialog with default button labels", () => {
             dialog.openYesNo("Title", "Body");
 
             expect(store.activeDialog?.type).toBe("YesNoDialog");
-            expect(store.activeDialog?.props).toEqual({ title: "Title", text: "Body", yesText: "Yes", noText: "No" });
+            expect(store.activeDialog?.props).toEqual({
+                title: "Title",
+                text: "Body",
+                yesText: i18n.getMessage("yes"),
+                noText: i18n.getMessage("no"),
+            });
         });
 
         it("passes custom labels and destructive through", () => {
