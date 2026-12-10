@@ -300,6 +300,15 @@
    "file": "STANDARD/trueglide_2026.6.2_STM32F722_TMOTORVELOXF7SE.hex.gz",
    "size": 1100931,
    "sha256": "b2c64cabc85dfd1c2c477e261745dee9232c75de690a465e4a212bb97b89ae1b"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.6.2",
+   "mcu": "STM32H743",
+   "board": "SEQUREH7",
+   "file": "STANDARD/trueglide_2026.6.2_STM32H743_SEQUREH7.hex.gz",
+   "size": 1642463,
+   "sha256": "b34e465b7b64dbc4559cb7a4f83fb768174e59a4ef0aa8d45e39de2e5272fba2"
   }
  ]
 }
