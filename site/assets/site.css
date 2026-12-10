@@ -451,3 +451,33 @@ body::before {
   .recherche input { width: 100%; }
   .recherche .resultats { position: static; width: auto; margin-top: 6px; }
 }
+
+/* ---------- Fiches des cartes (modèle des fiches du wiki Betaflight) ----------
+   Tuiles de caractéristiques, barre d'onglets ; sans script, toutes les parties s'affichent l'une sous l'autre. */
+.doc .fil { font-size: 14px; color: var(--doux); margin: 0 0 6px; }
+.doc .fil a { color: var(--doux); }
+.onglets { display: none; gap: 4px; border-bottom: 1.5px solid var(--bord); margin: 18px 0 22px; overflow-x: auto; scrollbar-width: none; }
+.js .onglets { display: flex; }
+.onglets button { flex: none; padding: 10px 14px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1.5px; background: none;
+  font: 600 15px var(--corps); color: var(--doux); cursor: pointer; white-space: nowrap; }
+.onglets button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.onglets button:hover { color: var(--texte); }
+.js .panneau[hidden] { display: none; }
+.panneau > h2:first-child { margin-top: 0; }
+.js .panneau > h2:first-child:is(#plans-de-cablage, #photos, #notes) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 10px; }
+.tuile { background: var(--carte); border: 1px solid var(--bord); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.tuile span { display: block; font-size: 13px; font-weight: 600; color: var(--doux); text-transform: uppercase; letter-spacing: .04em; }
+.tuile b { display: block; font-family: var(--titre); font-size: 17px; font-weight: 600; margin-top: 4px; overflow-wrap: anywhere; }
+.tuile.cible { grid-column: span 2; background: var(--accent-vif); border-color: var(--accent-vif); }
+.tuile.cible span, .tuile.cible b { color: #121212; }
+.tuile.cible b { font-family: var(--mono); font-size: 20px; }
+.etat-fiche { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 8px; font: 500 13px var(--mono); }
+.etat-fiche span { background: var(--accent-doux); color: var(--accent); border-radius: 999px; padding: 3px 10px; }
+.figure-carte { margin: 0 0 22px; }
+.figure-carte img { display: block; max-width: 100%; height: auto; border: 1px solid var(--bord); border-radius: 8px; background: #fff; }
+.figure-carte .source { color: var(--tres-doux); font-size: 12.5px; }
+.vide-fiche { color: var(--doux); font-style: italic; }
+@media (max-width: 700px) {
+  .tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

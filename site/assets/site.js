@@ -141,3 +141,37 @@
         if (bouton && bouton.getAttribute("aria-expanded") === "true") { ouvrirMenu(false); bouton.focus(); }
     });
 })();
+
+// Fiches des cartes : onglets (clavier : flèches gauche/droite) ; un lien #partie ouvre l'onglet qui la contient.
+(function () {
+    var barre = document.querySelector(".onglets[role=tablist]");
+    if (!barre) return;
+    var boutons = Array.prototype.slice.call(barre.querySelectorAll("[role=tab]"));
+    function choisir(b, focus) {
+        boutons.forEach(function (x) {
+            var oui = x === b;
+            x.setAttribute("aria-selected", oui ? "true" : "false");
+            x.tabIndex = oui ? 0 : -1;
+            document.getElementById(x.getAttribute("aria-controls")).hidden = !oui;
+        });
+        if (focus) b.focus();
+    }
+    boutons.forEach(function (b, i) {
+        b.addEventListener("click", function () { choisir(b); });
+        b.addEventListener("keydown", function (e) {
+            var j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : null;
+            if (j === null) return;
+            e.preventDefault();
+            choisir(boutons[(j + boutons.length) % boutons.length], true);
+        });
+    });
+    function depuisAdresse() {
+        var cible = location.hash ? document.getElementById(location.hash.slice(1)) : null;
+        var panneau = cible ? cible.closest(".panneau") : null;
+        var b = panneau ? boutons.filter(function (x) { return x.getAttribute("aria-controls") === panneau.id; })[0] : null;
+        choisir(b || boutons[0]);
+        if (cible) cible.scrollIntoView();
+    }
+    window.addEventListener("hashchange", depuisAdresse);
+    depuisAdresse();
+})();

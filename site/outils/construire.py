@@ -113,6 +113,84 @@ PIED = """<footer class="pied">
 </footer>"""
 
 
+def fiche_carte(c, revision="cb4e3f0f2"):
+    """Fiche d'une carte (modèle des fiches du wiki Betaflight) : titre, onglets Caractéristiques / Plans de câblage /
+    Photos / Notes. Sans script, les quatre parties s'affichent l'une sous l'autre."""
+    e = html.escape
+
+    def tableau(entetes, lignes):
+        tete = "".join(f"<th>{e(t)}</th>" for t in entetes)
+        corps = "\n".join("    <tr>" + "".join(f"<td>{e(x)}</td>" for x in l) + "</tr>" for l in lignes)
+        return f'<div class="tableau"><table>\n  <thead><tr>{tete}</tr></thead>\n  <tbody>\n{corps}\n  </tbody>\n</table></div>'
+
+    def liste(items):
+        return "<ul>\n" + "\n".join(f"  <li>{e(x)}</li>" for x in items) + "\n</ul>"
+
+    def figures(items, vide):
+        if not items:
+            return f'<p class="vide-fiche">{vide}</p>'
+        return "\n".join(
+            f'<figure class="figure-carte"><a href="{e(src)}"><img src="{e(src)}" alt="{e(leg)}" loading="lazy"></a>'
+            f"<figcaption>{e(leg)} <span class=\"source\">{e(source)}</span></figcaption></figure>"
+            for src, leg, source in items
+        )
+
+    tuiles = [f'<div class="tuile cible"><span>Cible</span><b>{e(c["cible"])}</b></div>'] + [
+        f'<div class="tuile"><span>{e(t)}</span><b>{e(v)}</b></div>' for t, v in c["tuiles"]
+    ]
+    nom_f, lien_f = c["fabricant"]
+    onglets = [("caracteristiques", "Caractéristiques"), ("plans", "Plans de câblage"), ("photos", "Photos"), ("notes", "Notes")]
+    barre = "".join(
+        f'<button type="button" role="tab" id="onglet-{i}" aria-controls="panneau-{i}" aria-selected="{"true" if k == 0 else "false"}"'
+        f'{"" if k == 0 else " tabindex=\"-1\""}>{t}</button>'
+        for k, (i, t) in enumerate(onglets)
+    )
+    return f"""<p class="fil"><a href="index.html">Wiki</a> › <a href="cartes-testees.html">Cartes</a> › {e(c["nom"])}</p>
+<h1>{e(c["nom"])}</h1>
+<p class="chapeau">Fiche de la carte {e(c["nom"])} : cible <b>{e(c["cible"])}</b>, {e(c["tuiles"][0][1])}, gyro {e(c["tuiles"][1][1])}. {e(c["etat"])}.</p>
+<div class="onglets" role="tablist" aria-label="Parties de la fiche">{barre}</div>
+
+<section class="panneau" id="panneau-caracteristiques" role="tabpanel" aria-labelledby="onglet-caracteristiques">
+<div class="tuiles">
+{chr(10).join(tuiles)}
+</div>
+<p class="etat-fiche"><span>{e(c["etat"])}</span><span>Firmware TRUEGLIDE en ligne : révision {revision}</span></p>
+<h2 id="autres-fonctions">Autres fonctions</h2>
+{liste(c["autres"])}
+<h2 id="entrees-sorties">Entrées / sorties</h2>
+{liste(c["es"])}
+<h2 id="uart">Pads : UART</h2>
+<p>Pads <code>Rn</code> (réception) et <code>Tn</code> (émission) de l'UART n. La colonne « Usage » donne le branchement conseillé par le fabricant ou le réglage d'usine ; tout UART peut être réattribué dans l'onglet <a href="ports.html">Ports</a>.</p>
+{tableau(["UART", "Pads", "TX", "RX", "Usage"], c["uart"])}
+<h2 id="alimentation">Pads : alimentation</h2>
+{tableau(["Nom", "Pads", "Détails"], c["alim"])}
+<h2 id="connecteurs">Connecteurs</h2>
+{tableau(["Prise", "Ordre des fils"], c["connecteurs"])}
+</section>
+
+<section class="panneau" id="panneau-plans" role="tabpanel" aria-labelledby="onglet-plans">
+<h2 id="plans-de-cablage">Plans de câblage</h2>
+{figures(c["plans"], "Pas encore de plan pour cette carte. Les plans fil par fil faits pour TRUEGLIDE seront ajoutés ici.")}
+</section>
+
+<section class="panneau" id="panneau-photos" role="tabpanel" aria-labelledby="onglet-photos">
+<h2 id="photos">Photos</h2>
+{figures(c["photos"], "Pas encore de photo de cette carte.")}
+</section>
+
+<section class="panneau" id="panneau-notes" role="tabpanel" aria-labelledby="onglet-notes">
+<h2 id="notes">Notes</h2>
+<ul>
+  <li>Fabricant : {e(nom_f)} — <a href="{e(lien_f)}">page du produit</a>.</li>
+  <li>Firmware <b>TRUEGLIDE</b> (révision {revision}) dans la mise à jour en ligne : voir <a href="flasher.html">Installer le firmware</a>.</li>
+{chr(10).join(f"  <li>{e(m)}</li>" for m in c["mises_en_garde"])}
+</ul>
+<h3>Nos essais</h3>
+{tableau(["Date", "Essai", "Résultat"], c["essais"])}
+</section>
+"""
+
+
 def page(titre, prefixe, courant, corps, description=""):
     meta = f'\n<meta name="description" content="{html.escape(description)}">' if description else ""
     return f"""<!doctype html>
@@ -155,12 +233,18 @@ def main():
     groupes = json.loads((SITE / "outils" / "pages.json").read_text(encoding="utf-8"))["groupes"]
     convertir_captures()
 
+    cartes = json.loads((SITE / "outils" / "cartes.json").read_text(encoding="utf-8"))["cartes"]
+    groupes = groupes + [{"titre": "Cartes", "pages": [{"slug": c["slug"], "titre": c["nom"]} for c in cartes]}]
+
     articles = {}
     manquantes = []
     for g in groupes:
         for p in g["pages"]:
             f = ARTICLES / f"{p['slug']}.html"
-            if f.exists():
+            carte = next((c for c in cartes if c["slug"] == p["slug"]), None)
+            if carte:
+                articles[p["slug"]] = fiche_carte(carte)
+            elif f.exists():
                 articles[p["slug"]] = f.read_text(encoding="utf-8")
             else:
                 manquantes.append(p["slug"])
