@@ -309,6 +309,15 @@
    "file": "STANDARD/trueglide_2026.6.2_STM32H743_SEQUREH7.hex.gz",
    "size": 1642463,
    "sha256": "b34e465b7b64dbc4559cb7a4f83fb768174e59a4ef0aa8d45e39de2e5272fba2"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.6.2",
+   "mcu": "STM32H743",
+   "board": "SEQUREH7V2",
+   "file": "STANDARD/trueglide_2026.6.2_STM32H743_SEQUREH7V2.hex.gz",
+   "size": 1643522,
+   "sha256": "020309efd3b30888d2229855705f93f0ed58ecb53908ff1c90558562d41c2c9e"
   }
  ]
 }
