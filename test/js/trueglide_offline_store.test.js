@@ -33,15 +33,25 @@ const rec = (uid, drone, extra = {}) => ({
     ...extra,
 });
 
-describe("Cartes hors ligne : jusqu'à 3 dans le navigateur", () => {
-    it("garde 3 cartes, la dernière ajoutée devient active", () => {
+describe("Cartes hors ligne : jusqu'à 6 dans le navigateur", () => {
+    it("garde 6 cartes, la dernière ajoutée devient active", () => {
         const s = memory();
-        expect(MAX_BOARDS).toBe(3);
+        expect(MAX_BOARDS).toBe(6);
         addBoard(rec("a", "DRONE1"), s);
         addBoard(rec("b", "Drone B"), s);
         addBoard(rec("c", "Drone C"), s);
-        expect(listBoards(s).map((b) => b.rec.carte.drone)).toEqual(["DRONE1", "Drone B", "Drone C"]);
-        expect(loadBoard(s).carte.drone).toBe("Drone C");
+        addBoard(rec("d", "Drone D"), s);
+        addBoard(rec("e", "Drone E"), s);
+        addBoard(rec("f", "Drone F"), s);
+        expect(listBoards(s).map((b) => b.rec.carte.drone)).toEqual([
+            "DRONE1",
+            "Drone B",
+            "Drone C",
+            "Drone D",
+            "Drone E",
+            "Drone F",
+        ]);
+        expect(loadBoard(s).carte.drone).toBe("Drone F");
     });
 
     it("une nouvelle récolte du même drone remplace sa carte (changements préparés compris)", () => {
@@ -55,14 +65,14 @@ describe("Cartes hors ligne : jusqu'à 3 dans le navigateur", () => {
         expect(loadBoard(s).carte.uid).toBe("a");
     });
 
-    it("refuse une 4e carte, et accepte après une suppression", () => {
+    it("refuse une 7e carte, et accepte après une suppression", () => {
         const s = memory();
-        ["a", "b", "c"].forEach((u) => addBoard(rec(u, u), s));
-        expect(placeFor("d", s)).toBe(-1);
-        expect(() => addBoard(rec("d", "d"), s)).toThrow(/3 cartes/);
+        ["a", "b", "c", "d", "e", "f"].forEach((u) => addBoard(rec(u, u), s));
+        expect(placeFor("g", s)).toBe(-1);
+        expect(() => addBoard(rec("g", "g"), s)).toThrow(/6 cartes/);
         removeBoard(1, s);
-        expect(addBoard(rec("d", "d"), s)).toBe(1);
-        expect(listBoards(s).map((b) => b.rec.carte.uid)).toEqual(["a", "d", "c"]);
+        expect(addBoard(rec("g", "g"), s)).toBe(1);
+        expect(listBoards(s).map((b) => b.rec.carte.uid)).toEqual(["a", "g", "c", "d", "e", "f"]);
     });
 
     it("la carte active reçoit les écritures ; les autres ne changent pas", () => {
