@@ -1,5 +1,5 @@
 {
-  "note": "Fiches des cartes du wiki (menu « Cartes »). Sources : fichiers de cible Betaflight (dépôt betaflight/config), pages des fabricants, dumps d'usine relevés par Johann (jamais de mcu_id), essais TrueGlide (cartes-testees). Valeur inconnue : « non relevé ».",
+  "note": "Fiches des cartes du wiki (menu « Cartes »). Sources : fichiers de cible Betaflight (dépôt betaflight/config), pages des fabricants, dumps d'usine de cartes neuves (jamais de mcu_id), essais TrueGlide (cartes-testees). Valeur inconnue : « non relevé ».",
   "cartes": [
     {
       "slug": "carte-speedybee-f405-mini",
@@ -361,7 +361,7 @@
         "SEQURE",
         "https://www.sequremall.com/"
       ],
-      "etat": "Essayée au banc (pas encore en vol)",
+      "etat": "Flash, capteurs et ESC AM32 essayés au banc ; moteurs et vol pas essayés",
       "tuiles": [
         [
           "Processeur",
