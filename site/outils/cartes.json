@@ -361,7 +361,7 @@
         "SEQURE",
         "https://www.sequremall.com/"
       ],
-      "etat": "Essayée au banc, puis panne matérielle",
+      "etat": "Essayée au banc (pas encore en vol)",
       "tuiles": [
         [
           "Processeur",
@@ -493,11 +493,6 @@
           "07/12/2026",
           "Flash, capteurs, essai AM32 des ESC (SEQURE E70 G2 : réglages lus, écrits, relus, préparés hors ligne puis envoyés, sans faire tourner de moteur)",
           "réussis"
-        ],
-        [
-          "après le 07/12/2026",
-          "Montage",
-          "les deux cartes reçues sont tombées en panne matérielle (le firmware Betaflight officiel ne démarrait plus non plus ; cause inconnue)"
         ]
       ],
       "mises_en_garde": [
