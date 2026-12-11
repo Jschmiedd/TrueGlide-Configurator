@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Foxeer H7 MPU6000 (X8) · Documentation TRUEGLIDE</title>
+<meta name="description" content="Fiche de la carte Foxeer H7 MPU6000 (X8) : cible FOXEERH743, STM32H743, gyro MPU6000. Reçue le 10/12/2026, pas encore essayée sous TrueGlide.">
+<link rel="icon" href="../assets/img/embleme.png">
+<link rel="stylesheet" href="../fonts/polices.css">
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script src="../assets/site.js" defer></script>
+</head>
+<body>
+<header class="entete">
+  <div class="large">
+    <a class="marque" href="../index.html"><img src="../assets/img/embleme.png" alt="" width="38" height="38"><b>TRUE<span>GLIDE</span></b></a>
+    <button class="bouton-icone theme-bouton" type="button" aria-pressed="false" title="Thème clair ou sombre">
+      <span class="visuellement-cache">Thème sombre</span>
+      <svg class="icone-lune" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="icone-soleil" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+    <button class="bouton-icone menu-bouton" type="button" aria-expanded="false" aria-controls="menu-site">
+      <span class="visuellement-cache">Menu</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <div class="menu-site" id="menu-site">
+      <nav class="principal" aria-label="Site">
+        <a href="../docs/index.html" aria-current="page">Wiki</a>
+        <a href="../docs/telecharger.html">Télécharger</a>
+        <a href="../index.html#essais">Essais</a>
+        <a href="../docs/nouvelles.html">Nouvelles</a>
+        <a href="../docs/developpement.html">Développement</a>
+      </nav>
+      <div class="outils">
+        <details class="deroulant">
+          <summary>Ouvrir</summary>
+          <ul>
+            <li><a href="https://jschmiedd.github.io/TrueGlide-Configurator/app/" target="_blank" rel="noopener"><b>TRUEGLIDE CONFIGURATOR</b><span>le logiciel de réglage</span></a></li>
+            <li><a href="https://jschmiedd.github.io/TrueGlide-Configurator/app/#studio" target="_blank" rel="noopener"><b>TRUEGLIDE STUDIO</b><span>réglage de départ, ports, missions</span></a></li>
+            <li><a href="https://jschmiedd.github.io/TrueGlide-ESC-Configurator/" target="_blank" rel="noopener"><b>TRUEGLIDE ESC CONFIGURATOR</b><span>réglage et flash des ESC</span></a></li>
+          </ul>
+        </details>
+        <details class="deroulant">
+          <summary>GitHub</summary>
+          <ul>
+            <li><a href="https://github.com/Jschmiedd/Firmware-TrueGlide" target="_blank" rel="noopener"><b>Firmware-TrueGlide</b><span>firmware</span></a></li>
+            <li><a href="https://github.com/Jschmiedd/TrueGlide-Configurator" target="_blank" rel="noopener"><b>TrueGlide-Configurator</b><span>logiciel et site</span></a></li>
+            <li><a href="https://github.com/Jschmiedd/TrueGlide-ESC-Configurator" target="_blank" rel="noopener"><b>TrueGlide-ESC-Configurator</b><span>ESC</span></a></li>
+          </ul>
+        </details>
+        <div class="recherche" role="search">
+          <label class="visuellement-cache" for="recherche">Rechercher dans le wiki</label>
+          <input id="recherche" type="search" placeholder="Rechercher…" autocomplete="off" data-index="../docs/recherche.json" data-base="../docs/">
+          <ul class="resultats" hidden></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="large doc">
+  <aside>
+    <h2>Documentation</h2>
+    <ul>
+      <li><a href="index.html">Toute la documentation</a></li>
+    </ul>
+    <h2>Premiers pas</h2>
+    <ul>
+      <li><a href="mise-en-route.html">Mise en route</a></li>
+      <li><a href="flasher.html">Installer le firmware</a></li>
+      <li><a href="cartes-testees.html">Cartes testées</a></li>
+      <li><a href="notes-de-version.html">Notes de version</a></li>
+    </ul>
+    <h2>Sans carte branchée</h2>
+    <ul>
+      <li><a href="bienvenue.html">Bienvenue</a></li>
+      <li><a href="flasher-le-firmware.html">Flasher le Firmware</a></li>
+      <li><a href="pre-vol.html">Pré-vol</a></li>
+    </ul>
+    <h2>Carte branchée</h2>
+    <ul>
+      <li><a href="tableau-de-bord.html">Tableau de bord</a></li>
+      <li><a href="carte-hors-ligne.html">Carte hors ligne</a></li>
+    </ul>
+    <h2>Installation du drone</h2>
+    <ul>
+      <li><a href="installation.html">Installation</a></li>
+      <li><a href="ports.html">Ports</a></li>
+      <li><a href="configuration.html">Configuration</a></li>
+      <li><a href="recepteur.html">Récepteur</a></li>
+      <li><a href="modes.html">Modes</a></li>
+      <li><a href="alimentation.html">Alimentation et batterie</a></li>
+      <li><a href="moteurs.html">Moteurs</a></li>
+      <li><a href="esc.html">ESC</a></li>
+      <li><a href="servos.html">Servos</a></li>
+      <li><a href="failsafe.html">Failsafe</a></li>
+    </ul>
+    <h2>Fonctions TrueGlide</h2>
+    <ul>
+      <li><a href="protections.html">Protections</a></li>
+      <li><a href="speeder.html">Speeder</a></li>
+      <li><a href="securite-navigation.html">Sécurité navigation</a></li>
+      <li><a href="camera.html">Caméra</a></li>
+      <li><a href="telemetrie-radio.html">Télémétrie radio</a></li>
+    </ul>
+    <h2>Réglage du vol</h2>
+    <ul>
+      <li><a href="preset.html">Preset</a></li>
+      <li><a href="reglages-pid.html">Réglages de PID</a></li>
+      <li><a href="assistant-de-reglage.html">Assistant de réglage</a></li>
+      <li><a href="studio.html">TRUEGLIDE STUDIO</a></li>
+      <li><a href="reglage-automatique.html">Réglage automatique</a></li>
+      <li><a href="ajustements.html">Ajustements</a></li>
+    </ul>
+    <h2>Navigation GPS</h2>
+    <ul>
+      <li><a href="gps.html">GPS</a></li>
+      <li><a href="plan-de-vol.html">Plan de vol</a></li>
+    </ul>
+    <h2>Vidéo et lumières</h2>
+    <ul>
+      <li><a href="osd.html">OSD</a></li>
+      <li><a href="emetteur-video.html">Émetteur vidéo</a></li>
+      <li><a href="bandeau-led.html">Bandeau LED</a></li>
+    </ul>
+    <h2>Analyse</h2>
+    <ul>
+      <li><a href="capteurs.html">Capteurs</a></li>
+      <li><a href="blackbox.html">Blackbox</a></li>
+      <li><a href="visualiseur-blackbox.html">Visualiseur Blackbox</a></li>
+      <li><a href="journal-de-bord.html">Journal de bord</a></li>
+    </ul>
+    <h2>Outils</h2>
+    <ul>
+      <li><a href="memo-wiki.html">Mémo &amp; Wiki</a></li>
+      <li><a href="cli.html">Ligne de commande (CLI)</a></li>
+    </ul>
+    <h2>Guides</h2>
+    <ul>
+      <li><a href="guide-premier-vol.html">Guide du premier vol</a></li>
+      <li><a href="guide-sauvegarder.html">Guide de la sauvegarde</a></li>
+      <li><a href="guide-revenir-a-betaflight.html">Revenir à Betaflight</a></li>
+    </ul>
+    <h2>Projet</h2>
+    <ul>
+      <li><a href="telecharger.html">Télécharger</a></li>
+      <li><a href="nouvelles.html">Nouvelles</a></li>
+      <li><a href="developpement.html">Développement</a></li>
+    </ul>
+    <h2>Cartes</h2>
+    <ul>
+      <li><a href="carte-speedybee-f405-mini.html">SpeedyBee F405 Mini</a></li>
+      <li><a href="carte-sequre-h743-v1.html">SEQURE H743 V1</a></li>
+      <li><a href="carte-sequre-h743-v2.html">SEQURE H743 V2</a></li>
+      <li><a href="carte-foxeer-f722-v4.html">Foxeer F722 V4</a></li>
+      <li><a href="carte-foxeer-h7-mpu6000.html" aria-current="page">Foxeer H7 MPU6000 (X8)</a></li>
+    </ul>
+    <h2>Sur cette page</h2>
+    <ul>
+      <li><a href="#autres-fonctions">Autres fonctions</a></li>
+      <li><a href="#entrees-sorties">Entrées / sorties</a></li>
+      <li><a href="#uart">Pads : UART</a></li>
+      <li><a href="#alimentation">Pads : alimentation</a></li>
+      <li><a href="#connecteurs">Connecteurs</a></li>
+      <li><a href="#plans-de-cablage">Plans de câblage</a></li>
+      <li><a href="#photos">Photos</a></li>
+      <li><a href="#notes">Notes</a></li>
+    </ul>
+  </aside>
+
+  <article>
+<p class="fil"><a href="index.html">Wiki</a> › <a href="cartes-testees.html">Cartes</a> › Foxeer H7 MPU6000 (X8)</p>
+<h1>Foxeer H7 MPU6000 (X8)</h1>
+<p class="chapeau">Fiche de la carte Foxeer H7 MPU6000 (X8) : cible <b>FOXEERH743</b>, STM32H743, gyro MPU6000. Reçue le 10/12/2026, pas encore essayée sous TrueGlide.</p>
+<div class="onglets" role="tablist" aria-label="Parties de la fiche"><button type="button" role="tab" id="onglet-caracteristiques" aria-controls="panneau-caracteristiques" aria-selected="true">Caractéristiques</button><button type="button" role="tab" id="onglet-plans" aria-controls="panneau-plans" aria-selected="false" tabindex="-1">Plans de câblage</button><button type="button" role="tab" id="onglet-photos" aria-controls="panneau-photos" aria-selected="false" tabindex="-1">Photos</button><button type="button" role="tab" id="onglet-notes" aria-controls="panneau-notes" aria-selected="false" tabindex="-1">Notes</button></div>
+
+<section class="panneau" id="panneau-caracteristiques" role="tabpanel" aria-labelledby="onglet-caracteristiques">
+<div class="tuiles">
+<div class="tuile cible"><span>Cible</span><b>FOXEERH743</b></div>
+<div class="tuile"><span>Processeur</span><b>STM32H743</b></div>
+<div class="tuile"><span>Gyro (IMU)</span><b>MPU6000</b></div>
+<div class="tuile"><span>OSD</span><b>compatible MAX7456 (« BF OSD »)</b></div>
+<div class="tuile"><span>Baromètre</span><b>DPS310</b></div>
+<div class="tuile"><span>Blackbox</span><b>16 Mo (mémoire flash)</b></div>
+<div class="tuile"><span>Dimensions</span><b>37 × 37 mm · trous 30,5 × 30,5 mm (Φ 4) · 7,8 g</b></div>
+</div>
+<p class="etat-fiche"><span>Reçue le 10/12/2026, pas encore essayée sous TrueGlide</span><span>Firmware TRUEGLIDE en ligne : révision cb4e3f0f2</span></p>
+<h2 id="autres-fonctions">Autres fonctions</h2>
+<ul>
+  <li>Bande LED : 1 sortie WS2812.</li>
+  <li>SmartAudio : oui.</li>
+  <li>Firmwares prévus par le fabricant : Betaflight (FOXEERH743) et ArduPilot.</li>
+  <li>Foxeer vend aussi une version Mini sous le même nom (20 × 20 mm) : cette fiche est celle de la grande carte 37 × 37 mm.</li>
+</ul>
+<h2 id="entrees-sorties">Entrées / sorties</h2>
+<ul>
+  <li>USB : Type-C</li>
+  <li>Tension d&#x27;entrée : 4 à 8S LiPo</li>
+  <li>Sorties moteurs : 8 (M1 PB4, M2 PB5, M3 PB0, M4 PB1, M5 PD12, M6 PD13, M7 PC8, M8 PC9)</li>
+  <li>Servos : 2 (S1 PE5, S2 PE6)</li>
+  <li>UART : 6 complets, plus RX8 (télémétrie des ESC)</li>
+  <li>I2C : oui (pads SCL, SDA)</li>
+  <li>Buzzer : oui (PD2)</li>
+  <li>Mesure batterie : PC3 ; courant : PC2 ; RSSI : PC5</li>
+</ul>
+<h2 id="uart">Pads : UART</h2>
+<p>Pads <code>Rn</code> (réception) et <code>Tn</code> (émission) de l'UART n. La colonne « Usage » donne le branchement conseillé par le fabricant ou le réglage d'usine ; tout UART peut être réattribué dans l'onglet <a href="ports.html">Ports</a>.</p>
+<div class="tableau"><table>
+  <thead><tr><th>UART</th><th>Pads</th><th>TX</th><th>RX</th><th>Usage</th></tr></thead>
+  <tbody>
+    <tr><td>UART1</td><td>T1 / R1</td><td>PA9</td><td>PA10</td><td>Récepteur (port série par défaut)</td></tr>
+    <tr><td>UART2</td><td>T2 / R2</td><td>PA2</td><td>PA3</td><td>Libre</td></tr>
+    <tr><td>UART3</td><td>T3 / R3</td><td>PB10</td><td>PB11</td><td>Libre (GPS…)</td></tr>
+    <tr><td>UART4</td><td>T4 / R4</td><td>PA0</td><td>PA1</td><td>R4 : SBUS de la prise HD</td></tr>
+    <tr><td>UART6</td><td>T6 / R6</td><td>PC6</td><td>PC7</td><td>Libre</td></tr>
+    <tr><td>UART7</td><td>TX7 / RX7</td><td>PE8</td><td>PE7</td><td>Unité vidéo HD (prise HD)</td></tr>
+    <tr><td>UART8</td><td>R8</td><td>PE1</td><td>PE0</td><td>Télémétrie des ESC (prise ESC)</td></tr>
+  </tbody>
+</table></div>
+<h2 id="alimentation">Pads : alimentation</h2>
+<div class="tableau"><table>
+  <thead><tr><th>Nom</th><th>Pads</th><th>Détails</th></tr></thead>
+  <tbody>
+    <tr><td>Batterie</td><td>B-</td><td>4 à 8S LiPo</td></tr>
+    <tr><td>3,3 V</td><td>3V3</td><td>0,5 A</td></tr>
+    <tr><td>5 V</td><td>5V</td><td>BEC 2 A</td></tr>
+    <tr><td>10 V</td><td>10V</td><td>BEC 2 A (vidéo) ; pad VTX en 10 V ou 5 V par un pont à souder</td></tr>
+  </tbody>
+</table></div>
+<h2 id="connecteurs">Connecteurs</h2>
+<div class="tableau"><table>
+  <thead><tr><th>Prise</th><th>Ordre des fils</th></tr></thead>
+  <tbody>
+    <tr><td>Prise ESC</td><td>GND, VCC, M1, M2, M3, M4, Curr, R8</td></tr>
+    <tr><td>Prise HD (DJI / HDZero)</td><td>10V, GND, TX7, RX7, GND, RX4</td></tr>
+  </tbody>
+</table></div>
+</section>
+
+<section class="panneau" id="panneau-plans" role="tabpanel" aria-labelledby="onglet-plans">
+<h2 id="plans-de-cablage">Plans de câblage</h2>
+<figure class="figure-carte"><a href="../assets/img/cartes/foxeer-h7-schema.webp"><img src="../assets/img/cartes/foxeer-h7-schema.webp" alt="Schéma de câblage : ESC, caméra, VTX (10 V ou 5 V), récepteur, GPS et compas, buzzer, LED." loading="lazy"></a><figcaption>Schéma de câblage : ESC, caméra, VTX (10 V ou 5 V), récepteur, GPS et compas, buzzer, LED. <span class="source">Image : Foxeer</span></figcaption></figure>
+<figure class="figure-carte"><a href="../assets/img/cartes/foxeer-h7-dimensions.webp"><img src="../assets/img/cartes/foxeer-h7-dimensions.webp" alt="Dimensions : 37 × 37 mm, trous 30,5 × 30,5 mm, Φ 4 mm." loading="lazy"></a><figcaption>Dimensions : 37 × 37 mm, trous 30,5 × 30,5 mm, Φ 4 mm. <span class="source">Image : Foxeer</span></figcaption></figure>
+</section>
+
+<section class="panneau" id="panneau-photos" role="tabpanel" aria-labelledby="onglet-photos">
+<h2 id="photos">Photos</h2>
+<figure class="figure-carte"><a href="../assets/img/cartes/foxeer-h7-dessus.webp"><img src="../assets/img/cartes/foxeer-h7-dessus.webp" alt="Dessus." loading="lazy"></a><figcaption>Dessus. <span class="source">Image : Foxeer</span></figcaption></figure>
+<figure class="figure-carte"><a href="../assets/img/cartes/foxeer-h7-dessous.webp"><img src="../assets/img/cartes/foxeer-h7-dessous.webp" alt="Dessous." loading="lazy"></a><figcaption>Dessous. <span class="source">Image : Foxeer</span></figcaption></figure>
+</section>
+
+<section class="panneau" id="panneau-notes" role="tabpanel" aria-labelledby="onglet-notes">
+<h2 id="notes">Notes</h2>
+<ul>
+  <li>Fabricant : Foxeer — <a href="https://www.foxeer.com/foxeer-h7-mpu6000-fc-8s-dual-bec-barometer-x8-g-503">page du produit</a>.</li>
+  <li>Firmware <b>TRUEGLIDE</b> (révision cb4e3f0f2) dans la mise à jour en ligne : voir <a href="flasher.html">Installer le firmware</a>.</li>
+  <li>Vérifiez que vous avez la grande version (37 × 37 mm) et non la Mini.</li>
+</ul>
+<h3>Nos essais</h3>
+<div class="tableau"><table>
+  <thead><tr><th>Date</th><th>Essai</th><th>Résultat</th></tr></thead>
+  <tbody>
+    <tr><td>10/12/2026</td><td>Réception, firmware d&#x27;usine Betaflight 4.5.3</td><td>MPU6000 et DPS310 détectés ; processeur 15 %, 35 °C ; 9 erreurs I2C au démarrage</td></tr>
+    <tr><td>à venir</td><td>Essais sous TRUEGLIDE</td><td>pas encore faits</td></tr>
+  </tbody>
+</table></div>
+</section>
+  </article>
+</div>
+
+<footer class="pied">
+  <div class="large">
+    <span><b>TRUEGLIDE</b> · Talk True FPV</span>
+    <span>Firmware et logiciel libres (licence GPL-3.0), dérivés de Betaflight, fournis sans garantie. Le nom et le logo TRUEGLIDE sont la marque de Talk True FPV.</span>
+  </div>
+</footer>
+</body>
+</html>
