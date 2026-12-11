@@ -135,8 +135,29 @@
           "pads soudés : 9V, G, T1, R1, G, SBUS (R2)"
         ]
       ],
-      "plans": [],
+      "plans": [
+        [
+          "../assets/img/cartes/speedybee-f405-mini-peripheriques.webp",
+          "Branchement des appareils : récepteurs (ELRS sur T2/R2, SBUS, Crossfire, PPM, SRXL2), caméra, buzzer, bande LED, GPS, unité DJI, VTX analogique.",
+          "Image : SpeedyBee (manuel F405 Mini BLS 35A)"
+        ],
+        [
+          "../assets/img/cartes/speedybee-f405-mini-esc.webp",
+          "Liaison carte ↔ ESC BLS 35A Mini V2, fil par fil (câble 8 fils fourni, ou soudure directe).",
+          "Image : SpeedyBee (manuel F405 Mini BLS 35A)"
+        ],
+        [
+          "../assets/img/cartes/speedybee-f405-mini-moteurs.webp",
+          "Moteurs et alimentation : condensateur 470 µF Low-ESR (fourni) soudé avec le câble XT30.",
+          "Image : SpeedyBee (manuel F405 Mini BLS 35A)"
+        ]
+      ],
       "photos": [
+        [
+          "../assets/img/cartes/speedybee-f405-mini-faces.webp",
+          "Les deux faces : emplacement des pads, des composants et du bouton BOOT.",
+          "Image : SpeedyBee (manuel F405 Mini BLS 35A)"
+        ],
         [
           "../assets/img/photos/carte-bouton-boot.webp",
           "SpeedyBee F405 Mini sur un support de travail : le bouton BOOT (cercle rouge) est sous le bord avant de la carte.",
