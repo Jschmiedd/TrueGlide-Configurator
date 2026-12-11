@@ -304,7 +304,9 @@ export async function verifySent(commands, afterDiff, getFn = (c) => send(c, { t
         }
         after.add(l.startsWith("set ") ? `${section}\n${l}` : l);
     }
-    const result = { checked: 0, mismatches: [], unchecked: 0 };
+    // TrueGlide (11/12/2026) : les choix de profil (profile N, rateprofile N…) sont comptés à part ; chaque ligne envoyée
+    // tombe ainsi dans un seul compte (contrôlée, non relue ou choix de profil) et la somme égale le nombre envoyé.
+    const result = { checked: 0, mismatches: [], unchecked: 0, profiles: 0 };
     let inProfile = false;
     let profile = "";
     for (const command of commands ?? []) {
@@ -312,6 +314,7 @@ export async function verifySent(commands, afterDiff, getFn = (c) => send(c, { t
         if (profileLine.test(c)) {
             inProfile = true;
             profile = c.toLowerCase().replace(/\s+/g, " ");
+            result.profiles++;
             continue;
         }
         const set = c.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
@@ -411,12 +414,12 @@ export async function saveAndVerify(backupLines, { timeoutMs = 45000, commands =
         return { ok: true, verified: false, lost: false, pending: Boolean(uid) };
     }
     const lost = looksLost(backupLines, after);
-    let check = { checked: 0, mismatches: [], unchecked: 0 };
+    let check = { checked: 0, mismatches: [], unchecked: 0, profiles: 0 };
     if (!lost && commands.length) {
         try {
             check = await verifySent(commands, after);
         } catch {
-            check = { checked: 0, mismatches: [], unchecked: commands.length };
+            check = { checked: 0, mismatches: [], unchecked: commands.length, profiles: 0 };
         }
     }
     return { ok: true, verified: true, lost, after, ...check };
@@ -465,9 +468,11 @@ export function verificationMessage(saved, file, msg) {
         // réglages du CLI non relus (carte muette) : pas « en place » ; réglages d'onglets seulement : à vérifier à l'écran
         return saved.unchecked ? msg("tfVerifyNotRead", [saved.unchecked, file]) : msg("tfVerifyNone");
     }
+    // choix de profil envoyés (profile N, rateprofile N, battery_profile N) : normal, pas relus un par un
+    const profiles = saved.profiles ? msg("tfVerifyProfiles", [saved.profiles]) : "";
     return saved.unchecked
-        ? msg("tfVerifyPartial", [saved.checked, saved.unchecked])
-        : msg("tfVerifyAllOk", [saved.checked]);
+        ? msg("tfVerifyPartial", [saved.checked, saved.unchecked, profiles])
+        : msg("tfVerifyAllOk", [saved.checked, profiles]);
 }
 
 // Relecture en attente (une seule : la dernière écriture), faite à la prochaine connexion de la même carte.
@@ -515,7 +520,7 @@ export async function runPendingVerification(uid, { sendFn = (c) => send(c, { ti
     }
     const lost = looksLost(p.backupLines, after);
     const check = lost
-        ? { checked: 0, mismatches: [], unchecked: 0 }
+        ? { checked: 0, mismatches: [], unchecked: 0, profiles: 0 }
         : await verifySent(p.commands, after, (c) => sendFn(c));
     return { verified: true, lost, ...check, file: p.file };
 }

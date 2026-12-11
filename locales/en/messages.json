@@ -955,10 +955,13 @@
         "message": "before: $1"
     },
     "tfVerifyAllOk": {
-        "message": "Board read back after saving: $1 setting(s) checked one by one, all in place."
+        "message": "Board read back after saving: $1 setting(s) checked one by one, all in place$2."
     },
     "tfVerifyPartial": {
-        "message": "Board read back after saving: $1 setting(s) checked one by one, all in place; $2 other(s) not read back one by one (another profile or tab settings): check them on screen."
+        "message": "Board read back after saving: $1 setting(s) checked one by one, all in place$3; $2 other(s) not read back one by one (another profile or tab settings): check them on screen."
+    },
+    "tfVerifyProfiles": {
+        "message": "; $1 profile choice(s) (profile, rateprofile, battery_profile), normal, not read back one by one"
     },
     "tfVerifyNone": {
         "message": "Board read back after saving: it is not back to factory settings. Settings sent by the tabs are not read back one by one: check them on screen."
