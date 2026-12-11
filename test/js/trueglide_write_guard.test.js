@@ -384,11 +384,11 @@ describe("relecture : les choix de profil sont comptés (86 = 72 + 6 + 8)", () =
     for (const [lang, expected] of [
         [
             "fr",
-            "Carte relue après l'enregistrement : 72 réglage(s) contrôlé(s) un par un, tous en place ; 8 choix de profil (profile, rateprofile, battery_profile), normal, pas relus un par un ; 6 autre(s) non relu(s) un par un (réglages d'un autre profil ou d'onglet) : vérifiez-les à l'écran.",
+            "Carte relue après l'enregistrement : 72 réglage(s) contrôlé(s) un par un, tous en place ; 8 choix de profil (profile, rateprofile, battery_profile, osd_profile), normal, pas relus un par un ; 6 autre(s) non relu(s) un par un (réglages d'un autre profil ou d'onglet) : vérifiez-les à l'écran.",
         ],
         [
             "en",
-            "Board read back after saving: 72 setting(s) checked one by one, all in place; 8 profile choice(s) (profile, rateprofile, battery_profile), normal, not read back one by one; 6 other(s) not read back one by one (another profile or tab settings): check them on screen.",
+            "Board read back after saving: 72 setting(s) checked one by one, all in place; 8 profile choice(s) (profile, rateprofile, battery_profile, osd_profile), normal, not read back one by one; 6 other(s) not read back one by one (another profile or tab settings): check them on screen.",
         ],
     ]) {
         const texts = JSON.parse(readFileSync(path.resolve(__dirname, `../../locales/${lang}/messages.json`), "utf8"));

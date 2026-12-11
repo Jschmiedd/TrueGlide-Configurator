@@ -468,7 +468,7 @@ export function verificationMessage(saved, file, msg) {
         // réglages du CLI non relus (carte muette) : pas « en place » ; réglages d'onglets seulement : à vérifier à l'écran
         return saved.unchecked ? msg("tfVerifyNotRead", [saved.unchecked, file]) : msg("tfVerifyNone");
     }
-    // choix de profil envoyés (profile N, rateprofile N, battery_profile N) : normal, pas relus un par un
+    // choix de profil envoyés (profile N, rateprofile N, battery_profile N, osd_profile N) : normal, pas relus un par un
     const profiles = saved.profiles ? msg("tfVerifyProfiles", [saved.profiles]) : "";
     return saved.unchecked
         ? msg("tfVerifyPartial", [saved.checked, saved.unchecked, profiles])
