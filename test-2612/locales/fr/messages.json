@@ -10071,10 +10071,13 @@
         "message": "avant : $1"
     },
     "tfVerifyAllOk": {
-        "message": "Carte relue après l'enregistrement : $1 réglage(s) contrôlé(s) un par un, tous en place."
+        "message": "Carte relue après l'enregistrement : $1 réglage(s) contrôlé(s) un par un, tous en place$2."
     },
     "tfVerifyPartial": {
-        "message": "Carte relue après l'enregistrement : $1 réglage(s) contrôlé(s) un par un, tous en place ; $2 autre(s) non relu(s) un par un (réglages d'un autre profil ou d'onglet) : vérifiez-les à l'écran."
+        "message": "Carte relue après l'enregistrement : $1 réglage(s) contrôlé(s) un par un, tous en place$3 ; $2 autre(s) non relu(s) un par un (réglages d'un autre profil ou d'onglet) : vérifiez-les à l'écran."
+    },
+    "tfVerifyProfiles": {
+        "message": " ; $1 choix de profil (profile, rateprofile, battery_profile, osd_profile), normal, pas relus un par un"
     },
     "tfVerifyNone": {
         "message": "Carte relue après l'enregistrement : elle n'est pas revenue aux réglages d'usine. Les réglages envoyés par les onglets ne sont pas relus un par un : vérifiez-les à l'écran."
