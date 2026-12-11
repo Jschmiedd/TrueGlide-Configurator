@@ -135,6 +135,7 @@ import { isExpertModeEnabled } from "../../js/utils/isExpertModeEnabled";
 import ConnectOptionsDialog from "./ConnectOptionsDialog.vue";
 import GUI from "../../js/gui";
 import { addBoard, boardLabel, listBoards, parseBoardFile, setActiveBoard } from "../../js/trueglide/offline/store.js";
+import { boardChanged } from "../../js/trueglide/offline/harvest_state.js";
 import { OFFLINE_PATH } from "../../js/protocols/OfflineBoardSerial.js";
 import MSPCodes from "../../js/msp/MSPCodes.js";
 
@@ -198,7 +199,8 @@ export default defineComponent({
                 try {
                     // replaces the offline board of the same drone, or takes a free place (at most 3)
                     addBoard(parseBoardFile(await file.text(), MSPCodes));
-                    globalThis.dispatchEvent?.(new Event("trueglide-offline-changed"));
+                    // TrueGlide (11/12/2026) : version++ aussi, sinon le bandeau du haut garde la carte précédente
+                    boardChanged();
                     selectAndConnect(OFFLINE_PATH);
                 } catch (e) {
                     globalThis.alert?.(`${i18n.getMessage("tfOfflineOpenFailed")} ${e.message}`);
@@ -299,7 +301,8 @@ export default defineComponent({
                     icon: "i-lucide-hard-drive",
                     onSelect: () => {
                         setActiveBoard(b.index);
-                        globalThis.dispatchEvent?.(new Event("trueglide-offline-changed"));
+                        // TrueGlide (11/12/2026) : version++ aussi, sinon le bandeau du haut garde la carte précédente
+                        boardChanged();
                         selectAndConnect(OFFLINE_PATH);
                     },
                 });
