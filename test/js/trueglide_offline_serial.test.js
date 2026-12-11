@@ -82,6 +82,23 @@ describe("Carte hors ligne : ports jugés comme par le firmware (isSerialConfigV
         expect(recordingSerialProblem({ msp: {} }, MSPCodes)).toBe(null);
     });
 
+    // essai TG-2612-H7V1 (11/12/2026) : carte vierge en 2026.12.1, « le port USB doit garder MSP » affiché à tort
+    it("carte en MSP API 1.49 (2026.12) : masques à 0 pour chaque port, rien à juger", () => {
+        // 3 ports (USB 20, UART1 51, UART2 52), masque 0 et 4 vitesses chacun, comme msp.c de 2026.12.1
+        const bytes = [3, 20, 0, 0, 0, 0, 5, 4, 0, 5, 51, 0, 0, 0, 0, 5, 4, 0, 5, 52, 0, 0, 0, 0, 5, 4, 0, 5];
+        const rec = {
+            msp: {
+                [`${MSPCodes.MSP2_COMMON_SERIAL_CONFIG}:`]: hex(Uint8Array.from(bytes)),
+                [`${MSPCodes.MSP_RX_CONFIG}:`]: hex(Uint8Array.from([CRSF, 0, 0])),
+            },
+        };
+        expect(recordingSerialProblem(rec, MSPCodes)).toBe(null);
+        // un seul masque non nul : la règle du firmware s'applique toujours
+        bytes[2] = F.RX_SERIAL;
+        rec.msp[`${MSPCodes.MSP2_COMMON_SERIAL_CONFIG}:`] = hex(Uint8Array.from(bytes));
+        expect(recordingSerialProblem(rec, MSPCodes)).toMatch(/USB/);
+    });
+
     it("récolte réelle du simulateur (UART1 = 51 en MSP) : acceptée ; ports logiciels 30-39 sans MSP ni récepteur", () => {
         // réponse MSP2_COMMON_SERIAL_CONFIG gardée par une vraie récolte (simulateur Betaflight, 8 UART)
         const sitl =

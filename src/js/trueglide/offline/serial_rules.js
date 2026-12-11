@@ -143,6 +143,13 @@ export function recordingSerialProblem(rec, MSPCodes) {
     if (!ports) {
         return null;
     }
+    // TrueGlide (11/12/2026, essai TG-2612-H7V1) : depuis Betaflight 2026.12 (MSP API 1.49), les fonctions des ports
+    // sont des réglages par fonction (msp_1_uart, rx_uart…) et MSP2_COMMON_SERIAL_CONFIG renvoie un masque 0 pour
+    // chaque port (msp.c). Ces masques ne disent rien des fonctions : on ne juge pas (avant : « le port USB doit
+    // garder MSP » à tort, sur une carte vierge, et rien ne pouvait être envoyé). La carte contrôle elle-même ses ports.
+    if (ports.length && ports.every((p) => p.mask === 0)) {
+        return null;
+    }
     const provider = rx ? fromHex(rx)[0] : 0;
     return serialPortsProblem(ports, provider);
 }
