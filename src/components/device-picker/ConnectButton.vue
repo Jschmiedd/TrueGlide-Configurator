@@ -140,8 +140,9 @@ import ConnectOptionsDialog from "./ConnectOptionsDialog.vue";
 import { useNavigationStore } from "../../stores/navigation";
 import { addBoard, boardLabel, listBoards, parseBoardFile, setActiveBoard } from "../../js/trueglide/offline/store.js";
 import { OFFLINE_PATH } from "../../js/protocols/OfflineBoardSerial.js";
+import { boardChanged } from "../../js/trueglide/offline/harvest_state.js";
 // TrueGlide: an offline board file is decoded with the MSP code table
- 
+
 import MSPCodes from "../../js/msp/MSPCodes";
 
 type ConnectMode = "virtual" | "manual";
@@ -261,7 +262,9 @@ export default defineComponent({
                     addBoard(
                         (parseBoardFile as (text: string, codes: unknown) => unknown)(await file.text(), MSPCodes),
                     );
-                    globalThis.dispatchEvent?.(new Event("trueglide-offline-changed"));
+                    // TrueGlide (11/12/2026, essai TG-2612-H7V1) : le bandeau gardait la carte hors ligne précédente (il relit
+                    // la carte quand offlineState.version change) ; boardChanged() change la version et prévient les autres vues
+                    boardChanged();
                     selectAndConnect(OFFLINE_PATH);
                 } catch (e) {
                     globalThis.alert?.(`${i18n.getMessage("tfOfflineOpenFailed")} ${(e as Error).message}`);
@@ -345,7 +348,9 @@ export default defineComponent({
                     icon: "i-lucide-hard-drive",
                     onSelect: () => {
                         setActiveBoard(b.index);
-                        globalThis.dispatchEvent?.(new Event("trueglide-offline-changed"));
+                        // TrueGlide (11/12/2026, essai TG-2612-H7V1) : le bandeau gardait la carte hors ligne précédente (il relit
+                        // la carte quand offlineState.version change) ; boardChanged() change la version et prévient les autres vues
+                        boardChanged();
                         selectAndConnect(OFFLINE_PATH);
                     },
                 })),
