@@ -5,154 +5,836 @@
       "slug": "carte-speedybee-f405-mini",
       "nom": "SpeedyBee F405 Mini",
       "cible": "SPEEDYBEEF405MINI",
-      "fabricant": ["SpeedyBee", "https://www.speedybee.com/speedybee-f405-mini-bls-35a-20x20-stack/"],
+      "fabricant": [
+        "SpeedyBee",
+        "https://www.speedybee.com/speedybee-f405-mini-bls-35a-20x20-stack/"
+      ],
       "etat": "Essayée en vol (fonctions TrueGlide coupées)",
-      "tuiles": [["Processeur", "STM32F405"], ["Gyro (IMU)", "ICM42688P"], ["OSD", "AT7456E"], ["Baromètre", "DPS310"], ["Blackbox", "8 Mo (mémoire flash)"], ["Dimensions", "30 × 32 × 7,8 mm · trous 20 × 20 mm (Φ 3,5) · 9,6 g"]],
-      "autres": ["Carte SD : non (Blackbox sur mémoire flash de 8 Mo)", "Bluetooth : oui, pour l'application SpeedyBee (UART4 réservé, MSP à 115200)", "Wi-Fi : non", "Bouton BOOT : oui (mode DFU)", "Entrée RSSI analogique : non"],
-      "es": ["USB : Type-C", "Tension d'entrée : 3 à 6S LiPo", "Sorties moteurs : 4 (M1 PB6, M2 PB7, M3 PB1, M4 PB0)", "UART : 6 (UART4 réservé au Bluetooth, UART5 à la télémétrie des ESC)", "I2C : oui (pads DA et CL : compas…)", "Bande LED : oui (pads 5V, G, LED ; WS2812)", "Buzzer : oui (pads BZ+ et BZ-)", "Camera Control : oui (pad CC)", "Capteur de courant : oui (ESC SpeedyBee BLS 35A V2 : échelle 250, décalage -500)"],
+      "tuiles": [
+        [
+          "Processeur",
+          "STM32F405"
+        ],
+        [
+          "Gyro (IMU)",
+          "ICM42688P"
+        ],
+        [
+          "OSD",
+          "AT7456E"
+        ],
+        [
+          "Baromètre",
+          "DPS310"
+        ],
+        [
+          "Blackbox",
+          "8 Mo (mémoire flash)"
+        ],
+        [
+          "Dimensions",
+          "30 × 32 × 7,8 mm · trous 20 × 20 mm (Φ 3,5) · 9,6 g"
+        ]
+      ],
+      "autres": [
+        "Carte SD : non (Blackbox sur mémoire flash de 8 Mo)",
+        "Bluetooth : oui, pour l'application SpeedyBee (UART4 réservé, MSP à 115200)",
+        "Wi-Fi : non",
+        "Bouton BOOT : oui (mode DFU)",
+        "Entrée RSSI analogique : non"
+      ],
+      "es": [
+        "USB : Type-C",
+        "Tension d'entrée : 3 à 6S LiPo",
+        "Sorties moteurs : 4 (M1 PB6, M2 PB7, M3 PB1, M4 PB0)",
+        "UART : 6 (UART4 réservé au Bluetooth, UART5 à la télémétrie des ESC)",
+        "I2C : oui (pads DA et CL : compas…)",
+        "Bande LED : oui (pads 5V, G, LED ; WS2812)",
+        "Buzzer : oui (pads BZ+ et BZ-)",
+        "Camera Control : oui (pad CC)",
+        "Capteur de courant : oui (ESC SpeedyBee BLS 35A V2 : échelle 250, décalage -500)"
+      ],
       "uart": [
-        ["UART1", "T1 / R1", "PA9", "PA10", "Unité DJI (OSD) : pads 9V, G, T1, R1, G, SBUS"],
-        ["UART2", "T2 / R2", "PA2", "PA3", "Récepteur (port série par défaut) ; R2 = SBUS de l'unité DJI"],
-        ["UART3", "T3 / R3", "PC10", "PC11", "Libre"],
-        ["UART4", "—", "PA0", "PA1", "Réservé au Bluetooth (MSP 115200)"],
-        ["UART5", "R5", "PC12", "PD2", "Télémétrie des ESC (RX5)"],
-        ["UART6", "T6 / R6", "PC6", "PC7", "Libre (GPS…)"]
+        [
+          "UART1",
+          "T1 / R1",
+          "PA9",
+          "PA10",
+          "Unité DJI (OSD) : pads 9V, G, T1, R1, G, SBUS"
+        ],
+        [
+          "UART2",
+          "T2 / R2",
+          "PA2",
+          "PA3",
+          "Récepteur (port série par défaut) ; R2 = SBUS de l'unité DJI"
+        ],
+        [
+          "UART3",
+          "T3 / R3",
+          "PC10",
+          "PC11",
+          "Libre"
+        ],
+        [
+          "UART4",
+          "—",
+          "PA0",
+          "PA1",
+          "Réservé au Bluetooth (MSP 115200)"
+        ],
+        [
+          "UART5",
+          "R5",
+          "PC12",
+          "PD2",
+          "Télémétrie des ESC (RX5)"
+        ],
+        [
+          "UART6",
+          "T6 / R6",
+          "PC6",
+          "PC7",
+          "Libre (GPS…)"
+        ]
       ],
-      "alim": [["Batterie", "G, V", "3 à 6S LiPo, par le faisceau 8 fils de l'ESC ou les pads G et V"], ["5 V", "+5V, BZ+", "2 A au total (3 pads +5V et le pad BZ+)"], ["9 V", "+9V", "3 A (unité vidéo HD)"], ["4,5 V", "4V5", "1 A, alimenté aussi par l'USB (récepteur, GPS)"], ["3,3 V", "3V3", "500 mA (récepteurs 3,3 V)"]],
-      "connecteurs": [["Faisceau ESC", "8 fils vers l'ESC 4-en-1 : alimentation (G, V), signaux M1 à M4, courant"], ["Unité DJI", "pads soudés : 9V, G, T1, R1, G, SBUS (R2)"]],
+      "alim": [
+        [
+          "Batterie",
+          "G, V",
+          "3 à 6S LiPo, par le faisceau 8 fils de l'ESC ou les pads G et V"
+        ],
+        [
+          "5 V",
+          "+5V, BZ+",
+          "2 A au total (3 pads +5V et le pad BZ+)"
+        ],
+        [
+          "9 V",
+          "+9V",
+          "3 A (unité vidéo HD)"
+        ],
+        [
+          "4,5 V",
+          "4V5",
+          "1 A, alimenté aussi par l'USB (récepteur, GPS)"
+        ],
+        [
+          "3,3 V",
+          "3V3",
+          "500 mA (récepteurs 3,3 V)"
+        ]
+      ],
+      "connecteurs": [
+        [
+          "Faisceau ESC",
+          "8 fils vers l'ESC 4-en-1 : alimentation (G, V), signaux M1 à M4, courant"
+        ],
+        [
+          "Unité DJI",
+          "pads soudés : 9V, G, T1, R1, G, SBUS (R2)"
+        ]
+      ],
       "plans": [],
-      "photos": [["../assets/img/photos/carte-bouton-boot.webp", "SpeedyBee F405 Mini sur un support de travail : le bouton BOOT (cercle rouge) est sous le bord avant de la carte.", "Photo TrueGlide"]],
-      "essais": [
-        ["28/10/2026", "Flash et contrôles à plat, hélices retirées", "réussi"],
-        ["29/10/2026", "Premiers vols en mode ANGLE, fonctions TrueGlide désactivées", "réussis ; journaux Blackbox analysés"],
-        ["30/10/2026", "Fonctions TrueGlide au banc, sans hélices", "vérifiées (la relance moteur a changé le 31/10)"],
-        ["03/11/2026", "Premier vol du firmware corrigé (révision 24a71eb, 51 s), fonctions TrueGlide coupées", "stable, 0 erreur I2C"],
-        ["07/11/2026", "Sécurité du test des moteurs, au banc", "vérifiée"],
-        ["13/11/2026", "Retour à cb4e3f0f2 après un essai sous Betaflight 2026.6.2, sauvegarde recollée", "réussi : 202 réglages identiques"],
-        ["en cours", "Fonctions TrueGlide en vol", "essais en cours"]
+      "photos": [
+        [
+          "../assets/img/photos/carte-bouton-boot.webp",
+          "SpeedyBee F405 Mini sur un support de travail : le bouton BOOT (cercle rouge) est sous le bord avant de la carte.",
+          "Photo TrueGlide"
+        ]
       ],
-      "mises_en_garde": ["Le Bluetooth ne marche que si UART4 garde MSP à 115200.", "L'ESC de la stack (BLS 35A Mini V2) est livré en BLHeli_S (layout J-H-40) ; il a été flashé en Bluejay pour les essais TrueGlide."]
+      "essais": [
+        [
+          "28/10/2026",
+          "Flash et contrôles à plat, hélices retirées",
+          "réussi"
+        ],
+        [
+          "29/10/2026",
+          "Premiers vols en mode ANGLE, fonctions TrueGlide désactivées",
+          "réussis ; journaux Blackbox analysés"
+        ],
+        [
+          "30/10/2026",
+          "Fonctions TrueGlide au banc, sans hélices",
+          "vérifiées (la relance moteur a changé le 31/10)"
+        ],
+        [
+          "03/11/2026",
+          "Premier vol du firmware corrigé (révision 24a71eb, 51 s), fonctions TrueGlide coupées",
+          "stable, 0 erreur I2C"
+        ],
+        [
+          "07/11/2026",
+          "Sécurité du test des moteurs, au banc",
+          "vérifiée"
+        ],
+        [
+          "13/11/2026",
+          "Retour à cb4e3f0f2 après un essai sous Betaflight 2026.6.2, sauvegarde recollée",
+          "réussi : 202 réglages identiques"
+        ],
+        [
+          "en cours",
+          "Fonctions TrueGlide en vol",
+          "essais en cours"
+        ]
+      ],
+      "mises_en_garde": [
+        "Le Bluetooth ne marche que si UART4 garde MSP à 115200.",
+        "L'ESC de la stack (BLS 35A Mini V2) est livré en BLHeli_S (layout J-H-40) ; il a été flashé en Bluejay pour les essais TrueGlide."
+      ]
     },
     {
       "slug": "carte-sequre-h743-v1",
       "nom": "SEQURE H743 V1",
       "cible": "SEQUREH7",
-      "fabricant": ["SEQURE", "https://www.sequremall.com/"],
-      "etat": "Essayée au banc (pas encore en vol)",
-      "tuiles": [["Processeur", "STM32H743 (480 MHz)"], ["Gyro (IMU)", "MPU6000"], ["OSD", "analogique (compatible MAX7456)"], ["Baromètre", "DPS310"], ["Blackbox", "16 Mo (mémoire flash)"], ["Dimensions", "non relevé"]],
-      "autres": ["Pas de fiche du fabricant pour la V1 : tension d'entrée, BEC et dimensions non relevés.", "Firmware d'usine relevé : Betaflight 4.5.0."],
-      "es": ["Sorties moteurs : 8 (M1 PB4, M2 PB5, M3 PB0, M4 PB1, M5 PB6, M6 PB7, M7 PB10, M8 PB11)", "UART : 6, plus UART8 en réception seule (télémétrie des ESC)", "I2C : oui (baromètre sur I2C1, PB8 / PB9)", "Bande LED : oui (PA8)", "Buzzer : oui (PD15)", "Mesure batterie : PC3 ; courant : PC2"],
-      "uart": [
-        ["UART1", "T1 / R1", "PA9", "PA10", "Récepteur (port série par défaut)"],
-        ["UART2", "T2 / R2", "PA2", "PA3", "Libre"],
-        ["UART4", "T4 / R4", "PA0", "PA1", "Libre (R4 : SBUS de la prise HD)"],
-        ["UART6", "T6 / R6", "PC6", "PC7", "GPS (réglage d'usine)"],
-        ["UART7", "T7 / R7", "PE8", "PE7", "Unité vidéo HD (MSP + VTX)"],
-        ["UART8", "R8", "—", "PE0", "Télémétrie des ESC"]
+      "fabricant": [
+        "SEQURE",
+        "https://www.sequremall.com/"
       ],
-      "alim": [["Batterie", "B+, B-", "non relevé"], ["10 V", "10V", "unité vidéo HD (courant non relevé)"]],
-      "connecteurs": [["Prise / pads HD", "10V, G, T7, R7, G, R4 (même ordre que la V2)"]],
+      "etat": "Essayée au banc (pas encore en vol)",
+      "tuiles": [
+        [
+          "Processeur",
+          "STM32H743 (480 MHz)"
+        ],
+        [
+          "Gyro (IMU)",
+          "MPU6000"
+        ],
+        [
+          "OSD",
+          "analogique (compatible MAX7456)"
+        ],
+        [
+          "Baromètre",
+          "DPS310"
+        ],
+        [
+          "Blackbox",
+          "16 Mo (mémoire flash)"
+        ],
+        [
+          "Dimensions",
+          "non relevé"
+        ]
+      ],
+      "autres": [
+        "Pas de fiche du fabricant pour la V1 : tension d'entrée, BEC et dimensions non relevés.",
+        "Firmware d'usine relevé : Betaflight 4.5.0."
+      ],
+      "es": [
+        "Sorties moteurs : 8 (M1 PB4, M2 PB5, M3 PB0, M4 PB1, M5 PB6, M6 PB7, M7 PB10, M8 PB11)",
+        "UART : 6, plus UART8 en réception seule (télémétrie des ESC)",
+        "I2C : oui (baromètre sur I2C1, PB8 / PB9)",
+        "Bande LED : oui (PA8)",
+        "Buzzer : oui (PD15)",
+        "Mesure batterie : PC3 ; courant : PC2"
+      ],
+      "uart": [
+        [
+          "UART1",
+          "T1 / R1",
+          "PA9",
+          "PA10",
+          "Récepteur (port série par défaut)"
+        ],
+        [
+          "UART2",
+          "T2 / R2",
+          "PA2",
+          "PA3",
+          "Libre"
+        ],
+        [
+          "UART4",
+          "T4 / R4",
+          "PA0",
+          "PA1",
+          "Libre (R4 : SBUS de la prise HD)"
+        ],
+        [
+          "UART6",
+          "T6 / R6",
+          "PC6",
+          "PC7",
+          "GPS (réglage d'usine)"
+        ],
+        [
+          "UART7",
+          "T7 / R7",
+          "PE8",
+          "PE7",
+          "Unité vidéo HD (MSP + VTX)"
+        ],
+        [
+          "UART8",
+          "R8",
+          "—",
+          "PE0",
+          "Télémétrie des ESC"
+        ]
+      ],
+      "alim": [
+        [
+          "Batterie",
+          "B+, B-",
+          "non relevé"
+        ],
+        [
+          "10 V",
+          "10V",
+          "unité vidéo HD (courant non relevé)"
+        ]
+      ],
+      "connecteurs": [
+        [
+          "Prise / pads HD",
+          "10V, G, T7, R7, G, R4 (même ordre que la V2)"
+        ]
+      ],
       "plans": [],
       "photos": [],
       "essais": [
-        ["08/12/2026", "Flash avec effacement complet, contrôles en USB", "réussi : capteurs détectés, 0 erreur I2C"],
-        ["08/12/2026", "Réglages préparés en carte hors ligne (diff all collé dans le CLI)", "toutes les lignes acceptées"],
-        ["09/12/2026", "Envoi des réglages préparés à la vraie carte", "réussi : profils actifs corrects"],
-        ["09/12/2026", "OSD Walksnail Avatar GT (MSP DisplayPort)", "affiché dans les lunettes"],
-        ["09/12/2026", "Armement et désarmement, sens des 4 moteurs, hélices retirées", "réussis"],
-        ["à venir", "Premier vol", "pas encore fait"]
+        [
+          "08/12/2026",
+          "Flash avec effacement complet, contrôles en USB",
+          "réussi : capteurs détectés, 0 erreur I2C"
+        ],
+        [
+          "08/12/2026",
+          "Réglages préparés en carte hors ligne (diff all collé dans le CLI)",
+          "toutes les lignes acceptées"
+        ],
+        [
+          "09/12/2026",
+          "Envoi des réglages préparés à la vraie carte",
+          "réussi : profils actifs corrects"
+        ],
+        [
+          "09/12/2026",
+          "OSD Walksnail Avatar GT (MSP DisplayPort)",
+          "affiché dans les lunettes"
+        ],
+        [
+          "09/12/2026",
+          "Armement et désarmement, sens des 4 moteurs, hélices retirées",
+          "réussis"
+        ],
+        [
+          "à venir",
+          "Premier vol",
+          "pas encore fait"
+        ]
       ],
-      "mises_en_garde": ["Carte fournie par SEQURE, montée avec l'ESC 4-en-1 SEQURE E70 G2 (AM32), un récepteur ELRS et un Walksnail Avatar GT."]
+      "mises_en_garde": [
+        "Carte fournie par SEQURE, montée avec l'ESC 4-en-1 SEQURE E70 G2 (AM32), un récepteur ELRS et un Walksnail Avatar GT."
+      ]
     },
     {
       "slug": "carte-sequre-h743-v2",
       "nom": "SEQURE H743 V2",
       "cible": "SEQUREH7V2",
-      "fabricant": ["SEQURE", "https://www.sequremall.com/"],
-      "etat": "Essayée au banc, puis panne matérielle",
-      "tuiles": [["Processeur", "STM32H743 (480 MHz)"], ["Gyro (IMU)", "ICM-42688-P"], ["OSD", "AT7456E"], ["Baromètre", "BMP280, DPS310 ou DPS368 (la nôtre : DPS310)"], ["Blackbox", "16 Mo (mémoire flash)"], ["Dimensions", "36,5 × 36,5 × 6 mm · trous 20 × 20 et 30,5 × 30,5 mm (Φ 4) · 7,3 g"]],
-      "autres": ["Firmwares prévus par le fabricant : Betaflight (par défaut), INAV, ArduPilot.", "Bande LED WS2812 et buzzer : oui."],
-      "es": ["USB : Type-C", "Tension d'entrée : 4 à 8S LiPo ou LiHV", "Sorties moteurs : 8 (X8)", "UART : 6, plus UART8 en réception seule (télémétrie des ESC)", "I2C : oui (pads SDA, SCL)", "Camera Control : oui (pads CAM, CC)"],
-      "uart": [
-        ["UART1", "T1 / R1", "PA9", "PA10", "Récepteur : prise « Receiver » (T1, R1, 5V, G)"],
-        ["UART2", "T2", "PA2", "PA3", "VTX analogique (pad T2)"],
-        ["UART4", "R4", "PA0", "PA1", "SBUS de la prise HD (R4)"],
-        ["UART6", "T6 / R6", "PC6", "PC7", "GPS (pads T6, R6, SDA, SCL, 5V, G)"],
-        ["UART7", "T7 / R7", "PE8", "PE7", "Unité vidéo HD : prise « Vista/Link »"],
-        ["UART8", "R8", "—", "PE0", "Télémétrie des ESC"]
+      "fabricant": [
+        "SEQURE",
+        "https://www.sequremall.com/"
       ],
-      "alim": [["Batterie", "—", "4 à 8S LiPo ou LiHV"], ["5 V", "5V", "BEC 2,5 A"], ["10 V", "10V", "BEC 2 A (unité vidéo HD)"]],
-      "connecteurs": [["Récepteur", "T1, R1, 5V, G"], ["Vista/Link (HD)", "10V, G, T7, R7, G, R4 (SBUS)"], ["ESC", "prise 8 fils vers l'ESC 4-en-1"]],
-      "plans": [],
+      "etat": "Essayée au banc, puis panne matérielle",
+      "tuiles": [
+        [
+          "Processeur",
+          "STM32H743 (480 MHz)"
+        ],
+        [
+          "Gyro (IMU)",
+          "ICM-42688-P"
+        ],
+        [
+          "OSD",
+          "AT7456E"
+        ],
+        [
+          "Baromètre",
+          "BMP280, DPS310 ou DPS368 (la nôtre : DPS310)"
+        ],
+        [
+          "Blackbox",
+          "16 Mo (mémoire flash)"
+        ],
+        [
+          "Dimensions",
+          "36,5 × 36,5 × 6 mm · trous 20 × 20 et 30,5 × 30,5 mm (Φ 4) · 7,3 g"
+        ]
+      ],
+      "autres": [
+        "Firmwares prévus par le fabricant : Betaflight (par défaut), INAV, ArduPilot.",
+        "Bande LED WS2812 et buzzer : oui."
+      ],
+      "es": [
+        "USB : Type-C",
+        "Tension d'entrée : 4 à 8S LiPo ou LiHV",
+        "Sorties moteurs : 8 (X8)",
+        "UART : 6, plus UART8 en réception seule (télémétrie des ESC)",
+        "I2C : oui (pads SDA, SCL)",
+        "Camera Control : oui (pads CAM, CC)"
+      ],
+      "uart": [
+        [
+          "UART1",
+          "T1 / R1",
+          "PA9",
+          "PA10",
+          "Récepteur : prise « Receiver » (T1, R1, 5V, G)"
+        ],
+        [
+          "UART2",
+          "T2",
+          "PA2",
+          "PA3",
+          "VTX analogique (pad T2)"
+        ],
+        [
+          "UART4",
+          "R4",
+          "PA0",
+          "PA1",
+          "SBUS de la prise HD (R4)"
+        ],
+        [
+          "UART6",
+          "T6 / R6",
+          "PC6",
+          "PC7",
+          "GPS (pads T6, R6, SDA, SCL, 5V, G)"
+        ],
+        [
+          "UART7",
+          "T7 / R7",
+          "PE8",
+          "PE7",
+          "Unité vidéo HD : prise « Vista/Link »"
+        ],
+        [
+          "UART8",
+          "R8",
+          "—",
+          "PE0",
+          "Télémétrie des ESC"
+        ]
+      ],
+      "alim": [
+        [
+          "Batterie",
+          "—",
+          "4 à 8S LiPo ou LiHV"
+        ],
+        [
+          "5 V",
+          "5V",
+          "BEC 2,5 A"
+        ],
+        [
+          "10 V",
+          "10V",
+          "BEC 2 A (unité vidéo HD)"
+        ]
+      ],
+      "connecteurs": [
+        [
+          "Récepteur",
+          "T1, R1, 5V, G"
+        ],
+        [
+          "Vista/Link (HD)",
+          "10V, G, T7, R7, G, R4 (SBUS)"
+        ],
+        [
+          "ESC",
+          "prise 8 fils vers l'ESC 4-en-1"
+        ]
+      ],
+      "plans": [
+        [
+          "../assets/img/cartes/sequre-h743-v2-plan.webp",
+          "Plan pad par pad, face des pastilles : VTX Walksnail (10V, G, T7, R7), buzzer (B+, B−), GPS (T6, R6, SDA, SCL, 5V, G). Le récepteur se branche sur la prise « Receiver » de l'autre face. Câble Walksnail Avatar GT : fil blanc (RX du VTX) sur T7, fil gris (TX du VTX) sur R7.",
+          "Plan TrueGlide, d'après le manuel SEQURE H743 V2"
+        ]
+      ],
       "photos": [],
       "essais": [
-        ["27/11/2026", "Essai en USB avec un firmware compilé à part (pas la version en ligne)", "réussi : 0 erreur I2C, capteurs détectés"],
-        ["07/12/2026", "Flash, capteurs, essai AM32 des ESC (SEQURE E70 G2 : réglages lus, écrits, relus, préparés hors ligne puis envoyés, sans faire tourner de moteur)", "réussis"],
-        ["après le 07/12/2026", "Montage", "les deux cartes reçues sont tombées en panne matérielle (le firmware Betaflight officiel ne démarrait plus non plus ; cause inconnue)"]
+        [
+          "27/11/2026",
+          "Essai en USB avec un firmware compilé à part (pas la version en ligne)",
+          "réussi : 0 erreur I2C, capteurs détectés"
+        ],
+        [
+          "07/12/2026",
+          "Flash, capteurs, essai AM32 des ESC (SEQURE E70 G2 : réglages lus, écrits, relus, préparés hors ligne puis envoyés, sans faire tourner de moteur)",
+          "réussis"
+        ],
+        [
+          "après le 07/12/2026",
+          "Montage",
+          "les deux cartes reçues sont tombées en panne matérielle (le firmware Betaflight officiel ne démarrait plus non plus ; cause inconnue)"
+        ]
       ],
-      "mises_en_garde": ["Moteurs, armement et vol n'ont pas été essayés sur cette carte."]
+      "mises_en_garde": [
+        "Moteurs, armement et vol n'ont pas été essayés sur cette carte."
+      ]
     },
     {
       "slug": "carte-foxeer-f722-v4",
       "nom": "Foxeer F722 V4",
       "cible": "FOXEERF722V4",
-      "fabricant": ["Foxeer", "https://www.foxeer.com/foxeer-f722-v4-fc-icm42688-dps310-g-610"],
+      "fabricant": [
+        "Foxeer",
+        "https://www.foxeer.com/foxeer-f722-v4-fc-icm42688-dps310-g-610"
+      ],
       "etat": "Reçue le 10/12/2026, pas encore essayée sous TrueGlide",
-      "tuiles": [["Processeur", "STM32F722RET6"], ["Gyro (IMU)", "ICM42688"], ["OSD", "compatible MAX7456 (« BF OSD »)"], ["Baromètre", "DPS310"], ["Blackbox", "16 Mo (mémoire flash)"], ["Dimensions", "37 × 37 mm · trous 30,5 × 30,5 mm (Φ 4) · 8 g"]],
-      "autres": ["Bande LED : 1 sortie WS2812.", "SmartAudio : oui.", "Orientation du gyro dans la cible : CW270."],
-      "es": ["USB : Type-C", "Tension d'entrée : 4 à 6S LiPo (14 à 28 V)", "Sorties moteurs : 4 (M1 PA9, M2 PA8, M3 PC9, M4 PC8) ; X8 possible par le CLI", "UART : 6", "I2C : oui (pads SDA, SCL ; baromètre sur I2C1)", "Buzzer : oui (PA4)", "Mesure batterie : PC0 ; courant : PC2"],
+      "tuiles": [
+        [
+          "Processeur",
+          "STM32F722RET6"
+        ],
+        [
+          "Gyro (IMU)",
+          "ICM42688"
+        ],
+        [
+          "OSD",
+          "compatible MAX7456 (« BF OSD »)"
+        ],
+        [
+          "Baromètre",
+          "DPS310"
+        ],
+        [
+          "Blackbox",
+          "16 Mo (mémoire flash)"
+        ],
+        [
+          "Dimensions",
+          "37 × 37 mm · trous 30,5 × 30,5 mm (Φ 4) · 8 g"
+        ]
+      ],
+      "autres": [
+        "Bande LED : 1 sortie WS2812.",
+        "SmartAudio : oui.",
+        "Orientation du gyro dans la cible : CW270."
+      ],
+      "es": [
+        "USB : Type-C",
+        "Tension d'entrée : 4 à 6S LiPo (14 à 28 V)",
+        "Sorties moteurs : 4 (M1 PA9, M2 PA8, M3 PC9, M4 PC8) ; X8 possible par le CLI",
+        "UART : 6",
+        "I2C : oui (pads SDA, SCL ; baromètre sur I2C1)",
+        "Buzzer : oui (PA4)",
+        "Mesure batterie : PC0 ; courant : PC2"
+      ],
       "uart": [
-        ["UART1", "T1 / R1", "PB6", "PB7", "Récepteur (pads T1, R1, 4V7/5V, G)"],
-        ["UART2", "TX2 / RX2", "PA2", "PA3", "RX2 : SBUS de la prise HD"],
-        ["UART3", "T3 / R3", "PB10", "PB11", "GPS et compas (pads T3, R3, SDA, SCL, 5V, GND)"],
-        ["UART4", "RX4", "PA0", "PA1", "Télémétrie des ESC (prise ESC)"],
-        ["UART5", "T5", "PC12", "PD2", "VTX analogique, SmartAudio (pad T5)"],
-        ["UART6", "TX6 / RX6", "PC6", "PC7", "Unité vidéo HD (prise HD)"]
+        [
+          "UART1",
+          "T1 / R1",
+          "PB6",
+          "PB7",
+          "Récepteur (pads T1, R1, 4V7/5V, G)"
+        ],
+        [
+          "UART2",
+          "TX2 / RX2",
+          "PA2",
+          "PA3",
+          "RX2 : SBUS de la prise HD"
+        ],
+        [
+          "UART3",
+          "T3 / R3",
+          "PB10",
+          "PB11",
+          "GPS et compas (pads T3, R3, SDA, SCL, 5V, GND)"
+        ],
+        [
+          "UART4",
+          "RX4",
+          "PA0",
+          "PA1",
+          "Télémétrie des ESC (prise ESC)"
+        ],
+        [
+          "UART5",
+          "T5",
+          "PC12",
+          "PD2",
+          "VTX analogique, SmartAudio (pad T5)"
+        ],
+        [
+          "UART6",
+          "TX6 / RX6",
+          "PC6",
+          "PC7",
+          "Unité vidéo HD (prise HD)"
+        ]
       ],
-      "alim": [["Batterie", "—", "4 à 6S LiPo (14 à 28 V)"], ["5 V", "5V", "BEC 3 A"], ["12 V", "12V", "BEC 3 A (unité vidéo)"]],
-      "connecteurs": [["Prise ESC", "GND, VCC, M1, M2, M3, M4, Curr, RX4 (même ordre que l'ESC Foxeer Reaper)"], ["Prise HD", "12V, GND, TX6, RX6, GND, RX2"], ["Pads VTX analogique", "T5, VTX, PASS"], ["Pads caméra", "CAM, CC, 5V, 12V"]],
+      "alim": [
+        [
+          "Batterie",
+          "—",
+          "4 à 6S LiPo (14 à 28 V)"
+        ],
+        [
+          "5 V",
+          "5V",
+          "BEC 3 A"
+        ],
+        [
+          "12 V",
+          "12V",
+          "BEC 3 A (unité vidéo)"
+        ]
+      ],
+      "connecteurs": [
+        [
+          "Prise ESC",
+          "GND, VCC, M1, M2, M3, M4, Curr, RX4 (même ordre que l'ESC Foxeer Reaper)"
+        ],
+        [
+          "Prise HD",
+          "12V, GND, TX6, RX6, GND, RX2"
+        ],
+        [
+          "Pads VTX analogique",
+          "T5, VTX, PASS"
+        ],
+        [
+          "Pads caméra",
+          "CAM, CC, 5V, 12V"
+        ]
+      ],
       "plans": [
-        ["../assets/img/cartes/foxeer-f722-v4-schema.webp", "Schéma de câblage : ESC, caméra, VTX, récepteur, GPS et compas, buzzer, LED.", "Image : Foxeer"],
-        ["../assets/img/cartes/foxeer-f722-v4-x8.webp", "Branchement en X8 : M5 à M8 (à régler dans le CLI).", "Image : Foxeer"],
-        ["../assets/img/cartes/foxeer-f722-v4-dimensions.webp", "Dimensions : 37 × 37 mm, trous 30,5 × 30,5 mm, Φ 4 mm.", "Image : Foxeer"]
+        [
+          "../assets/img/cartes/foxeer-f722-v4-reaper-65a-plan.webp",
+          "Plan fil par fil avec l'ESC Foxeer Reaper F4 128K 65A : ESC, récepteur ELRS, Walksnail Avatar GT, GPS, buzzer, batterie, et les contrôles de sécurité avant tout branchement.",
+          "Plan TrueGlide, d'après les pages produit Foxeer ; schémas du bas : Foxeer"
+        ],
+        [
+          "../assets/img/cartes/foxeer-f722-v4-schema.webp",
+          "Schéma de câblage : ESC, caméra, VTX, récepteur, GPS et compas, buzzer, LED.",
+          "Image : Foxeer"
+        ],
+        [
+          "../assets/img/cartes/foxeer-f722-v4-x8.webp",
+          "Branchement en X8 : M5 à M8 (à régler dans le CLI).",
+          "Image : Foxeer"
+        ],
+        [
+          "../assets/img/cartes/foxeer-f722-v4-dimensions.webp",
+          "Dimensions : 37 × 37 mm, trous 30,5 × 30,5 mm, Φ 4 mm.",
+          "Image : Foxeer"
+        ]
       ],
-      "photos": [["../assets/img/cartes/foxeer-f722-v4-dessus.webp", "Dessus.", "Image : Foxeer"], ["../assets/img/cartes/foxeer-f722-v4-dessous.webp", "Dessous.", "Image : Foxeer"]],
+      "photos": [
+        [
+          "../assets/img/cartes/foxeer-f722-v4-dessus.webp",
+          "Dessus.",
+          "Image : Foxeer"
+        ],
+        [
+          "../assets/img/cartes/foxeer-f722-v4-dessous.webp",
+          "Dessous.",
+          "Image : Foxeer"
+        ]
+      ],
       "essais": [
-        ["10/12/2026", "Réception, firmware d'usine Betaflight 4.5.3", "ICM42688P et DPS310 détectés ; processeur 33 %, 37 °C ; 9 erreurs I2C au démarrage"],
-        ["à venir", "Essais sous TRUEGLIDE", "pas encore faits"]
+        [
+          "10/12/2026",
+          "Réception, firmware d'usine Betaflight 4.5.3",
+          "ICM42688P et DPS310 détectés ; processeur 33 %, 37 °C ; 9 erreurs I2C au démarrage"
+        ],
+        [
+          "à venir",
+          "Essais sous TRUEGLIDE",
+          "pas encore faits"
+        ]
       ],
-      "mises_en_garde": ["6S au maximum.", "X8 : seulement par le CLI."]
+      "mises_en_garde": [
+        "6S au maximum.",
+        "X8 : seulement par le CLI."
+      ]
     },
     {
       "slug": "carte-foxeer-h7-mpu6000",
       "nom": "Foxeer H7 MPU6000 (X8)",
       "cible": "FOXEERH743",
-      "fabricant": ["Foxeer", "https://www.foxeer.com/foxeer-h7-mpu6000-fc-8s-dual-bec-barometer-x8-g-503"],
+      "fabricant": [
+        "Foxeer",
+        "https://www.foxeer.com/foxeer-h7-mpu6000-fc-8s-dual-bec-barometer-x8-g-503"
+      ],
       "etat": "Reçue le 10/12/2026, pas encore essayée sous TrueGlide",
-      "tuiles": [["Processeur", "STM32H743"], ["Gyro (IMU)", "MPU6000"], ["OSD", "compatible MAX7456 (« BF OSD »)"], ["Baromètre", "DPS310"], ["Blackbox", "16 Mo (mémoire flash)"], ["Dimensions", "37 × 37 mm · trous 30,5 × 30,5 mm (Φ 4) · 7,8 g"]],
-      "autres": ["Bande LED : 1 sortie WS2812.", "SmartAudio : oui.", "Firmwares prévus par le fabricant : Betaflight (FOXEERH743) et ArduPilot.", "Foxeer vend aussi une version Mini sous le même nom (20 × 20 mm) : cette fiche est celle de la grande carte 37 × 37 mm."],
-      "es": ["USB : Type-C", "Tension d'entrée : 4 à 8S LiPo", "Sorties moteurs : 8 (M1 PB4, M2 PB5, M3 PB0, M4 PB1, M5 PD12, M6 PD13, M7 PC8, M8 PC9)", "Servos : 2 (S1 PE5, S2 PE6)", "UART : 6 complets, plus RX8 (télémétrie des ESC)", "I2C : oui (pads SCL, SDA)", "Buzzer : oui (PD2)", "Mesure batterie : PC3 ; courant : PC2 ; RSSI : PC5"],
+      "tuiles": [
+        [
+          "Processeur",
+          "STM32H743"
+        ],
+        [
+          "Gyro (IMU)",
+          "MPU6000"
+        ],
+        [
+          "OSD",
+          "compatible MAX7456 (« BF OSD »)"
+        ],
+        [
+          "Baromètre",
+          "DPS310"
+        ],
+        [
+          "Blackbox",
+          "16 Mo (mémoire flash)"
+        ],
+        [
+          "Dimensions",
+          "37 × 37 mm · trous 30,5 × 30,5 mm (Φ 4) · 7,8 g"
+        ]
+      ],
+      "autres": [
+        "Bande LED : 1 sortie WS2812.",
+        "SmartAudio : oui.",
+        "Firmwares prévus par le fabricant : Betaflight (FOXEERH743) et ArduPilot.",
+        "Foxeer vend aussi une version Mini sous le même nom (20 × 20 mm) : cette fiche est celle de la grande carte 37 × 37 mm."
+      ],
+      "es": [
+        "USB : Type-C",
+        "Tension d'entrée : 4 à 8S LiPo",
+        "Sorties moteurs : 8 (M1 PB4, M2 PB5, M3 PB0, M4 PB1, M5 PD12, M6 PD13, M7 PC8, M8 PC9)",
+        "Servos : 2 (S1 PE5, S2 PE6)",
+        "UART : 6 complets, plus RX8 (télémétrie des ESC)",
+        "I2C : oui (pads SCL, SDA)",
+        "Buzzer : oui (PD2)",
+        "Mesure batterie : PC3 ; courant : PC2 ; RSSI : PC5"
+      ],
       "uart": [
-        ["UART1", "T1 / R1", "PA9", "PA10", "Récepteur (port série par défaut)"],
-        ["UART2", "T2 / R2", "PA2", "PA3", "Libre"],
-        ["UART3", "T3 / R3", "PB10", "PB11", "Libre (GPS…)"],
-        ["UART4", "T4 / R4", "PA0", "PA1", "R4 : SBUS de la prise HD"],
-        ["UART6", "T6 / R6", "PC6", "PC7", "Libre"],
-        ["UART7", "TX7 / RX7", "PE8", "PE7", "Unité vidéo HD (prise HD)"],
-        ["UART8", "R8", "PE1", "PE0", "Télémétrie des ESC (prise ESC)"]
+        [
+          "UART1",
+          "T1 / R1",
+          "PA9",
+          "PA10",
+          "Récepteur (port série par défaut)"
+        ],
+        [
+          "UART2",
+          "T2 / R2",
+          "PA2",
+          "PA3",
+          "Libre"
+        ],
+        [
+          "UART3",
+          "T3 / R3",
+          "PB10",
+          "PB11",
+          "Libre (GPS…)"
+        ],
+        [
+          "UART4",
+          "T4 / R4",
+          "PA0",
+          "PA1",
+          "R4 : SBUS de la prise HD"
+        ],
+        [
+          "UART6",
+          "T6 / R6",
+          "PC6",
+          "PC7",
+          "Libre"
+        ],
+        [
+          "UART7",
+          "TX7 / RX7",
+          "PE8",
+          "PE7",
+          "Unité vidéo HD (prise HD)"
+        ],
+        [
+          "UART8",
+          "R8",
+          "PE1",
+          "PE0",
+          "Télémétrie des ESC (prise ESC)"
+        ]
       ],
-      "alim": [["Batterie", "B-", "4 à 8S LiPo"], ["3,3 V", "3V3", "0,5 A"], ["5 V", "5V", "BEC 2 A"], ["10 V", "10V", "BEC 2 A (vidéo) ; pad VTX en 10 V ou 5 V par un pont à souder"]],
-      "connecteurs": [["Prise ESC", "GND, VCC, M1, M2, M3, M4, Curr, R8"], ["Prise HD (DJI / HDZero)", "10V, GND, TX7, RX7, GND, RX4"]],
+      "alim": [
+        [
+          "Batterie",
+          "B-",
+          "4 à 8S LiPo"
+        ],
+        [
+          "3,3 V",
+          "3V3",
+          "0,5 A"
+        ],
+        [
+          "5 V",
+          "5V",
+          "BEC 2 A"
+        ],
+        [
+          "10 V",
+          "10V",
+          "BEC 2 A (vidéo) ; pad VTX en 10 V ou 5 V par un pont à souder"
+        ]
+      ],
+      "connecteurs": [
+        [
+          "Prise ESC",
+          "GND, VCC, M1, M2, M3, M4, Curr, R8"
+        ],
+        [
+          "Prise HD (DJI / HDZero)",
+          "10V, GND, TX7, RX7, GND, RX4"
+        ]
+      ],
       "plans": [
-        ["../assets/img/cartes/foxeer-h7-schema.webp", "Schéma de câblage : ESC, caméra, VTX (10 V ou 5 V), récepteur, GPS et compas, buzzer, LED.", "Image : Foxeer"],
-        ["../assets/img/cartes/foxeer-h7-dimensions.webp", "Dimensions : 37 × 37 mm, trous 30,5 × 30,5 mm, Φ 4 mm.", "Image : Foxeer"]
+        [
+          "../assets/img/cartes/foxeer-h7-schema.webp",
+          "Schéma de câblage : ESC, caméra, VTX (10 V ou 5 V), récepteur, GPS et compas, buzzer, LED.",
+          "Image : Foxeer"
+        ],
+        [
+          "../assets/img/cartes/foxeer-h7-dimensions.webp",
+          "Dimensions : 37 × 37 mm, trous 30,5 × 30,5 mm, Φ 4 mm.",
+          "Image : Foxeer"
+        ]
       ],
-      "photos": [["../assets/img/cartes/foxeer-h7-dessus.webp", "Dessus.", "Image : Foxeer"], ["../assets/img/cartes/foxeer-h7-dessous.webp", "Dessous.", "Image : Foxeer"]],
+      "photos": [
+        [
+          "../assets/img/cartes/foxeer-h7-dessus.webp",
+          "Dessus.",
+          "Image : Foxeer"
+        ],
+        [
+          "../assets/img/cartes/foxeer-h7-dessous.webp",
+          "Dessous.",
+          "Image : Foxeer"
+        ]
+      ],
       "essais": [
-        ["10/12/2026", "Réception, firmware d'usine Betaflight 4.5.3", "MPU6000 et DPS310 détectés ; processeur 15 %, 35 °C ; 9 erreurs I2C au démarrage"],
-        ["à venir", "Essais sous TRUEGLIDE", "pas encore faits"]
+        [
+          "10/12/2026",
+          "Réception, firmware d'usine Betaflight 4.5.3",
+          "MPU6000 et DPS310 détectés ; processeur 15 %, 35 °C ; 9 erreurs I2C au démarrage"
+        ],
+        [
+          "à venir",
+          "Essais sous TRUEGLIDE",
+          "pas encore faits"
+        ]
       ],
-      "mises_en_garde": ["Vérifiez que vous avez la grande version (37 × 37 mm) et non la Mini."]
+      "mises_en_garde": [
+        "Vérifiez que vous avez la grande version (37 × 37 mm) et non la Mini."
+      ]
     }
   ]
 }
