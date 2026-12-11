@@ -230,7 +230,7 @@
         ],
         [
           "Baromètre",
-          "DPS310"
+          "DPS310 (relevé sur une carte ; BMP280 possible selon les séries)"
         ],
         [
           "Blackbox",
