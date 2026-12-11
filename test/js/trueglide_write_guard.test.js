@@ -119,7 +119,7 @@ describe("contre-audit (constat 6) : relecture réglage par réglage", () => {
             ["feature GPS"],
             get({ p_roll: "50" }),
         );
-        expect(r).toEqual({ checked: 1, mismatches: [], unchecked: 2 });
+        expect(r).toEqual({ checked: 1, mismatches: [], unchecked: 2, profiles: 1 });
     });
     it("retrouve un « set » de profil dans la section de ce profil, pas dans un autre (22/11/2026)", async () => {
         const diff = ["# diff all", "profile 0", "set p_roll = 45", "profile 3", "", "# profile 3", "set p_roll = 52"];
@@ -130,11 +130,13 @@ describe("contre-audit (constat 6) : relecture réglage par réglage", () => {
             checked: 1,
             mismatches: [],
             unchecked: 0,
+            profiles: 1,
         });
         expect(await verifySent(["profile 0", "set p_roll = 52"], diff, noGet)).toEqual({
             checked: 0,
             mismatches: [],
             unchecked: 1,
+            profiles: 1,
         });
     });
     it("message : jamais « tout en place » sans relecture réelle", () => {
@@ -150,7 +152,7 @@ describe("contre-audit (constat 6) : relecture réglage par réglage", () => {
         expect(verificationMessage({ verified: false }, "f.txt", msg)).toBe("tfOfflineSentNotVerified(f.txt)");
         expect(verificationMessage({ verified: true, lost: true }, "f.txt", msg)).toBe("tfOfflineSentLost(f.txt)");
         expect(verificationMessage({ verified: true, checked: 3, mismatches: [], unchecked: 0 }, "f.txt", msg)).toBe(
-            "tfVerifyAllOk(3)",
+            "tfVerifyAllOk(3|)",
         );
     });
 });
@@ -234,11 +236,11 @@ describe("relecture : CLI muet juste après le redémarrage", () => {
             return ["craft_name = Drone B"];
         };
         const r = await verifySent(["set craft_name = Drone B"], [], getFn);
-        expect(r).toEqual({ checked: 1, mismatches: [], unchecked: 0 });
+        expect(r).toEqual({ checked: 1, mismatches: [], unchecked: 0, profiles: 0 });
         const r2 = await verifySent(["set craft_name = Drone B"], [], async () => {
             throw new Error("muet");
         });
-        expect(r2).toEqual({ checked: 0, mismatches: [], unchecked: 1 });
+        expect(r2).toEqual({ checked: 0, mismatches: [], unchecked: 1, profiles: 0 });
         expect(verificationMessage({ verified: true, ...r2 }, "f.txt", msg)).toBe("tfVerifyNotRead(1|f.txt)");
     }, 10000);
 });
@@ -298,5 +300,116 @@ describe("carte hors ligne : message après l'envoi, redémarrage annoncé une s
                 expect(text.match(word)).toHaveLength(1);
             });
         }
+    }
+});
+
+// TrueGlide (11/12/2026) : fichier type H743 V1 du 09/12, 86 lignes préparées hors ligne (sans nom ni numéro de carte).
+// L'écran disait « 86 changement(s) » puis « 72 contrôlé(s) … ; 6 autre(s) » : les 8 choix de profil manquaient.
+describe("relecture : les choix de profil sont comptés (86 = 72 + 6 + 8)", () => {
+    // 72 lignes retrouvées : 5 feature, 3 serial, 2 beacon, 3 aux, 49 set relus par get, 10 set de profil dans le diff
+    const top = [
+        "feature -AIRMODE",
+        "feature GPS",
+        "feature TELEMETRY",
+        "feature OSD",
+        "feature -LED_STRIP",
+        "serial UART1 64 115200 57600 0 115200",
+        "serial UART6 2 115200 57600 0 115200",
+        "serial UART7 131073 115200 57600 0 115200",
+        "beacon -RX_LOST",
+        "beacon -RX_SET",
+        "aux 0 0 1 1850 2100 0 0",
+        "aux 1 1 2 900 1150 0 0",
+        "aux 2 2 2 1375 1600 0 0",
+    ];
+    const gets = Array.from({ length: 49 }, (_, i) => `set reglage_${i} = ${i}`);
+    const values = Object.fromEntries(gets.map((_, i) => [`reglage_${i}`, String(i)]));
+    // 6 non relues : 6 set de profil absents de la section relue (ex. valeur par défaut, donc pas dans le diff)
+    const commands = [
+        ...top,
+        ...gets,
+        "profile 0",
+        "set p_roll = 45",
+        "set p_pitch = 47",
+        "set i_roll = 80",
+        "set d_roll = 30",
+        "set d_pitch = 32",
+        "rateprofile 1",
+        "set roll_rc_rate = 100",
+        "set pitch_rc_rate = 100",
+        "set yaw_rc_rate = 100",
+        "rateprofile 2",
+        "set roll_expo = 0",
+        "set pitch_expo = 0",
+        "set yaw_expo = 0",
+        "rateprofile 3",
+        "set roll_srate = 70",
+        "set pitch_srate = 70",
+        "set yaw_srate = 70",
+        "battery_profile 0",
+        "set vbat_min_cell_voltage = 330",
+        "set vbat_warning_cell_voltage = 350",
+        "profile 2",
+        "rateprofile 3",
+        "battery_profile 0",
+    ];
+    const after = [
+        "# diff all",
+        ...top,
+        "profile 0",
+        "set p_roll = 45",
+        "set p_pitch = 47",
+        "set i_roll = 80",
+        "set d_roll = 30",
+        "rateprofile 1",
+        "set roll_rc_rate = 100",
+        "set pitch_rc_rate = 100",
+        "rateprofile 3",
+        "set roll_srate = 70",
+        "set pitch_srate = 70",
+        "set yaw_srate = 70",
+        "battery_profile 0",
+        "set vbat_min_cell_voltage = 330",
+    ];
+    const getFn = async (c) => {
+        const name = c.replace(/^get\s+/, "");
+        return [`${name} = ${values[name]}`];
+    };
+    it("72 contrôlées, 6 non relues, 8 choix de profil : la somme fait les 86 lignes", async () => {
+        expect(commands).toHaveLength(86);
+        const r = await verifySent(commands, after, getFn);
+        expect(r).toEqual({ checked: 72, mismatches: [], unchecked: 6, profiles: 8 });
+        expect(r.checked + r.unchecked + r.profiles).toBe(commands.length);
+    });
+    for (const [lang, expected] of [
+        [
+            "fr",
+            "Carte relue après l'enregistrement : 72 réglage(s) contrôlé(s) un par un, tous en place ; 8 choix de profil (profile, rateprofile, battery_profile), normal, pas relus un par un ; 6 autre(s) non relu(s) un par un (réglages d'un autre profil ou d'onglet) : vérifiez-les à l'écran.",
+        ],
+        [
+            "en",
+            "Board read back after saving: 72 setting(s) checked one by one, all in place; 8 profile choice(s) (profile, rateprofile, battery_profile), normal, not read back one by one; 6 other(s) not read back one by one (another profile or tab settings): check them on screen.",
+        ],
+    ]) {
+        const texts = JSON.parse(readFileSync(path.resolve(__dirname, `../../locales/${lang}/messages.json`), "utf8"));
+        const real = (k, a = []) => a.reduce((s, v, i) => s.split(`$${i + 1}`).join(v), texts[k].message);
+        it(`message ${lang} : les 86 lignes sont toutes annoncées`, async () => {
+            const r = await verifySent(commands, after, getFn);
+            const saved = sentResult(86, { ok: true, verified: true, lost: false, ...r }, "f.txt");
+            expect(verificationMessage(saved, "f.txt", real)).toBe(expected);
+        });
+        it(`message ${lang} : sans choix de profil, rien n'est ajouté`, () => {
+            const saved = { verified: true, checked: 3, mismatches: [], unchecked: 0, profiles: 0 };
+            expect(verificationMessage(saved, "f.txt", real)).toBe(
+                lang === "fr"
+                    ? "Carte relue après l'enregistrement : 3 réglage(s) contrôlé(s) un par un, tous en place."
+                    : "Board read back after saving: 3 setting(s) checked one by one, all in place.",
+            );
+            expect(
+                verificationMessage({ ...saved, profiles: 2 }, "f.txt", real).endsWith(
+                    lang === "fr" ? "pas relus un par un." : "not read back one by one.",
+                ),
+            ).toBe(true);
+        });
     }
 });
