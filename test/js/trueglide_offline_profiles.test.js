@@ -66,8 +66,8 @@ describe("Carte hors ligne : réglages de chaque profil", () => {
         const rec = recording();
         const b = board(rec);
         b.cli("profile 3");
-        b.cli("set craft_name = HORNET");
-        expect(rec.cli["get craft_name"][0]).toBe("craft_name = HORNET");
+        b.cli("set craft_name = DRONE1");
+        expect(rec.cli["get craft_name"][0]).toBe("craft_name = DRONE1");
     });
 
     it("refuse un profil inexistant, et tout changement si la récolte ne donne pas les profils actifs", () => {
