@@ -395,7 +395,7 @@
         ]
       ],
       "mises_en_garde": [
-        "Carte fournie par SEQURE, montée avec l'ESC 4-en-1 SEQURE E70 G2 (AM32), un récepteur ELRS et un Walksnail Avatar GT.",
+        "Carte fournie par SEQURE, montée avec l'ESC 4-en-1 SEQURE E70 G2 (AM32, fourni par SEQURE), un récepteur ELRS et un Walksnail Avatar GT.",
         "La descente AUTO-LAND du failsafe n'est pas essayée (ni au banc, ni en vol)."
       ]
     },
@@ -542,6 +542,7 @@
         ]
       ],
       "mises_en_garde": [
+        "Carte fournie par SEQURE, essayée avec l'ESC 4-en-1 SEQURE E70 G2 (AM32), fourni par SEQURE.",
         "Moteurs, armement et vol n'ont pas été essayés sur cette carte."
       ]
     },
@@ -720,6 +721,7 @@
         ]
       ],
       "mises_en_garde": [
+        "Carte fournie par Foxeer.",
         "6S au maximum.",
         "X8 : seulement par le CLI."
       ]
@@ -895,6 +897,7 @@
         ]
       ],
       "mises_en_garde": [
+        "Carte fournie par Foxeer.",
         "Vérifiez que vous avez la grande version (37 × 37 mm) et non la Mini."
       ]
     }
