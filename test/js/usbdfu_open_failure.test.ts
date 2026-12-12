@@ -257,3 +257,87 @@ describe("DFU open failure diagnostics", () => {
         await expect(transport.releaseInterface(0)).resolves.toBeUndefined();
     });
 });
+
+// TrueGlide (05/12/2026, audit E1 ; repris le 12/12/2026) : jamais de fin de flash muette.
+describe("DFU : un flash arrêté sans message le dit", () => {
+    const types = { INVALID: "invalid", ACTION: "action", FLASHING: "flashing" };
+    const hex = { data: [], end_of_file: true, bytes_total: 0, start_linear_address: 0 };
+
+    function dfuWith(calls: unknown[][], options: { exitDfu?: boolean } = {}) {
+        const dfu = new UsbDfuProtocol(new FailingOpenTransport(accessDenied()) as unknown as DfuTransport);
+        dfu.hex = hex;
+        dfu.options = {
+            erase_chip: false,
+            exitDfu: options.exitDfu ?? false,
+            flashMessageTypes: types,
+            flashingMessage: (message, type) => calls.push(["message", message, type]),
+            resetFlashingState: () => calls.push(["reset"]),
+        };
+        dfu._succeeded = false;
+        dfu._failureShown = false;
+        return dfu;
+    }
+
+    beforeEach(() => {
+        setActivePinia(createPinia());
+    });
+
+    it("arrêt sur une erreur sans message (effacement, écriture…) : « Flash non fait », avant la remise à zéro", () => {
+        const calls: unknown[][] = [];
+        const dfu = dfuWith(calls);
+        dfu.flashingMessage("stm32Flashing", types.FLASHING);
+        dfu.cleanup();
+        // avant la remise à zéro : la page garde ce message comme résultat du flash
+        expect(calls.slice(-2)).toEqual([["message", "tfFlasherFlashNotDone", types.INVALID], ["reset"]]);
+    });
+
+    it("échec déjà affiché, ou action demandée : pas de second message", () => {
+        for (const type of [types.INVALID, types.ACTION]) {
+            const calls: unknown[][] = [];
+            const dfu = dfuWith(calls);
+            dfu.flashingMessage("deja", type);
+            dfu.cleanup();
+            expect(calls).toEqual([["message", "deja", type], ["reset"]]);
+        }
+    });
+
+    it("échec d'ouverture avec un firmware chargé : un seul message d'échec", async () => {
+        mockedGetOS.mockReturnValue("Windows");
+        const calls: unknown[][] = [];
+        const dfu = dfuWith(calls);
+        dfu.connectedDevice = { path: "usb_test", displayName: "DFU" };
+        dfu.openDevice();
+        await settle();
+        expect(calls).toEqual([["message", "dfuDeviceAccessDeniedWindows", types.INVALID], ["reset"]]);
+    });
+
+    it("flash réussi : pas de message d'échec", () => {
+        const calls: unknown[][] = [];
+        const dfu = dfuWith(calls);
+        dfu._succeeded = true;
+        dfu.cleanup();
+        expect(calls).toEqual([["reset"]]);
+        const calls2: unknown[][] = [];
+        dfuWith(calls2).cleanup(true);
+        expect(calls2).toEqual([]);
+    });
+
+    it("simple sortie du mode DFU : pas de « Flash non fait »", () => {
+        const calls: unknown[][] = [];
+        dfuWith(calls, { exitDfu: true }).cleanup();
+        expect(calls).toEqual([["reset"]]);
+    });
+
+    it("un nouveau flash repart sans l'état du précédent", async () => {
+        const calls: unknown[][] = [];
+        const dfu = dfuWith(calls);
+        dfu._succeeded = true;
+        dfu._failureShown = true;
+        vi.spyOn(dfu, "getDevices").mockResolvedValue([{ path: "usb_test", displayName: "DFU" }]);
+        vi.spyOn(dfu, "openDevice").mockImplementation(() => {});
+        await dfu.connect("usb_test", hex, { flashMessageTypes: types });
+        expect(dfu._succeeded).toBe(false);
+        expect(dfu._failureShown).toBe(false);
+        dfu._connecting = false;
+    });
+});

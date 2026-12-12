@@ -31,7 +31,13 @@ import MSPCodes, { MSP2TextType } from "./msp/MSPCodes";
 import PortUsage from "./port_usage";
 import DeviceHandler from "./device_handler";
 import { isPersistentUsbBridge } from "./protocols/devices";
-import { API_VERSION_1_45, API_VERSION_1_46, API_VERSION_1_47, API_VERSION_ACCEPTED } from "./data_storage";
+import {
+    API_VERSION_1_45,
+    API_VERSION_1_46,
+    API_VERSION_1_47,
+    API_VERSION_ACCEPTED,
+    API_VERSION_MAX_SUPPORTED,
+} from "./data_storage";
 import { bit_check } from "./bit";
 import { have_sensor } from "./sensor_helpers";
 import { gui_log } from "./gui_log";
@@ -58,6 +64,7 @@ import { isMspCancelled } from "./msp/mspErrors";
 import { TABS, tabSwitchCleanup } from "./tab_adapters";
 import { addTimeout, killAllIntervals, killAllTimeouts, removeTimeout } from "./timers";
 import { showCliPanel } from "./cli_panel";
+import { apiTooNew, makeWriteGuard } from "./trueglide/api_guard";
 import {
     DEFAULT_ALLOWED_FC_TABS_WHEN_CONNECTED,
     DEFAULT_ALLOWED_TABS,
@@ -67,6 +74,20 @@ import {
 } from "../stores/navigation";
 
 type ReadInfo = Parameters<typeof MSP.read>[0];
+
+// TrueGlide (04/12/2026) : carte à l'API plus récente que ce logiciel : message (au plus une fenêtre toutes les 10 s)
+let apiWarnedAt = 0;
+function warnApiTooNew() {
+    const text = i18n.getMessage("tfApiTooNew", [
+        useFlightControllerStore().config.apiVersion,
+        API_VERSION_MAX_SUPPORTED,
+    ]);
+    gui_log(text);
+    if (Date.now() - apiWarnedAt > 10000) {
+        apiWarnedAt = Date.now();
+        globalThis.alert?.(text);
+    }
+}
 
 interface ReportedProblem {
     name: string;
@@ -999,6 +1020,17 @@ function onOpen(openInfo: unknown) {
             if (fcStore.config.apiVersion === "0.0.0" || !semver.valid(fcStore.config.apiVersion)) {
                 abortConnection();
                 return;
+            }
+
+            // TrueGlide (04/12/2026, essai TG-2612-E1) : API plus récente que celle connue (Betaflight 2026.12,
+            // API 1.49) : lecture seule, et on le dit tout de suite
+            if (apiTooNew(fcStore.config.apiVersion, API_VERSION_MAX_SUPPORTED)) {
+                MSP.writeGuard = makeWriteGuard(MSPCodes);
+                MSP.onWriteRefused = warnApiTooNew;
+                warnApiTooNew();
+            } else {
+                MSP.writeGuard = null;
+                MSP.onWriteRefused = null;
             }
 
             if (semver.gte(fcStore.config.apiVersion, API_VERSION_ACCEPTED)) {

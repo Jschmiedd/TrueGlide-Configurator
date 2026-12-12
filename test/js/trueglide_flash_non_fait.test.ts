@@ -46,8 +46,9 @@ function setup() {
 function expectNotDone({ flashingMessage, resetFlashingState, order }: ReturnType<typeof setup>) {
     expect(resetFlashingState).toHaveBeenCalled();
     expect(flashingMessage).toHaveBeenCalledWith(NOT_DONE, "INVALID");
-    // the message comes after the reset, so the reset does not wipe it
-    expect(order[order.length - 1]).toBe(`msg:${NOT_DONE}`);
+    // le message vient avant la remise à zéro : la page ne garde comme résultat qu'un message reçu pendant le flash
+    expect(order.indexOf(`msg:${NOT_DONE}`)).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf(`msg:${NOT_DONE}`)).toBeLessThan(order.lastIndexOf("reset"));
     // never a success (or « terminé ») message
     const said = flashingMessage.mock.calls.map((c) => c[0]);
     for (const key of SUCCESS_KEYS) {

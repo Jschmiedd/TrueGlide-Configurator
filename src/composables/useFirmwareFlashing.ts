@@ -32,6 +32,7 @@ import { getConnectionState } from "../js/connection_state";
 import type { ParsedHex } from "../js/workers/hex_parser";
 import type { STM32FlashOptions } from "../js/protocols/webstm32";
 import { useConnectionStore } from "../stores/connection";
+import { gui_log } from "../js/gui_log";
 
 type Translate = (key: string, params?: Record<string, unknown>) => string;
 type FlashingMessage = (message: string | null, type: string) => unknown;
@@ -448,6 +449,11 @@ export function useFirmwareFlashing(params: FirmwareFlashingParams) {
                 })
                 .catch((error) => {
                     console.error("Permission request failed", error);
+                    // TrueGlide (04/12/2026, essai TG-2612-E1) : aucune carte en mode DFU choisie ou trouvée : le dire,
+                    // sinon la page revenait à l'état de départ sans aucun message d'échec. Avant la remise à zéro,
+                    // pour que la page le garde comme résultat du flash.
+                    flashingMessage?.($t?.("tfFlasherNoDfuDevice"), FLASH_MESSAGE_TYPES?.INVALID);
+                    gui_log($t?.("tfFlasherNoDfuDevice") ?? "");
                     resetFlashingState?.();
                 });
         }

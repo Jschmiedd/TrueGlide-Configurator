@@ -226,6 +226,9 @@ export class UsbDfuProtocol extends EventTarget {
     hex: ParsedHex | null = null;
     verify_hex: number[][] = [];
     _connecting = false;
+    // TrueGlide (05/12/2026, audit E1) : un flash qui s'arrête sans « SUCCÈS » ni message d'échec doit le dire
+    _succeeded = false;
+    _failureShown = false;
 
     bareBoard?: string;
     // Set by connect() before any flashing step reads them.
@@ -360,6 +363,8 @@ export class UsbDfuProtocol extends EventTarget {
             return;
         }
         this._connecting = true;
+        this._succeeded = false;
+        this._failureShown = false;
 
         this.hex = hex;
         this.bareBoard = options?.bareBoard;
@@ -420,6 +425,11 @@ export class UsbDfuProtocol extends EventTarget {
     }
 
     flashingMessage(message: string | null, type?: string): void {
+        // échec affiché, ou action demandée (carte protégée en lecture…) : le message reste, pas de second message
+        const types = this.options?.flashMessageTypes;
+        if (type !== undefined && (type === types?.INVALID || type === types?.ACTION)) {
+            this._failureShown = true;
+        }
         this.options?.flashingMessage?.(message, type);
     }
 
@@ -1601,6 +1611,7 @@ export class UsbDfuProtocol extends EventTarget {
 
         if (verify) {
             console.log(`${this.logHead} Programming: SUCCESSFUL`);
+            this._succeeded = true;
             // update progress bar
             this.flashingMessage(i18n.getMessage("stm32ProgrammingSuccessful"), this.options?.flashMessageTypes?.VALID);
             this.showProgrammingNotification("programmingSuccessfulNotification");
@@ -1655,6 +1666,13 @@ export class UsbDfuProtocol extends EventTarget {
         this.releaseInterface(0);
 
         connectionStore.connectLock = false;
+
+        // TrueGlide (05/12/2026, audit E1) : arrêt sur une erreur (ouverture, effacement, écriture…) qui n'a rien
+        // affiché : jamais de fin muette, l'écran dit que le flash n'est pas fait. Avant la remise à zéro de la page,
+        // pour que le message reste affiché comme résultat du flash. Pas pour une simple sortie du mode DFU.
+        if (this.hex && !succeeded && !this._succeeded && !this._failureShown && !this.options?.exitDfu) {
+            this.flashingMessage(i18n.getMessage("tfFlasherFlashNotDone"), this.options?.flashMessageTypes?.INVALID);
+        }
 
         if (!succeeded) {
             this.options?.resetFlashingState?.();

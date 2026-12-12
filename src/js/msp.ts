@@ -25,6 +25,7 @@ import { MspDataView } from "./msp/mspBytes";
 import { useNavigationStore } from "../stores/navigation";
 import { useConnectionStore } from "../stores/connection";
 import { pinia } from "./pinia_instance";
+import type { WriteGuard } from "./trueglide/api_guard";
 
 /** A request payload: the encoders read `.length` and index it, so an array-like of bytes. */
 export type MspPayload = ArrayLike<number> | false | undefined;
@@ -143,6 +144,11 @@ const MSP = {
     callbacks: [] as MspRequest[],
     parked: new Map<number, MspRequest[]>(), // errorAware requests parked behind an in-flight same-code request
     onTimeout: null as ((code: number) => void) | null, // invoked with the code when an errorAware request exhausts MAX_RETRIES
+    // TrueGlide (04/12/2026) : garde d'écriture, posée à la connexion d'une carte à l'API trop récente
+    // ((code, contenu) => nom de l'écriture refusée, sinon null ; voir trueglide/api_guard.ts). onWriteRefused :
+    // avertir l'écran.
+    writeGuard: null as WriteGuard | null,
+    onWriteRefused: null as ((name: string) => void) | null,
     // CRC error count; lives in the connection store so the status bar stays reactive.
     get packet_error(): number {
         return useConnectionStore(pinia).packetErrors;
@@ -481,6 +487,15 @@ const MSP = {
         errorAware: boolean,
         notifyTimeout = true,
     ): boolean {
+        const refused = this.writeGuard?.(code, data);
+        if (refused) {
+            console.warn(`MSP: ${refused} refusé (API de la carte plus récente que ce logiciel, lecture seule)`);
+            this.onWriteRefused?.(refused);
+            if (errorAware && callback_msp) {
+                callback_msp(null, new MspCancelledError(`${refused}: lecture seule`, code, "api"));
+            }
+            return false;
+        }
         const bufferOut = code <= 254 ? this.encode_message_v1(code, data) : this.encode_message_v2(code, data);
         const view = new Uint8Array(bufferOut);
 

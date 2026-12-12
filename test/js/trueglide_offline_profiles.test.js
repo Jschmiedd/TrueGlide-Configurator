@@ -66,8 +66,8 @@ describe("Carte hors ligne : réglages de chaque profil", () => {
         const rec = recording();
         const b = board(rec);
         b.cli("profile 3");
-        b.cli("set craft_name = HORNET");
-        expect(rec.cli["get craft_name"][0]).toBe("craft_name = HORNET");
+        b.cli("set craft_name = DRONE1");
+        expect(rec.cli["get craft_name"][0]).toBe("craft_name = DRONE1");
     });
 
     it("refuse un profil inexistant, et tout changement si la récolte ne donne pas les profils actifs", () => {
@@ -81,7 +81,7 @@ describe("Carte hors ligne : réglages de chaque profil", () => {
         expect(old.writes).toEqual([]);
     });
 
-    // essai BLACK HORNET V1 (08/12/2026) : un diff all collé finit par ses profils actifs ; ils doivent le rester
+    // essai SEQURE H743 V1 (08/12/2026) : un diff all collé finit par ses profils actifs ; ils doivent le rester
     it("à l'envoi, le dernier profil choisi de chaque sorte reste actif, comme dans le CLI de la carte", () => {
         const rec = recording();
         const b = board(rec);
@@ -171,7 +171,7 @@ describe("Carte hors ligne : dump all dans l'ordre réel du firmware (simulateur
     });
 });
 
-// essai BLACK HORNET V1 (08/12/2026) : diff all collé dans l'onglet CLI hors ligne
+// essai SEQURE H743 V1 (08/12/2026) : diff all collé dans l'onglet CLI hors ligne
 describe("CLI hors ligne : texte collé", () => {
     const type = (b, text) => {
         const out = b.handle(new TextEncoder().encode(text)).replies;

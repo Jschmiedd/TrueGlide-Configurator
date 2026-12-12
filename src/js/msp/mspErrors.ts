@@ -22,8 +22,9 @@
 /**
  * Why an MSP request was cancelled rather than failing: "cleanup" when the queue was cleared on a
  * tab switch, "disconnected" when the link went away (disconnect or reboot).
+ * TrueGlide (04/12/2026) : « api » quand une écriture est refusée, carte à l'API trop récente (lecture seule).
  */
-export type MspCancelReason = "cleanup" | "disconnected";
+export type MspCancelReason = "cleanup" | "disconnected" | "api";
 
 export class MspError extends Error {
     readonly code?: number;

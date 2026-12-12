@@ -190,6 +190,8 @@ vi.mock("../../src/js/data_storage", () => ({
     API_VERSION_1_45: "1.45.0",
     API_VERSION_1_46: "1.46.0",
     API_VERSION_1_47: "1.47.0",
+    // TrueGlide : garde « API trop récente » (lecture seule) lue à la connexion
+    API_VERSION_MAX_SUPPORTED: "1.49.0",
 }));
 
 vi.mock("../../src/js/Analytics", () => {
@@ -693,6 +695,37 @@ describe("serial_backend connect-failure dialog", () => {
         (vi.mocked(MSP.send_message).mock.calls.at(-1)?.[3] as (() => void) | undefined)?.(); // MSP_API_VERSION callback -> abortConnection
 
         expect(infoDialogCount()).toBe(1);
+    });
+
+    // TrueGlide (04/12/2026, essai TG-2612-E1 ; repris le 12/12/2026) : carte à l'API plus récente que 1.49 :
+    // lecture seule (garde d'écriture MSP) ; une carte en 1.49 n'est pas gardée.
+    it.each([
+        ["1.50.0", true],
+        ["1.49.0", false],
+    ])("API %s : garde d'écriture posée = %s", (apiVersion, guarded) => {
+        const mspGuard = MSP as unknown as { writeGuard: unknown; onWriteRefused: unknown };
+        mspGuard.writeGuard = "ancienne";
+        const alertSpy = vi.fn();
+        vi.stubGlobal("alert", alertSpy);
+        try {
+            DeviceHandler.devicePicker.autoConnect = true;
+            connectDisconnect({ automatic: true });
+            serialHandlers.connect({ detail: true });
+
+            useFlightControllerStore().config.apiVersion = apiVersion;
+            (vi.mocked(MSP.send_message).mock.calls.at(-1)?.[3] as (() => void) | undefined)?.(); // MSP_API_VERSION
+
+            expect(typeof mspGuard.writeGuard === "function").toBe(guarded);
+            expect(typeof mspGuard.onWriteRefused === "function").toBe(guarded);
+            if (!guarded) {
+                expect(mspGuard.writeGuard).toBe(null);
+            }
+            expect(alertSpy.mock.calls.length > 0).toBe(guarded);
+        } finally {
+            mspGuard.writeGuard = null;
+            mspGuard.onWriteRefused = null;
+            vi.unstubAllGlobals();
+        }
     });
 
     it("reports a handshake rejected synchronously, inside onOpen", () => {
