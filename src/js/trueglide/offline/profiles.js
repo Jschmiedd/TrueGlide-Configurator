@@ -2,7 +2,7 @@
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
 // TrueGlide (29/11/2026) : profils PID et rates en carte hors ligne. La récolte lit « dump all », qui contient les
 // valeurs de chaque profil : le CLI hors ligne peut donc changer de profil (« profile N », « rateprofile N »), régler
-// ce profil. TrueGlide (08/12/2026, essai BLACK HORNET V1) : à l'envoi, comme dans le CLI de la vraie carte, le dernier
+// ce profil. TrueGlide (08/12/2026, essai SEQURE H743 V1) : à l'envoi, comme dans le CLI de la vraie carte, le dernier
 // profil choisi de chaque sorte reste actif (un diff all collé finit par ses profils actifs : ils sont gardés).
 
 // TrueGlide (02/12/2026) : profils batterie aussi (firmware TRUEGLIDE ; Betaflight n'en a pas)

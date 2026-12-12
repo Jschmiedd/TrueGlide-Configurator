@@ -152,7 +152,7 @@ export class OfflineBoard {
             this.rawLine.push(o);
             return null;
         }
-        // TrueGlide (08/12/2026, essai BLACK HORNET V1) : octets UTF-8 décodés comme tels (avant : « é » devenait « Ã© »)
+        // TrueGlide (08/12/2026, essai SEQURE H743 V1) : octets UTF-8 décodés comme tels (avant : « é » devenait « Ã© »)
         const line = new TextDecoder().decode(Uint8Array.from(this.rawLine)).trim();
         this.rawLine = [];
         if (/^exit$/i.test(line)) {
@@ -243,7 +243,7 @@ export class OfflineBoard {
 
     cli(command) {
         const c = command.trim();
-        // TrueGlide (08/12/2026, essai BLACK HORNET V1) : ligne vide ignorée ; commentaire d'un diff all collé renvoyé
+        // TrueGlide (08/12/2026, essai SEQURE H743 V1) : ligne vide ignorée ; commentaire d'un diff all collé renvoyé
         // tel quel, comme l'écho de la carte (avant : « pas de réponse récoltée » après chaque commentaire). L'écho est
         // nécessaire : l'autocomplétion du CLI envoie un repère « # 0.123… » et attend de le relire (09/12 : « Failed! »).
         if (!c) {
@@ -268,7 +268,7 @@ export class OfflineBoard {
             }
             return sw.reply;
         }
-        // TrueGlide (09/12/2026, essai BLACK HORNET V1) : « profile » seul, hors ligne : le profil qui sera actif après
+        // TrueGlide (09/12/2026, essai SEQURE H743 V1) : « profile » seul, hors ligne : le profil qui sera actif après
         // l'envoi (dernier choisi), et celui de la récolte
         const ask = c.match(/^(profile|rateprofile|battery_profile)$/i);
         if (ask) {
