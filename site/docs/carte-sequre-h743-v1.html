@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>SEQURE H743 V1 · Documentation TRUEGLIDE</title>
-<meta name="description" content="Fiche de la carte SEQURE H743 V1 : cible SEQUREH7, STM32H743 (480 MHz), gyro MPU6000. Essayée au banc (pas encore en vol).">
+<meta name="description" content="Fiche de la carte SEQURE H743 V1 : cible SEQUREH7, STM32H743 (480 MHz), gyro MPU6000. Essayée au banc le 12/12/2026 en 2026.12.1, pas en vol.">
 <link rel="icon" href="../assets/img/embleme.png">
 <link rel="stylesheet" href="../fonts/polices.css">
 <link rel="stylesheet" href="../assets/site.css">
@@ -172,7 +172,7 @@
   <article>
 <p class="fil"><a href="index.html">Wiki</a> › <a href="cartes-testees.html">Cartes</a> › SEQURE H743 V1</p>
 <h1>SEQURE H743 V1</h1>
-<p class="chapeau">Fiche de la carte SEQURE H743 V1 : cible <b>SEQUREH7</b>, STM32H743 (480 MHz), gyro MPU6000. Essayée au banc (pas encore en vol).</p>
+<p class="chapeau">Fiche de la carte SEQURE H743 V1 : cible <b>SEQUREH7</b>, STM32H743 (480 MHz), gyro MPU6000. Essayée au banc le 12/12/2026 en 2026.12.1, pas en vol.</p>
 <div class="onglets" role="tablist" aria-label="Parties de la fiche"><button type="button" role="tab" id="onglet-caracteristiques" aria-controls="panneau-caracteristiques" aria-selected="true">Caractéristiques</button><button type="button" role="tab" id="onglet-plans" aria-controls="panneau-plans" aria-selected="false" tabindex="-1">Plans de câblage</button><button type="button" role="tab" id="onglet-photos" aria-controls="panneau-photos" aria-selected="false" tabindex="-1">Photos</button><button type="button" role="tab" id="onglet-notes" aria-controls="panneau-notes" aria-selected="false" tabindex="-1">Notes</button></div>
 
 <section class="panneau" id="panneau-caracteristiques" role="tabpanel" aria-labelledby="onglet-caracteristiques">
@@ -185,7 +185,7 @@
 <div class="tuile"><span>Blackbox</span><b>16 Mo (mémoire flash)</b></div>
 <div class="tuile"><span>Dimensions</span><b>non relevé</b></div>
 </div>
-<p class="etat-fiche"><span>Essayée au banc (pas encore en vol)</span><span>Firmware TRUEGLIDE en ligne : révision cb4e3f0f2</span></p>
+<p class="etat-fiche"><span>Essayée au banc le 12/12/2026 en 2026.12.1, pas en vol</span><span>Firmware TRUEGLIDE en ligne : révision cb4e3f0f2</span></p>
 <h2 id="autres-fonctions">Autres fonctions</h2>
 <ul>
   <li>Pas de fiche du fabricant pour la V1 : tension d&#x27;entrée, BEC et dimensions non relevés.</li>
@@ -246,6 +246,7 @@
   <li>Fabricant : SEQURE — <a href="https://www.sequremall.com/">page du produit</a>.</li>
   <li>Firmware <b>TRUEGLIDE</b> (révision cb4e3f0f2) dans la mise à jour en ligne : voir <a href="flasher.html">Installer le firmware</a>.</li>
   <li>Carte fournie par SEQURE, montée avec l&#x27;ESC 4-en-1 SEQURE E70 G2 (AM32), un récepteur ELRS et un Walksnail Avatar GT.</li>
+  <li>La descente AUTO-LAND du failsafe n&#x27;est pas essayée (ni au banc, ni en vol).</li>
 </ul>
 <h3>Nos essais</h3>
 <div class="tableau"><table>
@@ -256,6 +257,15 @@
     <tr><td>09/12/2026</td><td>Envoi des réglages préparés à la vraie carte</td><td>réussi : profils actifs corrects</td></tr>
     <tr><td>09/12/2026</td><td>OSD Walksnail Avatar GT (MSP DisplayPort)</td><td>affiché dans les lunettes</td></tr>
     <tr><td>09/12/2026</td><td>Armement et désarmement, sens des 4 moteurs, hélices retirées</td><td>réussis</td></tr>
+    <tr><td>12/12/2026</td><td>Firmware TRUEGLIDE 2026.12.1 (révision 38f9f5353, compilation n° 53), banc, hélices retirées, batterie 4S</td><td>flash réussi</td></tr>
+    <tr><td>12/12/2026</td><td>Capteurs</td><td>MPU6000 et DPS310 détectés, 0 erreur SPI et I2C, mémoire flash 16 Mo</td></tr>
+    <tr><td>12/12/2026</td><td>Ports</td><td>récepteur UART1, GPS UART6, OSD/VTX (MSP) UART7, télémétrie des ESC UART8</td></tr>
+    <tr><td>12/12/2026</td><td>Radio</td><td>chaque voie suit sa commande ; ARM et ANGLE sur leurs interrupteurs</td></tr>
+    <tr><td>12/12/2026</td><td>OSD Walksnail Avatar GT (MSP DisplayPort)</td><td>affiché dans les lunettes</td></tr>
+    <tr><td>12/12/2026</td><td>Moteurs en DShot600, un par un</td><td>les 4 tournent dans le bon sens</td></tr>
+    <tr><td>12/12/2026</td><td>ESC AM32 2.17 (4-en-1), onglet ESC</td><td>lus, puis sens et volume des bips écrits et relus</td></tr>
+    <tr><td>12/12/2026</td><td>Mode hors ligne depuis une carte vierge : 87 changements préparés, envoyés en une fois</td><td>relecture : 73 réglages contrôlés un par un, tous en place, 8 choix de profil, 6 autres non relus (73 + 8 + 6 = 87) ; diff all final identique au fichier</td></tr>
+    <tr><td>12/12/2026</td><td>Failsafe, radio coupée</td><td>valeurs de secours à 6,7 s, puis désarmement à 7,9 s (raison : failsafe). La descente AUTO-LAND n&#x27;est pas essayée</td></tr>
     <tr><td>à venir</td><td>Premier vol</td><td>pas encore fait</td></tr>
   </tbody>
 </table></div>

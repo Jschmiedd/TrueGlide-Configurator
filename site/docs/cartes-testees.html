@@ -190,7 +190,7 @@
 </table></div>
 
 <h2 id="sequre-h743">SEQURE H743 V1 (SEQUREH7)</h2>
-<p>Processeur STM32H743, gyro MPU6000, baromètre DPS310, modèle <b>TRUEGLIDE</b> (révision cb4e3f0f2). Carte fournie par SEQURE, montée avec l'ESC 4-en-1 SEQURE E70 G2 (AM32), un récepteur ELRS et un Walksnail Avatar GT.</p>
+<p>Processeur STM32H743, gyro MPU6000, baromètre DPS310, modèle <b>TRUEGLIDE</b> (révision cb4e3f0f2, puis 2026.12.1 le 12/12/2026). Carte fournie par SEQURE, montée avec l'ESC 4-en-1 SEQURE E70 G2 (AM32), un récepteur ELRS et un Walksnail Avatar GT.</p>
 <div class="tableau"><table>
   <thead><tr><th>Date</th><th>Essai</th><th>Résultat</th></tr></thead>
   <tbody>
@@ -199,9 +199,19 @@
     <tr><td>09/12/2026</td><td>Envoi des réglages préparés à la vraie carte</td><td>réussi : profils actifs corrects après l'envoi</td></tr>
     <tr><td>09/12/2026</td><td>OSD Walksnail Avatar GT (MSP DisplayPort)</td><td>affiché dans les lunettes</td></tr>
     <tr><td>09/12/2026</td><td>Armement et désarmement à la radio, sens des 4 moteurs, hélices retirées</td><td>réussis</td></tr>
+    <tr><td>12/12/2026</td><td>Firmware TRUEGLIDE 2026.12.1 (révision 38f9f5353, compilation n° 53), banc, hélices retirées, batterie 4S</td><td>flash réussi</td></tr>
+    <tr><td>12/12/2026</td><td>Capteurs</td><td>MPU6000 et DPS310 détectés, 0 erreur SPI et I2C, mémoire flash 16 Mo</td></tr>
+    <tr><td>12/12/2026</td><td>Ports</td><td>récepteur UART1, GPS UART6, OSD/VTX (MSP) UART7, télémétrie des ESC UART8</td></tr>
+    <tr><td>12/12/2026</td><td>Radio</td><td>chaque voie suit sa commande ; ARM et ANGLE sur leurs interrupteurs</td></tr>
+    <tr><td>12/12/2026</td><td>OSD Walksnail Avatar GT (MSP DisplayPort)</td><td>affiché dans les lunettes</td></tr>
+    <tr><td>12/12/2026</td><td>Moteurs en DShot600, un par un</td><td>les 4 tournent dans le bon sens</td></tr>
+    <tr><td>12/12/2026</td><td>ESC AM32 2.17 (4-en-1), onglet ESC</td><td>lus, puis sens et volume des bips écrits et relus</td></tr>
+    <tr><td>12/12/2026</td><td>Mode <a href="carte-hors-ligne.html">hors ligne</a> depuis une carte vierge : 87 changements préparés, envoyés en une fois</td><td>relecture : 73 réglages contrôlés un par un, tous en place, 8 choix de profil, 6 autres non relus (73 + 8 + 6 = 87) ; diff all final identique au fichier</td></tr>
+    <tr><td>12/12/2026</td><td>Failsafe, radio coupée</td><td>valeurs de secours à 6,7 s, puis désarmement à 7,9 s (raison : failsafe). La descente AUTO-LAND n'est pas essayée</td></tr>
     <tr><td>à venir</td><td>Premier vol</td><td>pas encore fait</td></tr>
   </tbody>
 </table></div>
+<p>État le 12/12/2026 : essayée au banc en 2026.12.1, pas en vol. La descente AUTO-LAND du failsafe n'est pas essayée.</p>
 <p>La <b>SEQURE H743 V2</b> (SEQUREH7V2, gyro ICM42688P) est aussi dans la mise à jour en ligne. Le 07/12/2026 au banc : flash, capteurs détectés et essai AM32 des ESC (ci-dessous) réussis. Moteurs, armement et vol n'y ont pas été essayés.</p>
 
 <h2 id="esc">ESC essayés</h2>

@@ -214,7 +214,7 @@
         "SEQURE",
         "https://www.sequremall.com/"
       ],
-      "etat": "Essayée au banc (pas encore en vol)",
+      "etat": "Essayée au banc le 12/12/2026 en 2026.12.1, pas en vol",
       "tuiles": [
         [
           "Processeur",
@@ -344,13 +344,59 @@
           "réussis"
         ],
         [
+          "12/12/2026",
+          "Firmware TRUEGLIDE 2026.12.1 (révision 38f9f5353, compilation n° 53), banc, hélices retirées, batterie 4S",
+          "flash réussi"
+        ],
+        [
+          "12/12/2026",
+          "Capteurs",
+          "MPU6000 et DPS310 détectés, 0 erreur SPI et I2C, mémoire flash 16 Mo"
+        ],
+        [
+          "12/12/2026",
+          "Ports",
+          "récepteur UART1, GPS UART6, OSD/VTX (MSP) UART7, télémétrie des ESC UART8"
+        ],
+        [
+          "12/12/2026",
+          "Radio",
+          "chaque voie suit sa commande ; ARM et ANGLE sur leurs interrupteurs"
+        ],
+        [
+          "12/12/2026",
+          "OSD Walksnail Avatar GT (MSP DisplayPort)",
+          "affiché dans les lunettes"
+        ],
+        [
+          "12/12/2026",
+          "Moteurs en DShot600, un par un",
+          "les 4 tournent dans le bon sens"
+        ],
+        [
+          "12/12/2026",
+          "ESC AM32 2.17 (4-en-1), onglet ESC",
+          "lus, puis sens et volume des bips écrits et relus"
+        ],
+        [
+          "12/12/2026",
+          "Mode hors ligne depuis une carte vierge : 87 changements préparés, envoyés en une fois",
+          "relecture : 73 réglages contrôlés un par un, tous en place, 8 choix de profil, 6 autres non relus (73 + 8 + 6 = 87) ; diff all final identique au fichier"
+        ],
+        [
+          "12/12/2026",
+          "Failsafe, radio coupée",
+          "valeurs de secours à 6,7 s, puis désarmement à 7,9 s (raison : failsafe). La descente AUTO-LAND n'est pas essayée"
+        ],
+        [
           "à venir",
           "Premier vol",
           "pas encore fait"
         ]
       ],
       "mises_en_garde": [
-        "Carte fournie par SEQURE, montée avec l'ESC 4-en-1 SEQURE E70 G2 (AM32), un récepteur ELRS et un Walksnail Avatar GT."
+        "Carte fournie par SEQURE, montée avec l'ESC 4-en-1 SEQURE E70 G2 (AM32), un récepteur ELRS et un Walksnail Avatar GT.",
+        "La descente AUTO-LAND du failsafe n'est pas essayée (ni au banc, ni en vol)."
       ]
     },
     {

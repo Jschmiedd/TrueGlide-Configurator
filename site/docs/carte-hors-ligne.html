@@ -184,6 +184,8 @@
   <li>Avant chaque envoi, le logiciel télécharge une <b>sauvegarde</b> de la vraie carte (fichier « …_sauvegarde_avant_envoi_….txt »), gardée aussi dans le <a href="tableau-de-bord.html">Tableau de bord</a>. Pour revenir en arrière : la coller dans l'onglet CLI, puis <code>save</code>.</li>
 </ul>
 
+<div class="encart" id="version-de-test"><b>Version de test</b> (<code>/test/</code> et <code>/test-2612/</code>) : après l'envoi, le message de relecture compte aussi les choix de profil. Exemple de l'essai du 12/12/2026 : « 73 réglage(s) contrôlé(s) un par un, tous en place ; 8 choix de profil ; 6 autre(s) non relu(s) », soit 73 + 8 + 6 = 87 changements préparés. Les choix de profil (profile, rateprofile, battery_profile, osd_profile) sont normaux et ne sont pas relus ; les autres non relus (d'un autre profil ou d'un onglet) sont à vérifier à l'écran. Sur <code>/test-2612/</code> seulement, <b>6 cartes</b> hors ligne sont gardées au lieu de 3. Le reste de cette page décrit <code>/app/</code>.</div>
+
 <h2 id="recolter">1. Récolter la carte (carte branchée)</h2>
 <ol>
   <li>Branchez la carte en USB, batterie débranchée, et connectez-vous.</li>
