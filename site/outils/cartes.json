@@ -396,6 +396,7 @@
       ],
       "mises_en_garde": [
         "Carte fournie par SEQURE, montée avec l'ESC 4-en-1 SEQURE E70 G2 (AM32, fourni par SEQURE), un récepteur ELRS et un Walksnail Avatar GT.",
+        "Sortie 10V : vérifiez la tension et le courant de votre unité vidéo. Un Walksnail Avatar GT (11,1 à 25,2 V, 1,5 A à 12 V selon sa notice) ne se branche pas sur le 10V.",
         "La descente AUTO-LAND du failsafe n'est pas essayée (ni au banc, ni en vol)."
       ]
     },
@@ -521,13 +522,7 @@
           "prise 8 fils vers l'ESC 4-en-1"
         ]
       ],
-      "plans": [
-        [
-          "../assets/img/cartes/sequre-h743-v2-plan.webp",
-          "Plan pad par pad, face des pastilles : VTX Walksnail (10V, G, T7, R7), buzzer (B+, B−), GPS (T6, R6, SDA, SCL, 5V, G). Le récepteur se branche sur la prise « Receiver » de l'autre face. Câble Walksnail Avatar GT : fil blanc (RX du VTX) sur T7, fil gris (TX du VTX) sur R7.",
-          "Plan TrueGlide, d'après le manuel SEQURE H743 V2"
-        ]
-      ],
+      "plans": [],
       "photos": [],
       "essais": [
         [
@@ -543,7 +538,9 @@
       ],
       "mises_en_garde": [
         "Carte fournie par SEQURE, essayée avec l'ESC 4-en-1 SEQURE E70 G2 (AM32), fourni par SEQURE.",
-        "Moteurs, armement et vol n'ont pas été essayés sur cette carte."
+        "Le BEC 10 V donne 2 A au plus. Vérifiez la tension et le courant de votre unité vidéo : un Walksnail Avatar GT (11,1 à 25,2 V, 1,5 A à 12 V selon sa notice) ne se branche pas sur le 10V.",
+        "Moteurs, armement et vol n'ont pas été essayés sur cette carte.",
+        "Plan pad par pad en cours de correction : il sera publié après contrôle."
       ]
     },
     {
