@@ -7,13 +7,13 @@
 
 <h2 id="principe">Ce que fait la carte hors ligne</h2>
 <ul>
-  <li>Elle garde dans ce navigateur une copie de la carte (la <b>récolte</b>) : <b>3 cartes au plus</b>, une par contrôleur de vol, reconnu par le numéro unique de sa puce et sa cible.</li>
+  <li>Elle garde dans ce navigateur une copie de la carte (la <b>récolte</b>) : <b>6 cartes au plus</b>, une par contrôleur de vol, reconnu par le numéro unique de sa puce et sa cible.</li>
   <li>Pour les cartes connues du logiciel (par exemple la SpeedyBee F405 Mini), c'est une <b>carte simulée</b> : le firmware exact de votre carte tourne dans le navigateur et réagit comme la vraie carte (ports refusés remis par défaut, profils, redémarrage…).</li>
   <li>L'onglet <a href="cli.html">Ligne de commande (CLI)</a> marche aussi hors ligne : seuls les réglages sont gardés ; les commandes qui agissent tout de suite (moteurs, étalonnage, passerelle ESC, effacement…) sont refusées.</li>
   <li>Avant chaque envoi, le logiciel télécharge une <b>sauvegarde</b> de la vraie carte (fichier « …_sauvegarde_avant_envoi_….txt »), gardée aussi dans le <a href="tableau-de-bord.html">Tableau de bord</a>. Pour revenir en arrière : la coller dans l'onglet CLI, puis <code>save</code>.</li>
 </ul>
 
-<div class="encart" id="version-de-test"><b>Version de test</b> (<code>/test/</code> et <code>/test-2612/</code>) : après l'envoi, le message de relecture compte aussi les choix de profil. Exemple de l'essai du 12/12/2026 : « 73 réglage(s) contrôlé(s) un par un, tous en place ; 8 choix de profil ; 6 autre(s) non relu(s) », soit 73 + 8 + 6 = 87 changements préparés. Les choix de profil (profile, rateprofile, battery_profile, osd_profile) sont normaux et ne sont pas relus ; les autres non relus (d'un autre profil ou d'un onglet) sont à vérifier à l'écran. Sur <code>/test-2612/</code> seulement, <b>6 cartes</b> hors ligne sont gardées au lieu de 3. Le reste de cette page décrit <code>/app/</code>.</div>
+<div class="encart" id="version-de-test"><b>Version de test</b> (<code>/test-2612/</code>) : elle a en plus le contrôle des ports des cartes 2026.12, la place prise affichée (« environ x Mo ») et l'effacement du message de relecture à la déconnexion. Ces ajouts ne sont pas encore dans <code>/app/</code>.</div>
 
 <h2 id="recolter">1. Récolter la carte (carte branchée)</h2>
 <ol>
@@ -36,8 +36,9 @@
   <li><b>Hélices retirées.</b> Rebranchez la vraie carte et connectez-vous : le Tableau de bord reconnaît la carte récoltée et propose <b>Envoyer les changements préparés</b>.</li>
   <li>La question montre <b>exactement ce qui partira</b>. Selon le cas, d'autres questions suivent : « La vraie carte a changé depuis la récolte » (en cas de doute : Annuler, puis nouvelle récolte), et « ATTENTION » si un réglage touche les moteurs, le mélangeur, le failsafe, l'armement, l'orientation, les ports, ou si un PID change fortement (avec la valeur d'avant).</li>
   <li><b>OK</b> : sauvegarde téléchargée, envoi, enregistrement, redémarrage. À la première commande refusée, rien n'est enregistré. <b>Annuler</b> : rien n'est envoyé.</li>
-  <li>Après le redémarrage, le logiciel relit la carte : message « Carte relue après l'enregistrement : … réglage(s) contrôlé(s) un par un, tous en place ». Le compteur revient à 0.</li>
+  <li>Après le redémarrage, le logiciel relit la carte : message « Carte relue après l'enregistrement : … réglage(s) contrôlé(s) un par un, tous en place ». Les choix de profil (profil, profil de rates, batterie, OSD) sont comptés à part ; les réglages non relus un par un sont annoncés, à vérifier à l'écran. Exemple de l'essai du 12/12/2026 : 73 réglages contrôlés, 8 choix de profil et 6 autres non relus, soit 87 changements préparés. Le compteur revient à 0.</li>
 </ol>
+<p>Si la carte a un firmware plus récent que le logiciel, le logiciel la lit seulement : rien n'est écrit.</p>
 <p>L'envoi est refusé si ce n'est pas la même carte (autre puce ou autre cible), si le firmware a changé depuis la récolte, ou si le profil actif de la vraie carte a changé.</p>
 
 <h2 id="betaflight">Avec une carte Betaflight</h2>
@@ -48,7 +49,7 @@
   <thead><tr><th>Ce que vous voyez</th><th>Ce que vous faites</th></tr></thead>
   <tbody>
     <tr><td>Pas de « Carte hors ligne » dans la liste des ports</td><td>Récoltez d'abord la carte, carte branchée.</td></tr>
-    <tr><td>« 3 cartes hors ligne sont déjà gardées »</td><td>Tableau de bord : <b>Supprimer</b> une carte gardée, puis récolter.</td></tr>
+    <tr><td>6 cartes hors ligne déjà gardées</td><td>Tableau de bord : <b>Supprimer</b> une carte gardée, puis récolter.</td></tr>
     <tr><td>« Changements préparés : 0 » après un changement</td><td>« Sauvegarder » n'a pas été cliqué : refaites le changement et sauvegardez.</td></tr>
     <tr><td>Pas de bandeau orange</td><td>C'est la vraie carte : déconnectez, choisissez « Carte hors ligne : &lt;nom&gt; », Connexion.</td></tr>
     <tr><td>Envoi refusé : profils différents de la récolte</td><td>La vraie carte a changé de profil : débranchez la batterie, ou refaites la récolte.</td></tr>
