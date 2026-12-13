@@ -362,8 +362,10 @@ export function assignedPortsProblem(portIds, settings) {
     return null;
 }
 
-// Version de l'API MSP de la carte récoltée (« 1.49.0 ») : 1.49 ou plus ?
-function apiAtLeast149(api) {
+// Version de l'API MSP de la carte récoltée (« 1.49.0 ») : 1.49 ou plus ? Comparaison des nombres (1.50 > 1.49,
+// 1.5 < 1.49) ; null si illisible. Limite connue : les règles télémétrie et récepteur + VTX MSP supposent le firmware
+// compilé avec USE_TELEMETRY et USE_MSP_OVER_TELEMETRY (cas des firmwares TrueGlide).
+export function apiAtLeast149(api) {
     const m = String(api ?? "").match(/^(\d+)\.(\d+)/);
     if (!m) {
         return null;

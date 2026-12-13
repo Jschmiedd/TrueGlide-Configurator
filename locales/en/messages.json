@@ -10246,7 +10246,7 @@
         "message": "Ports refused by the firmware ($1): the real board would change its ports by itself at reboot, and could lose the receiver. Fix them in the Ports tab: nothing is sent until then."
     },
     "tfOfflineKept": {
-        "message": "Offline boards kept in this browser: $1 of $2 ($3 MB used)."
+        "message": "Offline boards kept in this browser: $1 of $2 (about $3 MB used)."
     },
     "tfOfflineKeptLine": {
         "message": "harvested on $1 · prepared changes: $2"

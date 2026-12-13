@@ -10215,7 +10215,7 @@
         "message": "Ports refusés par le firmware ($1) : la vraie carte changerait elle-même ses ports au redémarrage, et pourrait perdre le récepteur. Corriger dans l'onglet Ports : rien ne sera envoyé avant."
     },
     "tfOfflineKept": {
-        "message": "Cartes hors ligne gardées dans ce navigateur : $1 sur $2 ($3 Mo utilisés)."
+        "message": "Cartes hors ligne gardées dans ce navigateur : $1 sur $2 (environ $3 Mo utilisés)."
     },
     "tfOfflineKeptLine": {
         "message": "récoltée le $1 · changements préparés : $2"

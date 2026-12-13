@@ -7,6 +7,7 @@ import { hex } from "../../src/js/trueglide/offline/frames.js";
 import {
     FUNCTION as F,
     parseSerialConfig,
+    apiAtLeast149,
     portIdentifierFromName,
     recordingSerialProblem,
     serialPortsProblem,
@@ -161,6 +162,22 @@ describe("Carte hors ligne : ports jugés comme par le firmware (isSerialConfigV
         });
         const replace = (name, value) =>
             DUMP.map((l) => (l.startsWith(`set ${name} =`) ? `set ${name} = ${value}` : l));
+
+        it("version de l'API comparée en nombres (1.50 et 2.0 oui, 1.5 et 1.48 non)", () => {
+            expect(["1.49.0", "1.50.0", "1.50", "2.0.0", "1.48.0", "1.5.0", "1.5", "0.99"].map(apiAtLeast149)).toEqual([
+                true,
+                true,
+                true,
+                true,
+                false,
+                false,
+                false,
+                false,
+            ]);
+            expect(apiAtLeast149("")).toBe(null);
+            expect(apiAtLeast149(undefined)).toBe(null);
+            expect(apiAtLeast149("x.y")).toBe(null);
+        });
 
         it("noms des ports du CLI (serialPortNames) : VCP, UARTn, SOFTn, LPUARTn, PIOUARTn", () => {
             expect(
