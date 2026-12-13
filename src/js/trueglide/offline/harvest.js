@@ -56,7 +56,16 @@ export async function harvest() {
     if (offlineState.running) {
         return null;
     }
-    Object.assign(offlineState, { running: true, step: 0, total: 0, tab: "", done: "", error: "" });
+    Object.assign(offlineState, {
+        running: true,
+        step: 0,
+        total: 0,
+        tab: "",
+        done: "",
+        error: "",
+        sent: "",
+        sentReread: false,
+    });
     try {
         if (!serial.recorder) {
             throw new Error("Pas de carte branchée à récolter.");

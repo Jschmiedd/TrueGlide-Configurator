@@ -14,6 +14,9 @@ export const offlineState = reactive({
     sending: false, // envoi des changements préparés en cours
     sent: "", // résultat de l'envoi (affiché jusqu'à fermeture)
     sentOk: false,
+    // TrueGlide (13/12/2026) : le message affiché est la relecture faite à la connexion : il s'efface à la déconnexion
+    // (avant : resté affiché aux connexions suivantes, essai TG-2612-H7V1)
+    sentReread: false,
     preparing: false, // préparation de la carte simulée (configuration récoltée chargée dans son firmware)
     version: 0, // change à chaque récolte ou écriture gardée : relire la carte hors ligne
 });

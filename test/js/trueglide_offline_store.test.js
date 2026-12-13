@@ -13,6 +13,7 @@ import {
     removeBoard,
     saveBoard,
     setActiveBoard,
+    storedBytes,
 } from "../../src/js/trueglide/offline/store.js";
 
 function memory() {
@@ -104,5 +105,26 @@ describe("Cartes hors ligne : jusqu'à 6 dans le navigateur", () => {
         const old = rec("a", undefined, { msp: { "12294:02": "020644524f4e4531" } });
         expect(boardLabel(old)).toBe("DRONE1 (SPEEDYBEEF405MINI)");
         expect(boardLabel(rec("a", ""))).toBe("SPEEDYBEEF405MINI");
+    });
+});
+
+describe("TrueGlide (13/12/2026) : place prise par les cartes hors ligne", () => {
+    it("storedBytes : 2 octets par caractère gardé, 0 sans carte", () => {
+        const mem = new Map();
+        const storage = {
+            getItem: (k) => mem.get(k) ?? null,
+            setItem: (k, v) => mem.set(k, String(v)),
+            removeItem: (k) => mem.delete(k),
+        };
+        expect(storedBytes(storage)).toBe(0);
+        mem.set("trueglide-cartes-hors-ligne", "x".repeat(1000));
+        expect(storedBytes(storage)).toBe(2000);
+        expect(
+            storedBytes({
+                getItem: () => {
+                    throw new Error("bloqué");
+                },
+            }),
+        ).toBe(0);
     });
 });

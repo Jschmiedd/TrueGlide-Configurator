@@ -40,9 +40,9 @@
                 {{ $t("tfOfflineDownload") }}
             </UButton>
         </div>
-        <!-- TrueGlide: the offline boards kept in this browser (at most 3) -->
+        <!-- TrueGlide: the offline boards kept in this browser (at most MAX_BOARDS, 6) -->
         <div v-if="boards.length" class="mt-3 text-sm">
-            <p class="font-semibold">{{ msg("tfOfflineKept", [boards.length, MAX_BOARDS]) }}</p>
+            <p class="font-semibold">{{ msg("tfOfflineKept", [boards.length, MAX_BOARDS, storedMb]) }}</p>
             <ul class="mt-1">
                 <li v-for="b in boards" :key="b.index" class="flex flex-wrap items-center gap-2 py-0.5">
                     <span :class="{ 'font-semibold': b.index === boardIndex }">{{ boardLabel(b.rec) }}</span>
@@ -92,6 +92,7 @@ import {
     boardLabel,
     findBoardIndex,
     listBoards,
+    storedBytes,
     placeFor,
     removeBoard,
 } from "@/js/trueglide/offline/store.js";
@@ -126,6 +127,7 @@ onMounted(async () => {
     const text = verificationMessage(r, r.file, msg);
     state.sentOk = r.verified && !r.lost && !r.mismatches?.length;
     state.sent = text;
+    state.sentReread = true;
     state.version++;
     if (!state.sentOk) {
         globalThis.alert?.(text);
@@ -139,6 +141,12 @@ const backups = computed(() => {
 const boards = computed(() => {
     state.version; // dependency
     return listBoards();
+});
+// place prise dans le navigateur, en Mo (une décimale, « 0,1 » au moins dès qu'une carte est gardée)
+const storedMb = computed(() => {
+    state.version; // dependency
+    const mb = storedBytes() / 1e6;
+    return (mb > 0 ? Math.max(mb, 0.1) : 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
 });
 // carte branchée : sa propre carte hors ligne (même numéro unique) ; sinon (ou hors ligne) la carte active
 const boardIndex = computed(() => {
@@ -219,6 +227,7 @@ async function sendNow() {
     }
     state.sending = true;
     state.sent = "";
+    state.sentReread = false;
     const { sendPrepared } = await import("@/js/trueglide/offline/send.js");
     let r = await sendPrepared();
     const options = {};

@@ -27,7 +27,7 @@
     </div>
     <div v-else-if="state.sent" class="tf-offline-bar" :class="{ 'tf-offline-bar--busy': !state.sentOk }">
         <span>{{ state.sent }}</span>
-        <UButton size="xs" color="neutral" variant="soft" @click="state.sent = ''">{{ $t("close") }}</UButton>
+        <UButton size="xs" color="neutral" variant="soft" @click="closeSent">{{ $t("close") }}</UButton>
     </div>
     <div v-else-if="state.done || state.error" class="tf-offline-bar">
         <span v-if="state.done">{{ msg("tfOfflineHarvested", [state.done]) }}</span>
@@ -38,7 +38,7 @@
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { i18n } from "@/js/localization";
 import { useConnectionStore } from "@/stores/connection";
 import { OFFLINE_PATH } from "@/js/protocols/OfflineBoardSerial.js";
@@ -68,6 +68,23 @@ const writes = computed(
 const notReread = computed(() => board.value?.notReread?.length ?? 0);
 // ports que la vraie carte refuserait (remis par défaut au redémarrage) ; la carte simulée les juge elle-même
 const portsProblem = computed(() => (simulated.value ? null : recordingSerialProblem(board.value, MSPCodes)));
+
+// TrueGlide (13/12/2026) : relecture affichée à la connexion de la vraie carte : effacée quand cette connexion se
+// termine (avant : le message d'un envoi de la veille restait affiché, essai TG-2612-H7V1)
+watch(
+    () => connectionStore.connectionValid,
+    (now, before) => {
+        if (before && !now && state.sentReread) {
+            state.sent = "";
+            state.sentReread = false;
+        }
+    },
+);
+
+function closeSent() {
+    state.sent = "";
+    state.sentReread = false;
+}
 
 function close() {
     state.done = "";

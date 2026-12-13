@@ -47,6 +47,18 @@ function writeAll(state, storage) {
     storage.removeItem?.(LEGACY_KEY);
 }
 
+/**
+ * TrueGlide (13/12/2026, demande de l'audit pour 6 cartes) : place prise par les cartes hors ligne dans ce navigateur,
+ * en octets (le navigateur garde le texte en UTF-16 : 2 octets par caractère). 0 si rien n'est gardé.
+ */
+export function storedBytes(storage = globalThis.localStorage) {
+    try {
+        return (storage?.getItem(KEY)?.length ?? 0) * 2;
+    } catch {
+        return 0;
+    }
+}
+
 /** Les cartes gardées : [{ index, rec, active }], places libres omises. */
 export function listBoards(storage = globalThis.localStorage) {
     const { active, slots } = readAll(storage);
