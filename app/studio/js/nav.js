@@ -1,4 +1,4 @@
-// TrueGlide Studio : préparation d'une mission GPS et des réglages de navigation de Betaflight 2026.6
+// TrueGlide Studio : préparation d'une mission GPS et des réglages de navigation de Betaflight 2026.6 et 2026.12
 // TrueGlide - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight.
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
 // (mode AUTOPILOT, POS HOLD, ALTHOLD, GPS RESCUE). Produit les commandes CLI « waypoint » exactes du firmware :

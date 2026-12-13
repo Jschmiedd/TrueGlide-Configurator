@@ -1,0 +1,1 @@
+(function(){let e=self;e.onmessage=function(t){let n=t.data.opts.columnDelimiter,r=t.data.fftOutput,i=r.length,a=.5*t.data.blackBoxRate/i,o=`x${n}y\n`;for(let e=0;e<i;e++){let t=a*e;o+=`${t.toString()}${n}${r[e].toString()}\n`}e.postMessage(o)}})();

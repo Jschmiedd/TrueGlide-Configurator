@@ -19,7 +19,7 @@
   var LANGUE = 'fr';
   function tr(fr, en) { return LANGUE === 'en' ? en : fr; }
 
-  // Valeurs par défaut du firmware 2026.6.2 (src/main/flight/pid.h, sensors/gyro.h)
+  // Valeurs par défaut du firmware 2026.12.1, identiques en 2026.6.2 (src/main/flight/pid.h, sensors/gyro.h)
   var PID_DEFAULT = { roll: [45, 80, 30, 120], pitch: [47, 84, 34, 125], yaw: [45, 80, 0, 120] };
   var D_MAX_DEFAULT = { roll: 40, pitch: 46, yaw: 0 };
   var PID_GAIN_MAX = 250, F_GAIN_MAX = 1000;
