@@ -1,5 +1,5 @@
 <h1>Notes de version</h1>
-<p class="chapeau">Version 2026.6.2 du firmware <b>TRUEGLIDE</b> et de TrueGlide Configurator. Le firmware est basé sur Betaflight 2026.6.2, le logiciel sur Betaflight App 2026.6.2. Cette page liste ce que TrueGlide ajoute et où en sont les essais.</p>
+<p class="chapeau">Firmware <b>TRUEGLIDE</b> 2026.6.2 (mise à jour en ligne) et TrueGlide Configurator 2026.12.1 (en ligne depuis le 13/12/2026). Le firmware est basé sur Betaflight 2026.6.2, le logiciel sur Betaflight App 2026.12.1. Cette page liste ce que TrueGlide ajoute et où en sont les essais.</p>
 
 <div class="encart"><b>État réel</b> : version d'essai (révision cb4e3f0f2 en ligne depuis le 8 novembre ; seule SPEEDYBEEF405MINI essayée sur une vraie carte). Premier vol de la révision 24a71eb réussi le 3 novembre 2026 (SPEEDYBEEF405MINI, fonctions TrueGlide coupées : stable, aucun défaut dans le journal blackbox). Les fonctions TrueGlide sont vérifiées par des tests automatiques, au simulateur et au banc ; leur essai en vol est en cours. Premiers essais <b>Hélices retirées</b>, puis en terrain dégagé, à basse vitesse, prêt à reprendre la main.</div>
 
@@ -47,7 +47,7 @@
   <li>23 octobre : onglet <a href="speeder.html">Speeder</a> avec le schéma du V2V 3", onglet <a href="installation.html">Installation</a> en deux vues (Profil et Dessus, numéros des moteurs), environ 40 textes corrigés, <b>TRUENAV_LIGHT</b> reconnu sur la carte, bouton d'assistance du CLI retiré (aucune donnée envoyée aux serveurs de Betaflight).</li>
 </ul>
 
-<p><b>Logiciel de test</b> (<code>/test/</code> et <code>/test-2612/</code>, pas encore dans <code>/app/</code>) : après un envoi hors ligne, le message de relecture compte aussi les choix de profil (réglages contrôlés + choix de profil + non relus = changements préparés) ; sur <code>/test-2612/</code>, 6 cartes hors ligne sont gardées au lieu de 3. Voir <a href="carte-hors-ligne.html#version-de-test">Carte hors ligne</a>.</p>
+<p><b>TrueGlide Configurator 2026.12.1</b>, en ligne dans <code>/app/</code> depuis le 13/12/2026 : 6 cartes hors ligne gardées au lieu de 3 ; après un envoi hors ligne, le message de relecture compte aussi les choix de profil (réglages contrôlés + choix de profil + non relus = changements préparés) ; une carte dont le firmware est plus récent que le logiciel est lue seulement, rien n'est écrit ; un flash qui ne se termine pas est toujours annoncé. La mise à jour en ligne du firmware propose toujours la 2026.6.2. Voir <a href="carte-hors-ligne.html">Carte hors ligne</a>.</p>
 
 <h2 id="verifications">Vérifications faites</h2>
 <ul>
@@ -76,7 +76,7 @@
 </ul>
 
 <h2 id="publication">Firmwares publiés</h2>
-<p><b>Préversion 2026.12.1</b> : <a href="https://github.com/Jschmiedd/Firmware-TrueGlide/releases/tag/2026.12.1">Release 2026.12.1</a> (dépôt Firmware-TrueGlide), <b>TRUEGLIDE</b> pour 35 cartes : les 33 de la 2026.6.2, plus SEQUREH7 (essayée au banc le 12/12/2026) et SEQUREH7V2 (pas essayée). Seule SPEEDYBEEF405MINI a volé. La mise à jour en ligne de <code>/app/</code> propose toujours la 2026.6.2.</p>
+<p><b>Préversion 2026.12.1</b> : <a href="https://github.com/Jschmiedd/Firmware-TrueGlide/releases/tag/2026.12.1">Release 2026.12.1</a> (dépôt Firmware-TrueGlide), <b>TRUEGLIDE</b> pour 35 cartes : les 33 de la 2026.6.2, plus SEQUREH7 (essayée au banc le 12/12/2026) et SEQUREH7V2 (pas essayée). Seule SPEEDYBEEF405MINI a volé. La mise à jour en ligne du firmware propose toujours la 2026.6.2.</p>
 <p><b>Version d'essai</b> du 8 novembre 2026 : la mise à jour en ligne propose la révision cb4e3f0f2, <b>TRUEGLIDE</b> pour 33 cartes. Seule <b>SPEEDYBEEF405MINI</b> a été essayée sur une vraie carte (au banc et en vol intérieur, révisions précédentes ; la révision cb4e3f0f2 est en essai au banc) ; les 32 autres sont construites et contrôlées, pas essayées. Les fonctions TrueGlide ne sont pas encore essayées en vol. Voir <a href="flasher.html#cartes-publiees">Cartes publiées</a>. Version précédente : 4b3d47cba (7 novembre).</p>
 <p>Ce qui change avec la révision cb4e3f0f2 :</p>
 <ul>
