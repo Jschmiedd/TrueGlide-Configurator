@@ -49,6 +49,13 @@ const SERIAL_IDLE_MS = 250; // quiet period after which a command response is co
 const CLI_ENTRY_MARKER = "CLI";
 const CLI_PROMPT = "# ";
 const CLI_ENTRY_PROMPT = `\r\n${CLI_PROMPT}`;
+// TrueGlide (13/12/2026, essai TG-2612-L2) : début du message d'accueil du CLI. Ce qui arrive avant (restes d'octets MSP
+// d'avant l'entrée dans le CLI, ex. « #&>µ ») n'est pas affiché.
+const CLI_ENTRY_BANNER = "Entering CLI";
+// texte gardé au plus (le début du message d'accueil y est toujours) ; au-delà, ou après ce délai sans message
+// d'accueil, tout est affiché comme avant (rien n'est caché sans fin)
+const CLI_ENTRY_PENDING_MAX = 512;
+const CLI_ENTRY_PENDING_MS = 2000;
 
 type SendCallback = (sendInfo: SerialSendResult) => void;
 
@@ -224,6 +231,19 @@ export function useCli(): Cli {
     let cliBuffer = "";
     let cliEntrySawMarker = false;
     let cliEntrySuffix = "";
+    // TrueGlide : texte reçu pendant l'entrée, gardé tant que le début du message d'accueil n'est pas arrivé
+    let cliEntryPending = "";
+    let cliEntryShown = false;
+    let cliEntryTimer: ReturnType<typeof setTimeout> | null = null;
+    const showCliEntryPending = (text: string) => {
+        if (cliEntryTimer) {
+            clearTimeout(cliEntryTimer);
+            cliEntryTimer = null;
+        }
+        cliEntryShown = true;
+        cliEntryPending = "";
+        writeToOutput(escapeHtml(text));
+    };
     let outputSuppressed = false;
 
     // Refs for DOM elements
@@ -661,8 +681,28 @@ export function useCli(): Cli {
         if (cliEntrySuffix.endsWith(CLI_ENTRY_MARKER)) {
             cliEntrySawMarker = true;
         }
-        writeToOutput(escapeHtml(currentChar));
-        return cliEntrySuffix === CLI_ENTRY_PROMPT ? validateCliEntry() : undefined;
+        const promptReached = cliEntrySuffix === CLI_ENTRY_PROMPT;
+        // TrueGlide (13/12/2026) : rien n'est affiché avant le début du message d'accueil (« Entering CLI ») ; sans ce
+        // message, tout est affiché quand l'invite arrive (comme avant)
+        if (cliEntryShown) {
+            writeToOutput(escapeHtml(currentChar));
+        } else {
+            cliEntryPending += currentChar;
+            const start = cliEntryPending.lastIndexOf(CLI_ENTRY_BANNER);
+            if (start >= 0) {
+                showCliEntryPending(cliEntryPending.slice(start));
+            } else if (promptReached || cliEntryPending.length > CLI_ENTRY_PENDING_MAX) {
+                showCliEntryPending(cliEntryPending);
+            } else if (!cliEntryTimer) {
+                cliEntryTimer = setTimeout(() => {
+                    cliEntryTimer = null;
+                    if (!cliEntryShown && cliEntryPending) {
+                        showCliEntryPending(cliEntryPending);
+                    }
+                }, CLI_ENTRY_PENDING_MS);
+            }
+        }
+        return promptReached ? validateCliEntry() : undefined;
     };
 
     /** Handle one byte of ordinary CLI traffic, after the banner and outside escape sequences. */
@@ -748,6 +788,12 @@ export function useCli(): Cli {
         cliBuffer = "";
         cliEntrySawMarker = false;
         cliEntrySuffix = "";
+        cliEntryPending = "";
+        cliEntryShown = false;
+        if (cliEntryTimer) {
+            clearTimeout(cliEntryTimer);
+            cliEntryTimer = null;
+        }
         outputSuppressed = false;
         state.startProcessing = false;
 
@@ -834,6 +880,10 @@ export function useCli(): Cli {
         pendingCommands = null;
         removeTimeout("CLI_send_slowly");
         removeTimeout("enter_cli");
+        if (cliEntryTimer) {
+            clearTimeout(cliEntryTimer);
+            cliEntryTimer = null;
+        }
 
         if (pastePollInterval) {
             clearInterval(pastePollInterval);
