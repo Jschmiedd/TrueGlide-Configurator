@@ -36,7 +36,7 @@
   <li><b>Hélices retirées.</b> Rebranchez la vraie carte et connectez-vous : le Tableau de bord reconnaît la carte récoltée et propose <b>Envoyer les changements préparés</b>.</li>
   <li>La question montre <b>exactement ce qui partira</b>. Selon le cas, d'autres questions suivent : « La vraie carte a changé depuis la récolte » (en cas de doute : Annuler, puis nouvelle récolte), et « ATTENTION » si un réglage touche les moteurs, le mélangeur, le failsafe, l'armement, l'orientation, les ports, ou si un PID change fortement (avec la valeur d'avant).</li>
   <li><b>OK</b> : sauvegarde téléchargée, envoi, enregistrement, redémarrage. À la première commande refusée, rien n'est enregistré. <b>Annuler</b> : rien n'est envoyé.</li>
-  <li>Après le redémarrage, le logiciel relit la carte : message « Carte relue après l'enregistrement : … réglage(s) contrôlé(s) un par un, tous en place ». Les choix de profil (profil, profil de rates, batterie, OSD) sont comptés à part ; les réglages non relus un par un sont annoncés, à vérifier à l'écran. Exemple de l'essai du 12/12/2026 : 73 réglages contrôlés, 8 choix de profil et 6 autres non relus, soit 87 changements préparés. Le compteur revient à 0.</li>
+  <li>Après le redémarrage, le logiciel relit la carte : message « Carte relue après l'enregistrement : … réglage(s) contrôlé(s) un par un, tous en place ». Les choix de profil (profil, profil de rates, batterie, OSD) sont comptés à part ; les réglages non relus un par un sont annoncés, à vérifier à l'écran. Exemple : 73 réglages contrôlés, 8 choix de profil et 6 autres non relus, soit 87 changements préparés. Le compteur revient à 0.</li>
 </ol>
 <p>Si la carte a un firmware plus récent que le logiciel, le logiciel la lit seulement : rien n'est écrit.</p>
 <p>L'envoi est refusé si ce n'est pas la même carte (autre puce ou autre cible), si le firmware a changé depuis la récolte, ou si le profil actif de la vraie carte a changé.</p>
@@ -49,7 +49,7 @@
   <thead><tr><th>Ce que vous voyez</th><th>Ce que vous faites</th></tr></thead>
   <tbody>
     <tr><td>Pas de « Carte hors ligne » dans la liste des ports</td><td>Récoltez d'abord la carte, carte branchée.</td></tr>
-    <tr><td>6 cartes hors ligne déjà gardées</td><td>Tableau de bord : <b>Supprimer</b> une carte gardée, puis récolter.</td></tr>
+    <tr><td>« 6 cartes hors ligne sont déjà gardées : supprimer d'abord une carte (liste du Tableau de bord), puis récolter. »</td><td>Tableau de bord : <b>Supprimer</b> une carte gardée, puis récolter.</td></tr>
     <tr><td>« Changements préparés : 0 » après un changement</td><td>« Sauvegarder » n'a pas été cliqué : refaites le changement et sauvegardez.</td></tr>
     <tr><td>Pas de bandeau orange</td><td>C'est la vraie carte : déconnectez, choisissez « Carte hors ligne : &lt;nom&gt; », Connexion.</td></tr>
     <tr><td>Envoi refusé : profils différents de la récolte</td><td>La vraie carte a changé de profil : débranchez la batterie, ou refaites la récolte.</td></tr>
