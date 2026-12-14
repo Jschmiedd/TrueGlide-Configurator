@@ -182,7 +182,7 @@ describe("CLI hors ligne : texte collé", () => {
         const rec = recording();
         const b = board(rec);
         type(b, "#");
-        expect(type(b, "# ports : récepteur ELRS sur UART1\n")).toBe("\r\n# ports : récepteur ELRS sur UART1\r\n# ");
+        expect(type(b, "# ports : récepteur ELRS sur UART1\n")).toBe("# ports : récepteur ELRS sur UART1\r\n# ");
         expect(type(b, "\n")).toBe("\r\n# ");
         expect(b.cli("# nom")).toEqual(["# nom"]);
         expect(rec.writes).toEqual([]);
@@ -193,6 +193,19 @@ describe("CLI hors ligne : texte collé", () => {
         const b = board(recording());
         type(b, "#");
         expect(type(b, "# 0.4242\n")).toContain("# 0.4242");
+    });
+
+    // essai TG-2612-L3 (14/12/2026) : « get rx_uart » tapé n'était pas réaffiché (« # # » puis la réponse)
+    it("la ligne tapée est réaffichée après l'invite, comme l'écho de la vraie carte, une seule fois", () => {
+        const rec = recording();
+        const b = board(rec);
+        type(b, "#");
+        const get = type(b, "get zz_inconnu\n");
+        expect(get.startsWith("get zz_inconnu\r\n")).toBe(true);
+        expect(get.endsWith("\r\n# ")).toBe(true);
+        expect(type(b, "set craft_name = Drone\n")).toBe("set craft_name = Drone\r\n# ");
+        expect(rec.writes).toEqual([{ cli: "set craft_name = Drone" }]);
+        expect(type(b, "save\n").startsWith("save\r\n# save : ")).toBe(true);
     });
 
     it("accents lus en UTF-8 (« é » ne devient plus « Ã© »)", () => {

@@ -52,6 +52,20 @@ describe("Bandeau hors ligne : message de relecture", () => {
         expect(offlineState.sent).toContain("envoyé");
     });
 
+    // essai TG-2612-L3 (14/12/2026) : « Carte récoltée : … » revenait après chaque déconnexion
+    it("« Carte récoltée » : affiché après la récolte, effacé à la déconnexion qui suit", async () => {
+        const connection = useConnectionStore();
+        connection.connectionValid = true;
+        const w = mount(TrueGlideOfflineBar, { global: { stubs, mocks: { $t: (k) => k } } });
+        Object.assign(offlineState, { done: "Drone A", sent: "", sentReread: false });
+        await nextTick();
+        expect(w.find(".tf-offline-bar").exists()).toBe(true);
+        connection.connectionValid = false;
+        await nextTick();
+        expect(offlineState.done).toBe("");
+        expect(w.find(".tf-offline-bar").exists()).toBe(false);
+    });
+
     it("une nouvelle récolte efface l'ancien message", () => {
         const src = readFileSync(resolve(process.cwd(), "src/js/trueglide/offline/harvest.js"), "utf8");
         expect(src).toMatch(/running: true[^}]*sent: ""[^}]*sentReread: false/);

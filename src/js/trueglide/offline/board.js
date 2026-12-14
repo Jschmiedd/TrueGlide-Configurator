@@ -159,15 +159,19 @@ export class OfflineBoard {
         // TrueGlide (08/12/2026, essai SEQURE H743 V1) : octets UTF-8 décodés comme tels (avant : « é » devenait « Ã© »)
         const line = new TextDecoder().decode(Uint8Array.from(this.rawLine)).trim();
         this.rawLine = [];
+        // TrueGlide (14/12/2026, essai TG-2612-L3) : la ligne tapée est réaffichée après l'invite « # », comme l'écho de la
+        // vraie carte (avant : « get rx_uart » n'apparaissait pas, seulement « # # » puis la réponse) ; la réponse qui
+        // répète déjà la ligne (« set … », commentaire) n'est pas écrite deux fois.
         if (/^exit$/i.test(line)) {
             this.rawCli = false;
-            return "\r\nLeaving CLI mode (carte hors ligne)\r\n";
+            return `${line}\r\nLeaving CLI mode (carte hors ligne)\r\n`;
         }
         if (/^save$/i.test(line)) {
-            return "\r\n# save : rien à enregistrer hors ligne, les réglages sont déjà gardés. Envoi à la vraie carte : Tableau de bord.\r\n# ";
+            return `${line}\r\n# save : rien à enregistrer hors ligne, les réglages sont déjà gardés. Envoi à la vraie carte : Tableau de bord.\r\n# `;
         }
-        const lines = line ? this.cli(line) : [];
-        return `\r\n${lines.join("\r\n")}${lines.length ? "\r\n" : ""}# `;
+        const reply = line ? this.cli(line) : [];
+        const lines = reply[0] === line || reply[0] === `# ${line}` ? reply.slice(1) : reply;
+        return `${line}\r\n${lines.map((l) => `${l}\r\n`).join("")}# `;
     }
 
     handleMessages(messages, replies, events) {

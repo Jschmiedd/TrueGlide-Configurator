@@ -35,6 +35,8 @@ import { useDialogStore } from "../stores/dialog";
 import { registerSW } from "virtual:pwa-register";
 import { isPwaContext } from "./utils/checkCompatibility";
 
+const SW_UPDATE_CHECK_MS = 30 * 60 * 1000;
+
 if (isPwaContext()) {
     const dialogStore = useDialogStore(pinia);
     const updateSW = registerSW({
@@ -56,6 +58,13 @@ if (isPwaContext()) {
                     no: () => dialogStore.close(),
                 },
             );
+        },
+        // TrueGlide (14/12/2026, essai TG-2612-L3) : une page restée ouverte cherche aussi une nouvelle version toutes
+        // les 30 min (avant : seulement à l'ouverture ; un onglet gardé ouvert restait sur l'ancienne version)
+        onRegisteredSW(_swUrl, registration) {
+            if (registration) {
+                setInterval(() => void registration.update(), SW_UPDATE_CHECK_MS);
+            }
         },
         onOfflineReady() {
             console.log("Detected onOfflineReady");

@@ -78,6 +78,11 @@ watch(
             state.sent = "";
             state.sentReread = false;
         }
+        // TrueGlide (14/12/2026, essai TG-2612-L3) : « Carte récoltée : … » est dit une fois, puis effacé à la fin de
+        // cette connexion (avant : il revenait après chaque déconnexion, longtemps après la récolte)
+        if (before && !now && !state.running && state.done) {
+            state.done = "";
+        }
     },
 );
 

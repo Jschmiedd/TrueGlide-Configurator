@@ -305,12 +305,10 @@ export default defineComponent({
             return shortenTargetDisplay(props.firmwareTarget);
         });
 
-        const displayedConfiguratorVersion = computed(() => {
-            if (expertMode.value) {
-                return props.configuratorVersion;
-            }
-            return stripVersionDisplay(props.configuratorVersion);
-        });
+        // TrueGlide (14/12/2026, essai TG-2612-L3) : la version du logiciel garde toujours son numéro de construction
+        // (« 2026.12.1 (87114725) ») : on voit tout de suite si le navigateur garde une ancienne page (avant : deux
+        // versions différentes affichaient toutes deux « 2026.12.1 »)
+        const displayedConfiguratorVersion = computed(() => props.configuratorVersion);
 
         const displayedFirmwareVersion = computed(() => {
             if (expertMode.value) {

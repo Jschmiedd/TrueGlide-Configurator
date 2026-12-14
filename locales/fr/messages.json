@@ -54,7 +54,7 @@
         "description": "Title of the window that appears when the app needs to be refreshed to get the latest changes"
     },
     "pwaOnNeedRefreshText": {
-        "message": "Veuillez actualiser la page pour obtenir les dernières modifications. Toutes les modifications non enregistrées ainsi que toutes les opérations en cours seront perdues.<br><br>Voulez-vous actualiser maintenant ? Vous pouvez ne pas tenir compte de ce message et actualiser manuellement la page lorsque vous le souhaitez.",
+        "message": "Une nouvelle version de TrueGlide Configurator est prête. « Oui » recharge la page tout de suite : les modifications non enregistrées et toute opération en cours seront perdues (ne pas répondre Oui pendant un envoi ou un flash).<br><br>Si vous répondez « Non » : la nouvelle version s'ouvrira seulement après avoir fermé <b>tous</b> les onglets TrueGlide (un simple rechargement de la page garde l'ancienne). La version utilisée est affichée en bas à droite.",
         "description": "Text of the window that appears when the app needs to be refreshed to get the latest changes"
     },
     "pwaOnOfflineReadyTitle": {
@@ -10161,7 +10161,7 @@
         "message": "$1 changement(s) préparé(s) hors ligne avec d'autres profils actifs (récolte : $2) : remettre ces profils sur la carte, ou refaire la récolte, avant d'envoyer."
     },
     "tfOfflineHarvestDiscard": {
-        "message": "$1 changement(s) préparé(s) hors ligne ne sont pas encore envoyés. Une nouvelle récolte remplace la carte hors ligne : ils seront perdus.\n\nPour les garder : « Annuler », puis « Envoyer les changements préparés ».\n\nRécolter quand même ?"
+        "message": "$1 changement(s) préparé(s) hors ligne ne sont pas encore envoyés. Une nouvelle récolte remplace la carte hors ligne : ils seront perdus.\n\nPour les garder : « Annuler », puis « Envoyer les changements préparés » (si la vraie carte a changé depuis la récolte, l'envoi le dira avant d'écrire et conseillera de récolter à nouveau).\n\nRécolter quand même ?"
     },
     "tfOfflineSend": {
         "message": "Envoyer les changements préparés"
