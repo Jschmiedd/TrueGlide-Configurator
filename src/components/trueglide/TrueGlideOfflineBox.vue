@@ -114,6 +114,7 @@ const msg = (key, args = []) =>
     });
 const connectionStore = useConnectionStore();
 const offline = computed(() => connectionStore.connectedTo === OFFLINE_PATH);
+const ALERT_DELAY_MS = 3000;
 // Relecture en attente : une écriture enregistrée sans reconnexion automatique est relue à la connexion de la carte.
 onMounted(async () => {
     if (offline.value || !connectionStore.connectionValid) {
@@ -130,7 +131,10 @@ onMounted(async () => {
     state.sentReread = true;
     state.version++;
     if (!state.sentOk) {
-        globalThis.alert?.(text);
+        // TrueGlide (14/12/2026, essai TG-2612-L3) : fenêtre ouverte un peu après, quand le Tableau de bord a fini sa
+        // lecture (avant : la fenêtre bloquait la page en pleine lecture, qui montrait « Betaflight » et « pas de
+        // fonctions TrueGlide » derrière elle) ; le bandeau dit déjà la même chose tout de suite.
+        setTimeout(() => globalThis.alert?.(text), ALERT_DELAY_MS);
     }
 });
 

@@ -40,6 +40,7 @@ export function sentResult(count, saved, file) {
         mismatches: saved.mismatches,
         unchecked: saved.unchecked,
         profiles: saved.profiles,
+        replaced: saved.replaced,
         file,
     };
 }
