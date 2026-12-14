@@ -10116,6 +10116,9 @@
     "tfVerifyPartial": {
         "message": "Board read back after saving: $1 setting(s) checked one by one, all in place$3; $2 other(s) not read back one by one (another profile or tab settings): check them on screen."
     },
+    "tfVerifyReplaced": {
+        "message": "; $1 line(s) replaced by a later line of the same setting (only the last one counts, and it is read back)"
+    },
     "tfVerifyProfiles": {
         "message": "; $1 profile choice(s) (profile, rateprofile, battery_profile, osd_profile), normal, not read back one by one"
     },
