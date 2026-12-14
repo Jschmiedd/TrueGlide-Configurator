@@ -103,6 +103,7 @@ import { describePrepared } from "@/js/trueglide/offline/describe.js";
 import { recordingSerialProblem } from "@/js/trueglide/offline/serial_rules.js";
 import MSPCodes from "@/js/msp/MSPCodes";
 import { useFlightControllerStore } from "@/stores/fc";
+import { useDialog } from "@/composables/useDialog";
 
 const fcStore = useFlightControllerStore();
 
@@ -114,13 +115,17 @@ const msg = (key, args = []) =>
     });
 const connectionStore = useConnectionStore();
 const offline = computed(() => connectionStore.connectedTo === OFFLINE_PATH);
-const ALERT_DELAY_MS = 3000;
+const dialog = useDialog();
+// texte de la carte et noms de fichier : affichés tels quels dans la fenêtre (pas de HTML)
+const escapeHtml = (t) =>
+    String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 // Relecture en attente : une écriture enregistrée sans reconnexion automatique est relue à la connexion de la carte.
 onMounted(async () => {
     if (offline.value || !connectionStore.connectionValid) {
         return;
     }
-    const r = await runPendingVerification(boardIdentity(fcStore.config).uid);
+    const uid = boardIdentity(fcStore.config).uid;
+    const r = await runPendingVerification(uid);
     if (!r) {
         return;
     }
@@ -130,11 +135,14 @@ onMounted(async () => {
     state.sent = text;
     state.sentReread = true;
     state.version++;
-    if (!state.sentOk) {
-        // TrueGlide (14/12/2026, essai TG-2612-L3) : fenêtre ouverte un peu après, quand le Tableau de bord a fini sa
-        // lecture (avant : la fenêtre bloquait la page en pleine lecture, qui montrait « Betaflight » et « pas de
-        // fonctions TrueGlide » derrière elle) ; le bandeau dit déjà la même chose tout de suite.
-        setTimeout(() => globalThis.alert?.(text), ALERT_DELAY_MS);
+    // TrueGlide (14/12/2026, essai TG-2612-L3, avis de l'auditeur) : plus de fenêtre bloquante du navigateur (alert) ;
+    // elle figeait le Tableau de bord en pleine lecture, qui montrait « Betaflight » derrière elle. Le résultat est
+    // dans le bandeau et, s'il y a un problème, dans la fenêtre du logiciel (non bloquante), seulement si la même
+    // carte est encore connectée.
+    const sameBoardStill =
+        connectionStore.connectionValid && !offline.value && boardIdentity(fcStore.config).uid === uid;
+    if (!state.sentOk && sameBoardStill) {
+        dialog.openInfo(i18n.getMessage("tfOfflineTitle"), escapeHtml(text).replace(/\n/g, "<br>"));
     }
 });
 

@@ -33,6 +33,14 @@ describe("Relecture : un même réglage envoyé plusieurs fois", () => {
         expect(r).toMatchObject({ checked: 2, replaced: 0, profiles: 2, unchecked: 0 });
     });
 
+    it("profil écrit autrement (« profile  1 », « PROFILE 1 ») : même profil, la ligne d'avant est remplacée", async () => {
+        const commands = ["profile 1", "set p_roll = 40", "PROFILE  1", "set p_roll = 42"];
+        const after = ["profile 1", "set p_roll = 42"];
+        const r = await verifySent(commands, after, reply({}));
+        expect(r).toMatchObject({ checked: 1, replaced: 1, profiles: 2, unchecked: 0, mismatches: [] });
+        expect(r.checked + r.unchecked + r.profiles + r.replaced).toBe(commands.length);
+    });
+
     it("réglages différents : aucun « remplacé »", async () => {
         const r = await verifySent(
             ["set rx_uart = UART1", "set gps_uart = UART6"],
@@ -43,14 +51,18 @@ describe("Relecture : un même réglage envoyé plusieurs fois", () => {
     });
 });
 
-describe("Relecture à la connexion : fenêtre d'alerte après la lecture du Tableau de bord", () => {
-    it("l'alerte est retardée (setTimeout), le bandeau est mis à jour tout de suite", async () => {
+describe("Relecture à la connexion : pas de fenêtre bloquante du navigateur", () => {
+    it("résultat dans le bandeau ; problème : fenêtre du logiciel (useDialog), même carte encore connectée", async () => {
         const { readFileSync } = await import("node:fs");
         const { resolve } = await import("node:path");
         const src = readFileSync(resolve(process.cwd(), "src/components/trueglide/TrueGlideOfflineBox.vue"), "utf8");
-        expect(src).toMatch(
-            /state\.sent = text;[\s\S]*setTimeout\(\(\) => globalThis\.alert\?\.\(text\), ALERT_DELAY_MS\)/,
+        const mounted = src.slice(src.indexOf("onMounted("), src.indexOf("const backups"));
+        expect(mounted).not.toMatch(/alert\(|alert\?\.\(|setTimeout/);
+        expect(mounted).toMatch(/state\.sent = text;/);
+        expect(mounted).toMatch(
+            /if \(!state\.sentOk && sameBoardStill\) \{\s*dialog\.openInfo\(i18n\.getMessage\("tfOfflineTitle"\), escapeHtml\(text\)/,
         );
-        expect(src).toMatch(/const ALERT_DELAY_MS = 3000;/);
+        expect(mounted).toMatch(/boardIdentity\(fcStore\.config\)\.uid === uid/);
+        expect(src).toMatch(/const dialog = useDialog\(\);/);
     });
 });
