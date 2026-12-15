@@ -18,6 +18,8 @@ import MSP from "../../msp";
 import MSPCodes from "../../msp/MSPCodes";
 import { fromHex } from "./frames.js";
 import { profileCount } from "./profiles.js";
+import { apiTooNew } from "../api_guard";
+import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
 import { harvestProfiles } from "./profile_harvest.js";
 
 const fcConfig = () => useFlightControllerStore().config;
@@ -75,6 +77,13 @@ export async function harvest() {
         if (!isMspCliSupported()) {
             throw new Error(
                 `Firmware trop ancien pour la carte hors ligne (${fcConfig()?.flightControllerIdentifier ?? ""} ${fcConfig()?.flightControllerVersion ?? "?"}) : il faut Betaflight ${MIN_FC_VERSION_FOR_MSP_CLI} ou plus récent, ou TRUEGLIDE.`,
+            );
+        }
+        // TrueGlide (15/12/2026) : firmware plus récent que ce logiciel : ses réglages pourraient être mal lus, et
+        // l'envoi passerait par le CLI, à côté de la lecture seule des onglets : pas de carte hors ligne
+        if (apiTooNew(fcConfig()?.apiVersion, API_VERSION_MAX_SUPPORTED)) {
+            throw new Error(
+                `Firmware plus récent que ce logiciel (API ${fcConfig()?.apiVersion}) : pas de carte hors ligne. Mettez à jour TrueGlide Configurator.`,
             );
         }
         const tabs = harvestTabs(sidebarItems, navigation().allowedTabs);

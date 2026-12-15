@@ -10236,6 +10236,9 @@
     "tfOfflineSent": {
         "message": "$1 change(s) sent and saved. The board reboots."
     },
+    "tfOfflineSendApiTooNew": {
+        "message": "Not sent: this board's firmware is newer than this app (API $1). Nothing was written. Update TrueGlide Configurator."
+    },
     "tfOfflineSendRefused": {
         "message": "Change refused by the board ($1: $2). Nothing was saved: the board reboots without saving."
     },

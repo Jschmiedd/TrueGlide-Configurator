@@ -10205,6 +10205,9 @@
     "tfOfflineSent": {
         "message": "$1 changement(s) envoyé(s) et enregistré(s). La carte redémarre."
     },
+    "tfOfflineSendApiTooNew": {
+        "message": "Rien n'est envoyé : le firmware de cette carte est plus récent que ce logiciel (API $1). Rien n'a été écrit. Mettez à jour TrueGlide Configurator."
+    },
     "tfOfflineSendRefused": {
         "message": "Changement refusé par la carte ($1 : $2). Rien n'a été enregistré : la carte redémarre sans sauvegarder."
     },

@@ -23,6 +23,8 @@ import { recordingSerialProblem } from "./serial_rules.js";
 import { findBoardIndex, loadBoard, saveBoard, setActiveBoard } from "./store.js";
 import { boardChanged } from "./harvest_state.js";
 import { cliRefused } from "../studio_tab.js";
+import { apiTooNew } from "../api_guard";
+import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
 import { forbiddenWrite } from "./safety.js";
 import { harvestedProfiles, unknownSettingWrite } from "./profiles.js";
 
@@ -47,6 +49,12 @@ export function sentResult(count, saved, file) {
 
 // Rend { ok } ou { ok: false, reason, index, write, reply }.
 export async function sendPrepared({ onProgress, force = false, risksOk = false, backup: earlier = null } = {}) {
+    // TrueGlide (15/12/2026) : carte au firmware plus récent que ce logiciel (récoltée par un logiciel plus récent,
+    // par exemple) : lecture seule, rien n'est envoyé, même par le CLI
+    const api = useFlightControllerStore().config?.apiVersion;
+    if (apiTooNew(api, API_VERSION_MAX_SUPPORTED)) {
+        return { ok: false, reason: "api", reply: api };
+    }
     // la carte hors ligne de ce drone (même numéro unique que la carte branchée), parmi celles gardées
     const own = findBoardIndex(boardIdentity(useFlightControllerStore().config).uid);
     if (own >= 0) {

@@ -132,8 +132,9 @@ export function lowCurrentLimit(commands) {
 // Commandes à risque (moteurs, mélangeur, ressources, failsafe, armement, orientation) avec leur valeur avant
 // (lue dans la sauvegarde) : [{ command, before }]. Contre-audit N4.
 const RISKY_SET =
-    /^set\s+(failsafe_\w+|yaw_motors_reversed|motor_output_reordering|3d_\w+|motor_pwm_protocol|align_board_\w+|small_angle|runaway_takeoff_\w+|mixer_type|min_command|max_throttle|dshot_idle_value|gyro_\w*sensor_align\w*|ap_rx_loss_policy)\s*=/i;
-// TrueGlide (audit du 07/11/2026, F5) : aussi l'arrêt moteur (MOTOR_STOP) et les ports série (port du récepteur)
+    /^set\s+(failsafe_\w+|yaw_motors_reversed|motor_output_reordering|3d_\w+|motor_pwm_protocol|align_board_\w+|small_angle|runaway_takeoff_\w+|mixer_type|min_command|max_throttle|dshot_idle_value|gyro_\w*sensor_align\w*|ap_rx_loss_policy|\w+_uart)\s*=/i;
+// TrueGlide (audit du 07/11/2026, F5) : aussi l'arrêt moteur (MOTOR_STOP) et les ports série (port du récepteur).
+// Firmware 2026.12 : les ports sont des réglages par fonction (rx_uart, msp_1_uart…), dans RISKY_SET (15/12/2026).
 const RISKY_LINE = /^(mixer|mmix|smix|resource|timer|dma|map|aux|rxfail|serial)\b|^feature\s+-?(3D|MOTOR_STOP)\b/i;
 
 // TrueGlide (audit indépendant du 07/11/2026) : PID. La question n'est posée que pour un changement net (plus de 50 %
@@ -464,6 +465,9 @@ export const RISKY_MSP_NAMES = [
     "MSP_SET_SENSOR_ALIGNMENT",
     "MSP_SET_PID_ADVANCED",
     "MSP_SET_ACC_TRIM",
+    // TrueGlide (15/12/2026) : onglet Ports (port du récepteur, MSP…)
+    "MSP_SET_CF_SERIAL_CONFIG",
+    "MSP2_COMMON_SET_SERIAL_CONFIG",
 ];
 
 // Texte de la confirmation des changements à risque (msg : (clé, [args]) -> texte).

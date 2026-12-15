@@ -50,6 +50,7 @@ import {
     keptBackups,
     MAX_KEPT_BACKUPS,
     riskyChanges,
+    RISKY_MSP_NAMES,
     verificationMessage,
     verifySent,
 } from "../../src/js/trueglide/write_guard.js";
@@ -96,6 +97,18 @@ describe("contre-audit N4 : changements à risque avec la valeur d'avant", () =>
         expect(riskyChanges(["set failsafe_procedure = GPS-RESCUE", "set p_roll = 60"], backup)).toEqual([]);
         // audit du 07/11/2026 (F5) : un port série changé (port du récepteur) est maintenant à risque
         expect(riskyChanges(["serial UART2 64 115200 57600 0 115200"], backup).length).toBe(1);
+    });
+    it("firmware 2026.12 : un port par fonction changé (port du récepteur, MSP…) est à risque", () => {
+        const before = [...backup, "set rx_uart = UART1"];
+        const r = riskyChanges(["set rx_uart = UART2", "set msp_1_uart = NONE", "set p_roll = 46"], before);
+        expect(r.map((x) => x.command)).toEqual(["set rx_uart = UART2", "set msp_1_uart = NONE"]);
+        expect(r[0].before).toBe("set rx_uart = UART1");
+        expect(riskyChanges(["set rx_uart = UART1"], before)).toEqual([]);
+    });
+    it("onglet Ports écrit par MSP : à risque", () => {
+        expect(RISKY_MSP_NAMES).toEqual(
+            expect.arrayContaining(["MSP_SET_CF_SERIAL_CONFIG", "MSP2_COMMON_SET_SERIAL_CONFIG"]),
+        );
     });
 });
 

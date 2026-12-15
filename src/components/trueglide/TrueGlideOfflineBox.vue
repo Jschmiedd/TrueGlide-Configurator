@@ -275,6 +275,8 @@ async function sendNow() {
         state.sent = msg("tfOfflineBackupFailed", [r.reply]);
     } else if (r.reason === "coupure") {
         state.sent = msg("tfOfflineSendCut", [r.file]);
+    } else if (r.reason === "api") {
+        state.sent = msg("tfOfflineSendApiTooNew", [r.reply]);
     } else if (r.reason === "interdit") {
         state.sent = msg("tfOfflineSendForbidden", [r.write?.cli ?? `MSP ${r.write?.code}`]);
     } else if (r.reason === "refus") {
