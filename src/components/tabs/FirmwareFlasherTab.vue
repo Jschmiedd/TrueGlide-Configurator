@@ -813,7 +813,7 @@ export default defineComponent({
         const handleOnlineFirmware = async ({ name, text }: { name: string; text: string }) => {
             enableFlashButton(false);
             await processFirmwareFile({ name }, "hex", text);
-            // same board, other version (2026.6 -> 2026.12, Betaflight -> TrueGlide): full chip erase switched on
+            // same board, other version family (2026.6 -> 2026.12, Betaflight 4.5 -> 2026.12): full chip erase switched on
             const target = parseTrueGlideFirmwareName(name);
             const last = lastConnectedBoard();
             const sameBoard =

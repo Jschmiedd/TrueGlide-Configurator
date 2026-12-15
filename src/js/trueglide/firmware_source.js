@@ -320,8 +320,9 @@ export function versionFamily(version) {
 }
 
 /**
- * TrueGlide (15/12/2026) : passer d'une version à une autre (2026.6 vers 2026.12, ou Betaflight vers TrueGlide) demande
- * l'effacement complet de la puce (notes de version 2026.12.1). Faux si une des deux versions est inconnue.
+ * TrueGlide (15/12/2026) : changer de famille de version (année.mois : 2026.6 vers 2026.12, ou Betaflight 4.5 vers
+ * TrueGlide 2026.12) demande l'effacement complet de la puce (notes de version 2026.12.1). Seule la version compte :
+ * Betaflight 2026.12 vers TrueGlide 2026.12 garde la même base et donne faux. Faux si une des deux versions est inconnue.
  */
 export function needsFullErase(installedVersion, firmwareVersion) {
     const from = versionFamily(installedVersion);
