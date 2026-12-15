@@ -675,7 +675,7 @@ export default defineComponent({
                 }, 100);
             };
 
-            AutoBackup.execute((result) => {
+            void AutoBackup.execute((result) => {
                 connectionStore.connectLock = false;
                 if (result) {
                     callBackWhenPortAvailable();
