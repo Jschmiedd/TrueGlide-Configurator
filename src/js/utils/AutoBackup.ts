@@ -422,6 +422,8 @@ class AutoBackup {
             }
         } else {
             gui_log(i18n.getMessage("firmwareFlasherNoPortSelected"));
+            // TrueGlide (audit du 15/12/2026): release the flasher, otherwise the backup never ends and Flash looks hung
+            this.callback?.(false);
         }
     }
 }

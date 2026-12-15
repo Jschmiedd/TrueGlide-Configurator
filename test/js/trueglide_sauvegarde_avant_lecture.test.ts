@@ -56,4 +56,14 @@ describe("sauvegarde avant flash : fichier choisi avant de lire la carte", () =>
         expect(writeFile).toHaveBeenCalledWith({ name: "cli_backup.txt" }, "# diff all");
         expect(callback).toHaveBeenCalledWith(true);
     });
+
+    it("port qui n'est pas un port série : message, rien n'est touché, le flash ne reste pas bloqué", async () => {
+        handler.devicePicker.selectedDevice = "usb_316B387E3331";
+        const callback = vi.fn();
+        await AutoBackup.execute(callback);
+        handler.devicePicker.selectedDevice = "serial_1";
+        expect(pickSaveFile).not.toHaveBeenCalled();
+        expect(serialConnect).not.toHaveBeenCalled();
+        expect(callback).toHaveBeenCalledWith(false);
+    });
 });
