@@ -75,6 +75,20 @@ describe("sauvegarde avant flash : fichier choisi avant de lire la carte", () =>
         expect(backupFilename("TRUE_cli_backup_20261215_202242_SPEEDYBEEF405MINI.txt")).toBe(
             "TRUE_cli_backup_20261215_202242_SPEEDYBEEF405MINI.txt",
         );
+        localStorage.setItem(
+            "tf_last_board",
+            JSON.stringify({ board: "SPEEDYBEEF405MINI", model: "STANDARD", isTrueGlide: true }),
+        );
+        expect(backupFilename("UNKNOWN_cli_backup_20261215_212152.txt")).toBe(
+            "TRUEGLIDE_cli_backup_20261215_212152_SPEEDYBEEF405MINI.txt",
+        );
+        localStorage.setItem(
+            "tf_last_board",
+            JSON.stringify({ board: "SPEEDYBEEF405MINI", model: "STANDARD", isTrueGlide: false }),
+        );
+        expect(backupFilename("UNKNOWN_cli_backup_20261215_212152.txt")).toBe(
+            "BTFL_cli_backup_20261215_212152_SPEEDYBEEF405MINI.txt",
+        );
         localStorage.removeItem("tf_last_board");
         expect(backupFilename("UNKNOWN_cli_backup_20261215_202242.txt")).toBe("UNKNOWN_cli_backup_20261215_202242.txt");
     });

@@ -100,7 +100,13 @@ export function backupFilename(generated: string) {
     if (!generated.startsWith("UNKNOWN_") || !last) {
         return generated;
     }
-    const model = typeof last.model === "string" && last.model ? last.model : "UNKNOWN";
+    // The TrueGlide base build is stored as model "STANDARD"; the file name shows the firmware name instead
+    let model = typeof last.model === "string" && last.model ? last.model : "UNKNOWN";
+    if (last.isTrueGlide === false) {
+        model = "BTFL";
+    } else if (model === "STANDARD") {
+        model = "TRUEGLIDE";
+    }
     return `${model}_${generated.slice("UNKNOWN_".length).replace(/(\.[^.]+)$/, `_${last.board}$1`)}`;
 }
 
