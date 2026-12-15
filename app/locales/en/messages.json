@@ -7505,6 +7505,9 @@
     "sensorConfigDeclinationAutoSet": {
         "message": "Magnetic declination auto-detected as {{value}}° for your location."
     },
+    "sensorConfigDeclinationClamped": {
+        "message": "Declination {{detected}}° is beyond the flight controller limit (±30°): {{kept}}° is kept."
+    },
     "sensorConfigDeclinationDrift": {
         "message": "Declination is {{saved}}° but GPS detects {{detected}}° for this location. Click Update to correct."
     },
@@ -9711,6 +9714,9 @@
     "tfFlasherNotTrueGlideFlashAnyway": {
         "message": "Flash anyway"
     },
+    "tfFlasherBoardUnknownTitle": {
+        "message": "Board not checked"
+    },
     "tfFlasherBoardMismatchTitle": {
         "message": "Different board"
     },
@@ -10232,6 +10238,9 @@
     },
     "tfOfflineSent": {
         "message": "$1 change(s) sent and saved. The board reboots."
+    },
+    "tfOfflineSendApiTooNew": {
+        "message": "Not sent: this board's firmware is newer than this app (API $1). Nothing was written. Update TrueGlide Configurator."
     },
     "tfOfflineSendRefused": {
         "message": "Change refused by the board ($1: $2). Nothing was saved: the board reboots without saving."
@@ -11012,6 +11021,9 @@
     },
     "tfFlasherEraseConfirm": {
         "message": "Full chip erase is on: ALL the board settings will be erased (a backup is made before flashing when the board is connected).\n\nContinue?"
+    },
+    "tfFlasherEraseNewVersion": {
+        "message": "Update from {{from}} to {{to}}: “Full chip erase” is switched on, as the release notes require. A backup is made before flashing when the board is connected by USB."
     },
     "tfFlasherRestoreOffer": {
         "message": "Flash done with full chip erase. Restore now the settings backup made before flashing?"

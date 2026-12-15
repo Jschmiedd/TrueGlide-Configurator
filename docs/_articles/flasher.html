@@ -8,23 +8,23 @@
 <div class="tableau"><table>
   <thead><tr><th>Modèle</th><th>Pour qui</th><th>Contenu</th><th>Début du nom de fichier</th></tr></thead>
   <tbody>
-    <tr><td><b>TRUEGLIDE</b></td><td>course, freestyle, cinéma</td><td>Betaflight 2026.6.2 + ajouts TrueGlide</td><td><code>trueglide_</code></td></tr>
+    <tr><td><b>TRUEGLIDE</b></td><td>course, freestyle, cinéma</td><td>Betaflight 2026.12.1 + ajouts TrueGlide</td><td><code>trueglide_</code></td></tr>
     <tr><td><b>TRUENAV</b></td><td>drones qui volent aussi en GPS</td><td><b>TRUEGLIDE</b> + navigation complète : missions, maintien d'altitude et de position, retour au départ (GPS RESCUE), zone de vol, missions envoyées par MAVLink</td><td><code>truenav_</code></td></tr>
     <tr><td><b>TRUENAV_LIGHT</b></td><td>drones de navigation, longue portée</td><td><b>TRUENAV</b> sans les fonctions de course (launch control, transpondeur de course, statistiques des manches…)</td><td><code>truenav_light_</code></td></tr>
   </tbody>
 </table></div>
-<p>Le nom complet suit la forme <code>trueglide_2026.6.2_STM32F405_SPEEDYBEEF405MINI.hex</code> : modèle, version, processeur (MCU), carte. Le logiciel lit ce nom pour afficher le modèle et la carte avant le flash.</p>
+<p>Le nom complet suit la forme <code>trueglide_2026.12.1_STM32F405_SPEEDYBEEF405MINI.hex</code> : modèle, version, processeur (MCU), carte. Le logiciel lit ce nom pour afficher le modèle et la carte avant le flash.</p>
 <p>Dans <b>TRUENAV</b> et <b>TRUENAV_LIGHT</b>, rien ne change en vol tant qu'aucun mode de navigation n'est placé sur un interrupteur.</p>
 
 <h2 id="cartes-publiees">Cartes publiées</h2>
-<p><b>Version d'essai</b> du 8 novembre 2026 : la mise à jour en ligne propose <b>TRUEGLIDE</b> (version 2026.6.2, révision cb4e3f0f2) pour 35 cartes (SEQUREH7 et SEQUREH7V2 ajoutées le 10/12/2026, même révision ; SEQUREH7 essayée au banc le 09/12). Seule SPEEDYBEEF405MINI a été essayée sur une vraie carte (premier vol le 3 novembre, fonctions TrueGlide coupées ; sécurité du test des moteurs au banc le 7 novembre avec la révision précédente ; la révision cb4e3f0f2 est en essai au banc) ; les autres sont construites et contrôlées, pas essayées. Les fonctions TrueGlide ne sont pas encore essayées en vol. Le test des moteurs demande TrueGlide Configurator du 8 novembre ou plus récent : sans renvoi des valeurs par le logiciel, le firmware arrête les moteurs après 1 s. Les autres cartes et les modèles <b>TRUENAV</b> et <b>TRUENAV_LIGHT</b> suivront.</p>
-<p><b>Version 2026.12.1</b> (préversion) : la <a href="https://github.com/Jschmiedd/Firmware-TrueGlide/releases/tag/2026.12.1">Release 2026.12.1</a> du dépôt Firmware-TrueGlide propose <b>TRUEGLIDE</b> 2026.12.1 (révision 38f9f5353) pour les mêmes 35 cartes, en fichiers à télécharger. SEQUREH7 y a été essayée au banc le 12/12/2026 (pas en vol) ; SEQUREH7V2 n'est pas essayée en 2026.12.1. La mise à jour en ligne du firmware (onglet Flasher le Firmware) propose toujours la 2026.6.2.</p>
+<p><b>Version d'essai 2026.12.1</b> : la mise à jour en ligne propose <b>TRUEGLIDE</b> 2026.12.1 (révision 38f9f5353, base Betaflight 2026.12.1) pour 35 cartes. SPEEDYBEEF405MINI a volé en 2026.12.1 (premier vol court, mode ANGLE) ; SEQUREH7 est essayée au banc (12/12/2026, pas en vol) ; les 33 autres cartes sont construites et contrôlées, pas essayées. Les fonctions TrueGlide ne sont pas encore essayées en vol. Les mêmes fichiers sont dans la <a href="https://github.com/Jschmiedd/Firmware-TrueGlide/releases/tag/2026.12.1">Release 2026.12.1</a> du dépôt Firmware-TrueGlide. Les autres cartes et les modèles <b>TRUENAV</b> et <b>TRUENAV_LIGHT</b> suivront.</p>
+<p><b>Passer de 2026.6.2 à 2026.12.1</b> : hélices retirées ; avec l'ancien firmware, <code>diff all</code> et garder le texte ; Tableau de bord, <b>Chercher la mise à jour</b>, puis <b>Mettre à jour</b> : le logiciel active lui-même l'<b>Effacement complet de la puce</b>, enregistre une sauvegarde de la carte (fichier <code>cli_backup_….txt</code>, à garder), flashe, puis propose de restaurer cette sauvegarde : répondre <b>OK</b>. Essayé le 15/12/2026 sur une SpeedyBee F405 Mini : tous les réglages et profils actifs revenus à l'identique. Sinon, coller son <code>diff all</code> dans le CLI, puis <code>save</code>. La ligne <code>serial</code> est remplacée par des réglages par fonction (<code>rx_uart</code>, <code>vtx_uart</code>, <code>msp_1_uart</code>…) : une ancienne ligne collée est encore convertie ; vérifier ensuite l'onglet Ports. Après l'effacement complet, <code>feature LED_STRIP</code> revient : <code>feature -LED_STRIP</code> puis <code>save</code> si la carte n'a pas de LED. Brancher la batterie avant l'USB et vérifier le nombre de cellules.</p>
 <div class="tableau"><table>
   <thead><tr><th>Carte</th><th>Processeur</th><th>Modèle en ligne</th></tr></thead>
   <tbody>
     <tr><td>SPEEDYBEEF405V3</td><td>STM32F405</td><td><b>TRUEGLIDE</b></td></tr>
     <tr><td>SPEEDYBEEF405V4</td><td>STM32F405</td><td><b>TRUEGLIDE</b></td></tr>
-    <tr><td>SPEEDYBEEF405MINI</td><td>STM32F405</td><td><b>TRUEGLIDE</b></td></tr>
+    <tr><td>SPEEDYBEEF405MINI</td><td>STM32F405</td><td><b>TRUEGLIDE</b> (essayée en vol en 2026.12.1)</td></tr>
     <tr><td>SPEEDYBEEF405AIO</td><td>STM32F405</td><td><b>TRUEGLIDE</b></td></tr>
     <tr><td>SPEEDYBEEF7V3</td><td>STM32F722</td><td><b>TRUEGLIDE</b></td></tr>
     <tr><td>SPEEDYBEEF7MINI</td><td>STM32F722</td><td><b>TRUEGLIDE</b></td></tr>
@@ -42,7 +42,7 @@
     <tr><td>FOXEERF722V4</td><td>STM32F722</td><td><b>TRUEGLIDE</b></td></tr>
     <tr><td>FOXEERH743</td><td>STM32H743</td><td><b>TRUEGLIDE</b></td></tr>
     <tr><td>SEQUREH7</td><td>STM32H743</td><td><b>TRUEGLIDE</b> (essayée au banc en 2026.12.1, pas en vol)</td></tr>
-    <tr><td>SEQUREH7V2</td><td>STM32H743</td><td><b>TRUEGLIDE</b> (pas encore essayée avec moteurs)</td></tr>
+    <tr><td>SEQUREH7V2</td><td>STM32H743</td><td><b>TRUEGLIDE</b> (pas encore essayée en 2026.12.1)</td></tr>
     <tr><td>FLYWOOF405S_AIO</td><td>STM32F405</td><td><b>TRUEGLIDE</b></td></tr>
     <tr><td>FLYWOOF745</td><td>STM32F745</td><td><b>TRUEGLIDE</b></td></tr>
     <tr><td>GEPRCF405</td><td>STM32F405</td><td><b>TRUEGLIDE</b></td></tr>

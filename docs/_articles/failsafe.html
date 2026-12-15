@@ -66,17 +66,17 @@
 </ul>
 
 <h3>Réglages de « Sauvetage GPS »</h3>
-<p>Ces réglages s'affichent quand la procédure est « Sauvetage GPS », ou quand le mode GPS RESCUE est attribué à un interrupteur dans l'onglet <a href="modes.html">Modes</a>. Les bornes ci-dessous sont celles du firmware <b>TRUEGLIDE</b> 2026.6.2.</p>
+<p>Ces réglages s'affichent quand la procédure est « Sauvetage GPS », ou quand le mode GPS RESCUE est attribué à un interrupteur dans l'onglet <a href="modes.html">Modes</a>. Les bornes ci-dessous sont celles du firmware <b>TRUEGLIDE</b> 2026.12.1.</p>
 <ul>
   <li><b>Mode Altitude</b> : « Altitude maximum », « Altitude fixe » ou « Altitude actuelle ». Par défaut : Altitude maximum.</li>
   <li><b>Altitude de retour (mètres)</b> : visible avec « Altitude fixe ». De 5 à 1000 m, par défaut 30 m. Même réglage que <b>gps_rescue_return_alt</b> de l'onglet <a href="securite-navigation.html">Sécurité navigation</a>.</li>
   <li><b>Montée initiale (mètres)</b> : de 0 à 100 m, par défaut 10 m. Montée au-dessus de l'altitude actuelle au début du sauvetage, en mode Altitude actuelle ; ajoutée aussi en mode Altitude maximum.</li>
   <li><b>Vitesse de montée (mètres/seconde)</b> : de 0,5 à 25 m/s, par défaut 7,5 m/s.</li>
-  <li><b>Vitesse sol de retour (mètres/seconde)</b> : de 0 à 30 m/s, par défaut 7,5 m/s. Même réglage que <b>gps_rescue_ground_speed</b> de l'onglet <a href="securite-navigation.html">Sécurité navigation</a>.</li>
+  <li><b>Vitesse sol de retour (mètres/seconde)</b> : de 2 à 30 m/s (de 0 à 30 m/s avec une carte en 2026.6.2), par défaut 7,5 m/s. Même réglage que <b>gps_rescue_ground_speed</b> de l'onglet <a href="securite-navigation.html">Sécurité navigation</a>.</li>
   <li><b>Angle de tangage maximal</b> (°) : de 10 à 70°. C'est le réglage <b>ap_max_angle</b>, partagé avec les autres fonctions de navigation (onglet <a href="securite-navigation.html">Sécurité navigation</a>). Un angle plus grand demande en général plus de gaz.</li>
   <li><b>Distance descendue (en mètres)</b> : de 5 à 500 m, par défaut 20 m.</li>
   <li><b>Vitesse de descente (mètres/seconde)</b> : de 0,25 à 5 m/s, par défaut 1,5 m/s.</li>
-  <li><b>Gaz minimum</b> (1050 à 1400), <b>Gaz maximum</b> (1400 à 2000) et <b>Gaz en stationnaire</b> (0 à 1700) : ce sont les réglages de gaz de la navigation (<b>ap_throttle_min</b>, <b>ap_throttle_max</b>, <b>ap_hover_throttle</b>), aussi utilisés par les autres fonctions de navigation. Par défaut : 1100, 1900 et 1275. Les gaz en stationnaire doivent être réglés avec précision ; l'aide (?) du logiciel donne une méthode (interrupteur Failsafe sur l'étape 2, procédure « Atterrit »).</li>
+  <li><b>Gaz minimum</b> (1050 à 1400), <b>Gaz maximum</b> (1400 à 2000) et <b>Gaz en stationnaire</b> (2 à 1700) : ce sont les réglages de gaz de la navigation (<b>ap_throttle_min</b>, <b>ap_throttle_max</b>, <b>ap_hover_throttle</b>), aussi utilisés par les autres fonctions de navigation. Par défaut : 1100, 1900 et 1275. Les gaz en stationnaire doivent être réglés avec précision ; l'aide (?) du logiciel donne une méthode (interrupteur Failsafe sur l'étape 2, procédure « Atterrit »).</li>
   <li><b>Distance minimale à la maison (mètres)</b> : de 5 à 30 m, par défaut 15 m. Si le sauvetage démarre plus près du point de départ, le drone s'éloigne d'abord dans sa direction actuelle jusqu'à cette distance.</li>
   <li><b>Satellites minimum</b> : de 5 à 50, par défaut 8. Même réglage que <b>gps_rescue_min_sats</b> de l'onglet Sécurité navigation.</li>
   <li><b>Autoriser l'armement sans accroche</b> : désactivé par défaut. Déconseillé : sans point de départ enregistré, le drone se désarme et tombe lors d'un vrai failsafe.</li>

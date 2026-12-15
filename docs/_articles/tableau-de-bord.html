@@ -5,7 +5,7 @@
   <figcaption>Capture du logiciel connecté au simulateur du firmware (SITL) sur PC : pas de vrais capteurs ni de récepteur, d'où « Non mesurée », 0 %, « Pas de GPS » et l'armement bloqué (RX_FAILSAFE, ANGLE). Le simulateur ne donne pas de nom de carte : la ligne sous le titre n'affiche que la version.</figcaption>
 </figure>
 
-<p>Sous le titre, une ligne donne le nom de la carte et la version du firmware (par exemple « SPEEDYBEEF405MINI · 2026.6.2 »). Les valeurs du cadre <b>Drone</b> sont relues deux fois par seconde.</p>
+<p>Sous le titre, une ligne donne le nom de la carte et la version du firmware (par exemple « SPEEDYBEEF405MINI · 2026.12.1 »). Les valeurs du cadre <b>Drone</b> sont relues deux fois par seconde.</p>
 
 <h2 id="drone">Drone</h2>
 <ul>
@@ -35,7 +35,7 @@
 <p>L'avancement est gardé dans le navigateur, pour chaque carte. Il n'est pas écrit sur la carte. Détail des étapes : <a href="mise-en-route.html#guide">Mise en route</a>.</p>
 
 <h2 id="firmware">Firmware</h2>
-<p>Ligne du firmware installé : modèle, version et révision entre parenthèses (par exemple « TRUENAV 2026.6.2 (8bf0276) »). Une carte qui n'a pas les fonctions TrueGlide est affichée « Betaflight ».</p>
+<p>Ligne du firmware installé : modèle, version et révision entre parenthèses (par exemple « TRUEGLIDE 2026.12.1 (38f9f53) »). Une carte qui n'a pas les fonctions TrueGlide est affichée « Betaflight ».</p>
 <ul>
   <li><b>Chercher la mise à jour</b> : lit la liste des firmwares publiés (le seul moment où cet onglet contacte Internet). Réponses possibles : « À jour : … », « Nouvelle version publiée : … », « Pas de firmware publié pour … », ou « La carte ne donne pas son nom : choisissez-la dans Flasher le Firmware, mise à jour en ligne. ».</li>
   <li><b>Mettre à jour</b> : apparaît si un firmware est publié pour cette carte et que sa révision n'est pas celle installée. Il déconnecte le drone, ouvre <a href="flasher-le-firmware.html#mise-a-jour-en-ligne">Flasher le Firmware</a> et y télécharge le fichier. Il faut ensuite cliquer sur <b>Flasher le Firmware</b>.</li>
