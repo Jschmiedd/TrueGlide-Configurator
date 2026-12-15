@@ -1,0 +1,323 @@
+{
+ "format": 1,
+ "version": "2026.12.1",
+ "revision": "38f9f5353",
+ "date": "2026-12-15",
+ "files": [
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F405",
+   "board": "BETAFPVF405",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F405_BETAFPVF405.hex.gz",
+   "size": 1625179,
+   "sha256": "4b88aa102b67a60cd1fd40cb734fc9eb17ccc4e6f43e0c9c1131d868f8d2d169"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F411",
+   "board": "BETAFPVF4SX1280",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F411_BETAFPVF4SX1280.hex.gz",
+   "size": 1203365,
+   "sha256": "f2ece1ec4c4ee3564583ce49c55b0c2de2121a078f0aa59253fb4fb262134f73"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32H743",
+   "board": "DAKEFPVH743",
+   "file": "STANDARD/trueglide_2026.12.1_STM32H743_DAKEFPVH743.hex.gz",
+   "size": 1702855,
+   "sha256": "7e1b34deb0670098e7a923606d1dfe279528be8fca66f702b3be46ba11d0b4a3"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F405",
+   "board": "FLYWOOF405S_AIO",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F405_FLYWOOF405S_AIO.hex.gz",
+   "size": 1632892,
+   "sha256": "d2a8582ee2feb0b979b14539b37844080db32148310c22f7c41542fc71fc8d67"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F745",
+   "board": "FLYWOOF745",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F745_FLYWOOF745.hex.gz",
+   "size": 1610120,
+   "sha256": "0fc026475b87050d5b85a2fd4d7889d4515b4988d3cd4f92708906abc31d8f47"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F722",
+   "board": "FOXEERF722V4",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F722_FOXEERF722V4.hex.gz",
+   "size": 1140656,
+   "sha256": "6bad8b04260c0f8e3e40e6e7798806bfe20d296b9c20f5db705a684144d5d62a"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32H743",
+   "board": "FOXEERH743",
+   "file": "STANDARD/trueglide_2026.12.1_STM32H743_FOXEERH743.hex.gz",
+   "size": 1661537,
+   "sha256": "2f46cd9b28ffe0e786bb056b8718b419c84fdceb204555841f5f336621319661"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F405",
+   "board": "GEPRCF405",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F405_GEPRCF405.hex.gz",
+   "size": 1632778,
+   "sha256": "492d5ee3745576f723b6aeac61fdef9273ad198394bfc6ebad7d957846b00437"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F722",
+   "board": "GEPRCF722",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F722_GEPRCF722.hex.gz",
+   "size": 1143793,
+   "sha256": "cb2aa6201b890cde83359656acd0048230145c1a56eaaa17d27d439fcd642195"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F722",
+   "board": "HAKRCF722",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F722_HAKRCF722.hex.gz",
+   "size": 1059727,
+   "sha256": "1014bf5346a99eee293002b8ab3ed95a2aa6ba88f9e7ad978266e94bd6ab6f50"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F722",
+   "board": "HOBBYWING_XROTORF7CONV",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F722_HOBBYWING_XROTORF7CONV.hex.gz",
+   "size": 1153018,
+   "sha256": "2c9336ff68a68dc2b673333b2078b7dc8cf62e79b58ef6e075883e3ff9c0ea13"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F722",
+   "board": "IFLIGHT_BLITZ_F722",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F722_IFLIGHT_BLITZ_F722.hex.gz",
+   "size": 1145728,
+   "sha256": "5bcd42386ba1c79cfe6890b450121b47425ca966fd7b1147f7a7ae7e7f766aa8"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32H743",
+   "board": "IFLIGHT_BLITZ_H7_PRO",
+   "file": "STANDARD/trueglide_2026.12.1_STM32H743_IFLIGHT_BLITZ_H7_PRO.hex.gz",
+   "size": 1679233,
+   "sha256": "2715e740cb18c4c069ddaf74d22147e9744495b0c190a37631ebaa7c750f3484"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F405",
+   "board": "JHEF405PRO",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F405_JHEF405PRO.hex.gz",
+   "size": 1638988,
+   "sha256": "d896ba1d2360ea69efce4b79ec7b0aa5d8916e1ec62759ff6e56462482c2a195"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "AT32F435G",
+   "board": "JHEF435",
+   "file": "STANDARD/trueglide_2026.12.1_AT32F435G_JHEF435.hex.gz",
+   "size": 1570258,
+   "sha256": "7aa7fe04ce84d8d9b91e35262973630dbc3f13d16dcc695887d26d5490fad4fe"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32H743",
+   "board": "KAKUTEH7",
+   "file": "STANDARD/trueglide_2026.12.1_STM32H743_KAKUTEH7.hex.gz",
+   "size": 1717999,
+   "sha256": "c7eba2c4fc83d74fd07cc2ec828ade662b386760ffb1df969bdfc9be312952bc"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32H743",
+   "board": "KAKUTEH7MINI",
+   "file": "STANDARD/trueglide_2026.12.1_STM32H743_KAKUTEH7MINI.hex.gz",
+   "size": 1696886,
+   "sha256": "f90f98b5440beec27f4c52cf2a247eee51e1440b3f82041a694be888a49ef5c6"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32H743",
+   "board": "KAKUTEH7V2",
+   "file": "STANDARD/trueglide_2026.12.1_STM32H743_KAKUTEH7V2.hex.gz",
+   "size": 1682708,
+   "sha256": "c50b0bdaeced5ac2d3fecdcf7475222ba27dccd5aac7b8c152890e1d42de21c7"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F405",
+   "board": "MAMBAF405US",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F405_MAMBAF405US.hex.gz",
+   "size": 1579811,
+   "sha256": "3b470e69870954c538be6e6c2f9b45b4e7c40d86b9c19b37f690ae2e131fa056"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F722",
+   "board": "MAMBAF722",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F722_MAMBAF722.hex.gz",
+   "size": 1111655,
+   "sha256": "f63b05c360048b8a8e163c1157dd50c3589ccdd95ccf0e00f9e8c74a4690e38e"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32H743",
+   "board": "MAMBAH743",
+   "file": "STANDARD/trueglide_2026.12.1_STM32H743_MAMBAH743.hex.gz",
+   "size": 1693990,
+   "sha256": "8319ee211a8dc8a2c73c832164a9a6f9c2f6f402835df182a27e56c58492c380"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F405",
+   "board": "MATEKF405SE",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F405_MATEKF405SE.hex.gz",
+   "size": 1586900,
+   "sha256": "60d9cfc1bd9035b1c68099419002a5eeb5560bd564972f39edec80ad22f89b5a"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F722",
+   "board": "MATEKF722SE",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F722_MATEKF722SE.hex.gz",
+   "size": 1165213,
+   "sha256": "a022458c9c5863c36a074c042a3c4ebe602f7ec15d1c55f5252e77df6e1d4325"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32H743",
+   "board": "MATEKH743",
+   "file": "STANDARD/trueglide_2026.12.1_STM32H743_MATEKH743.hex.gz",
+   "size": 1686491,
+   "sha256": "3a248e94c9e1d74369bbc2062a78c0a450d62f3f2c70699ec4e5ef4319083d46"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32H743",
+   "board": "SEQUREH7",
+   "file": "STANDARD/trueglide_2026.12.1_STM32H743_SEQUREH7.hex.gz",
+   "size": 1660848,
+   "sha256": "d1cc46aa37885cc106a7ed58ca80feeb0e9654d04eb262be27a4a37d442f7be7"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32H743",
+   "board": "SEQUREH7V2",
+   "file": "STANDARD/trueglide_2026.12.1_STM32H743_SEQUREH7V2.hex.gz",
+   "size": 1662506,
+   "sha256": "1c4645a5e9e6fda4c32a5fc197cb9e87fccfd91dbd2a296a054996669c051d32"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32H743",
+   "board": "SKYSTARSH7HD",
+   "file": "STANDARD/trueglide_2026.12.1_STM32H743_SKYSTARSH7HD.hex.gz",
+   "size": 1689906,
+   "sha256": "8ff5057af29c7a0c1077f56d4dfb6119120c8962e8afaf87dc21c050b64a01db"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F405",
+   "board": "SPEEDYBEEF405AIO",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F405_SPEEDYBEEF405AIO.hex.gz",
+   "size": 1597541,
+   "sha256": "bb3c41b9d490674ab8c14c18574d93047aab3e5c30fa1b04d33b18b07d9b276c"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F405",
+   "board": "SPEEDYBEEF405MINI",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F405_SPEEDYBEEF405MINI.hex.gz",
+   "size": 1597541,
+   "sha256": "d436241466b67c05e30f795cd956bb99e8620b01d58383dae087777ddb54eb73"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F405",
+   "board": "SPEEDYBEEF405V3",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F405_SPEEDYBEEF405V3.hex.gz",
+   "size": 1615766,
+   "sha256": "b23037f15ed6368866183c3f5fb960e603ff7b81ec905af11e34a7e605e7fc0e"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F405",
+   "board": "SPEEDYBEEF405V4",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F405_SPEEDYBEEF405V4.hex.gz",
+   "size": 1595704,
+   "sha256": "a1f198556ddbd89038f93e6f4e595a13720999c08cfa576f7eda61503c54139c"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F722",
+   "board": "SPEEDYBEEF7MINI",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F722_SPEEDYBEEF7MINI.hex.gz",
+   "size": 1112039,
+   "sha256": "11c6bd6494db09dac9e4b81158404bbe57e1590862c7740a36b928e0a3690b86"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F722",
+   "board": "SPEEDYBEEF7V3",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F722_SPEEDYBEEF7V3.hex.gz",
+   "size": 1166380,
+   "sha256": "79ac7f0949916d4a27c490e48ba3a81ad6f3a15d9ad9fb2df81b60cfb069dfb9"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F722",
+   "board": "TMOTORF7",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F722_TMOTORF7.hex.gz",
+   "size": 1144423,
+   "sha256": "aac904b7892daf5d0230f7aeb8cb9b3ff9c562aa423c2defd35eb179e335eb13"
+  },
+  {
+   "model": "STANDARD",
+   "version": "2026.12.1",
+   "mcu": "STM32F722",
+   "board": "TMOTORVELOXF7SE",
+   "file": "STANDARD/trueglide_2026.12.1_STM32F722_TMOTORVELOXF7SE.hex.gz",
+   "size": 1136220,
+   "sha256": "5b78c9d672d7f49a5fdb71bff54ce2f3b33996d34749a428e16abf17fe6c60db"
+  }
+ ]
+}
