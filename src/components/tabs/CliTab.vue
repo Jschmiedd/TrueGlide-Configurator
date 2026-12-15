@@ -25,6 +25,8 @@
             >
                 <div
                     ref="cliWindowRef"
+                    tabindex="-1"
+                    @keydown="onOutputKeyDown"
                     class="cli-window h-full w-full p-[5px] overflow-y-scroll overflow-x-hidden font-mono text-white [contain:content]"
                 >
                     <div ref="windowWrapperRef" class="cli-wrapper select-text whitespace-pre-wrap h-0"></div>
@@ -134,6 +136,7 @@ import CliAutoComplete from "../../js/CliAutoComplete";
 import { EventBus } from "../eventBus";
 import { i18n } from "../../js/localization";
 import UiBox from "../elements/UiBox.vue";
+import { selectAllInside } from "../../js/trueglide/select_all";
 
 export default defineComponent({
     name: "CliTab",
@@ -259,6 +262,10 @@ export default defineComponent({
 
         const infoOpen = ref(false);
 
+        const onOutputKeyDown = (event: KeyboardEvent) => {
+            selectAllInside(event, cli.windowWrapperRef.value);
+        };
+
         return {
             cli,
             infoOpen,
@@ -270,6 +277,7 @@ export default defineComponent({
             handleSupportCancel,
             onInputChange,
             onAutocompleteSelect,
+            onOutputKeyDown,
             // Expose refs directly so Vue can assign template refs
             windowWrapperRef: cli.windowWrapperRef,
             cliWindowRef: cli.cliWindowRef,

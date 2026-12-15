@@ -32,7 +32,7 @@ If not, see <http://www.gnu.org/licenses/>.
             <USwitch v-model="autoScroll" size="xs" :label="$t('logAutoScroll')" />
         </div>
         <UiBox class="log-view__box">
-            <div ref="scrollArea" class="log-view__scroll">
+            <div ref="scrollArea" class="log-view__scroll" tabindex="-1" @keydown="selectAllInside($event, scrollArea)">
                 <p v-for="entry in store.entries" :key="entry.id" class="log-view__entry">
                     <span class="log-view__timestamp">{{ entry.timestamp }}</span>
                     <span v-html="entry.message"></span>
@@ -46,6 +46,7 @@ If not, see <http://www.gnu.org/licenses/>.
 import { nextTick, onMounted, ref, watch } from "vue";
 import UiBox from "@/components/elements/UiBox.vue";
 import { useLogStore } from "@/stores/log";
+import { selectAllInside } from "@/js/trueglide/select_all";
 
 const store = useLogStore();
 const autoScroll = ref(true);
