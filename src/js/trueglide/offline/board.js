@@ -312,6 +312,13 @@ export class OfflineBoard {
             return [`# ${c} : réglage inconnu de cette carte, refusé (rien n'est gardé pour l'envoi)`];
         }
         const set = c.match(/^set\s+(\w+)\s*=/i);
+        // TrueGlide (15/12/2026, essai TG-2612-L4) : « set nom = » sans valeur, ou valeur hors de la liste ou de la plage
+        // que la carte a donnée (« Allowed values » / « Allowed range » récoltés) : refusé comme sur la vraie carte, rien
+        // n'est gardé pour l'envoi (avant : la ligne vide était gardée comme changement préparé)
+        const bad = set ? invalidSetValue(this.rec, c) : null;
+        if (bad) {
+            return [`# ${c} : ${bad}, refusé (rien n'est gardé pour l'envoi)`];
+        }
         this.rec.writes.push({ cli: c });
         // les onglets montrent le profil actif : un réglage d'un autre profil ne change pas leur affichage
         if (!set || !setOutsideActive(this.rec, set[1])) {
@@ -319,6 +326,44 @@ export class OfflineBoard {
         }
         return [`# ${c}`];
     }
+}
+
+// Valeur d'un « set » : vide, ou hors de ce que la carte a annoncé pour ce réglage (« Allowed values: A, B » ou
+// « Allowed range: min - max » dans une réponse récoltée) -> raison du refus ; sinon null (rien de connu : accepté).
+export function invalidSetValue(rec, command) {
+    const m = String(command).match(/^set\s+(\w+)\s*=\s*(.*)$/i);
+    if (!m) {
+        return null;
+    }
+    const name = m[1].toLowerCase();
+    const value = m[2].trim();
+    if (!value) {
+        return "valeur manquante";
+    }
+    for (const lines of Object.values(rec?.cli ?? {})) {
+        for (let i = 0; i < lines.length; i++) {
+            const l = String(lines[i]).match(/^(\w+)\s*=/);
+            if (!l || l[1].toLowerCase() !== name) {
+                continue;
+            }
+            for (let j = i + 1; j < lines.length && lines[j] !== "" && !/^\w+\s*=/.test(lines[j]); j++) {
+                const values = String(lines[j]).match(/^Allowed values:\s*(.*)$/i);
+                if (values) {
+                    const list = values[1].split(",").map((v) => v.trim().toLowerCase());
+                    return list.includes(value.toLowerCase())
+                        ? null
+                        : `valeur non permise (permises : ${values[1].trim()})`;
+                }
+                const range = String(lines[j]).match(/^Allowed range:\s*(-?\d+)\s*-\s*(-?\d+)/i);
+                if (range) {
+                    const n = Number(value);
+                    const ok = /^-?\d+$/.test(value) && n >= Number(range[1]) && n <= Number(range[2]);
+                    return ok ? null : `valeur hors plage (${range[1]} à ${range[2]})`;
+                }
+            }
+        }
+    }
+    return null;
 }
 
 export function writeCodes(MSPCodes) {
