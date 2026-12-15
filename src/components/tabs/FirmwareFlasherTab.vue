@@ -445,7 +445,8 @@ export default defineComponent({
             const need = boardConfirmationNeeded(check, { isLocal: state.localFirmwareLoaded, live: isBoardLive() });
             if (need && !state.tfBoardMismatchConfirmed) {
                 const confirmed = await dialog.showYesNo(
-                    $t("tfFlasherBoardMismatchTitle"),
+                    // TrueGlide (essai TG-2612-U1): a board not read right now is not a different board
+                    $t(need === "mismatch" ? "tfFlasherBoardMismatchTitle" : "tfFlasherBoardUnknownTitle"),
                     need === "mismatch"
                         ? $t("tfFlasherBoardMismatchWarning", {
                               fileBoard: check.board,
@@ -649,13 +650,16 @@ export default defineComponent({
             connectionStore.connectLock = true;
 
             const aborted = function (message: string) {
+                // TrueGlide (essai TG-2612-U1): the result is kept while the flash still counts as running, otherwise
+                // the stop was silent; it is also written to the log
+                flashingMessage($t(message), FLASH_MESSAGE_TYPES.INVALID);
+                gui_log($t(message));
                 connectionStore.connectLock = false;
                 state.flashingInProgress = false;
                 connectionStore.flashingInProgress = false;
                 enableFlashButton(true);
                 enableLoadRemoteFileButton(true);
                 enableLoadFileButton(true);
-                flashingMessage($t(message), FLASH_MESSAGE_TYPES.INVALID);
             };
 
             const callBackWhenPortAvailable = function () {
@@ -747,7 +751,15 @@ export default defineComponent({
             }
 
             // TrueGlide (audit du 08/11/2026) : effacement complet actif -> confirmation (tous les réglages effacés)
-            if (!confirmEraseBeforeFlash(state.eraseChip, () => globalThis.confirm($t("tfFlasherEraseConfirm")))) {
+            // TrueGlide (essai TG-2612-U1): the app's own dialog, not the browser's, which opened on top of the
+            // previous question still closing
+            const eraseOk = await confirmEraseBeforeFlash(state.eraseChip, () =>
+                dialog.showYesNo($t("firmwareFlasherFullChipErase"), $t("tfFlasherEraseConfirm"), {
+                    yesText: $t("yes"),
+                    noText: $t("cancel"),
+                }),
+            );
+            if (!eraseOk) {
                 return;
             }
             flashedWithErase = state.eraseChip;

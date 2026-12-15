@@ -109,6 +109,11 @@ defineExpose({ scrollToBottom });
         user-select: text;
     }
 
+    // TrueGlide (essai TG-2612-U1): the global "* { user-select: none }" also reached each line
+    .log-view__scroll * {
+        user-select: text;
+    }
+
     .log-view__entry {
         margin: 0;
         color: var(--text);

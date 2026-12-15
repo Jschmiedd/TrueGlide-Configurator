@@ -9714,6 +9714,9 @@
     "tfFlasherNotTrueGlideFlashAnyway": {
         "message": "Flash anyway"
     },
+    "tfFlasherBoardUnknownTitle": {
+        "message": "Board not checked"
+    },
     "tfFlasherBoardMismatchTitle": {
         "message": "Different board"
     },

@@ -770,7 +770,13 @@ export function useFirmwareFlashing(params: FirmwareFlashingParams) {
         const onDeviceRemoved = async (devicePath: unknown) => {
             console.log(`${logHead} Device removed:`, devicePath);
 
-            if (connectionStore.connectLock || connectionStore.bootloaderRebootMode) {
+            // TrueGlide (essai TG-2612-U1): the board reboots on "exit" after the backup before a flash; the firmware
+            // to flash must stay loaded while that flash is under way
+            if (
+                connectionStore.connectLock ||
+                connectionStore.bootloaderRebootMode ||
+                connectionStore.flashingInProgress
+            ) {
                 return;
             }
 

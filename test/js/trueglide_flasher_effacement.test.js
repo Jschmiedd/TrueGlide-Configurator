@@ -10,13 +10,15 @@ describe("effacement complet : jamais repris, confirmé, restauration proposée"
         expect(initialEraseChip(setConfig)).toBe(false);
         expect(setConfig).toHaveBeenCalledWith({ erase_chip: false });
     });
-    it("actif : confirmation ; refusée = pas de flash ; inactif : pas de question", () => {
+    it("actif : confirmation ; refusée = pas de flash ; inactif : pas de question", async () => {
         const ask = vi.fn(() => false);
-        expect(confirmEraseBeforeFlash(true, ask)).toBe(false);
+        expect(await confirmEraseBeforeFlash(true, ask)).toBe(false);
         expect(ask).toHaveBeenCalledTimes(1);
-        expect(confirmEraseBeforeFlash(true, () => true)).toBe(true);
+        expect(await confirmEraseBeforeFlash(true, () => true)).toBe(true);
+        expect(await confirmEraseBeforeFlash(true, async () => true)).toBe(true);
+        expect(await confirmEraseBeforeFlash(true, async () => false)).toBe(false);
         const never = vi.fn();
-        expect(confirmEraseBeforeFlash(false, never)).toBe(true);
+        expect(await confirmEraseBeforeFlash(false, never)).toBe(true);
         expect(never).not.toHaveBeenCalled();
     });
     it("restauration proposée seulement après un flash réussi avec effacement et une sauvegarde", () => {

@@ -93,4 +93,18 @@ describe("useFirmwareFlashing reboot to bootloader", () => {
 
         expect(options.onBoardChange).not.toHaveBeenCalled();
     });
+
+    // TrueGlide (essai TG-2612-U1): the backup before a flash ends with "exit", which reboots the board; that
+    // removal must not unload the firmware about to be flashed
+    it("keeps the firmware loaded when the board is removed while a flash is under way", async () => {
+        const { onDeviceRemoved, options } = listeners();
+        const connectionStore = useConnectionStore();
+        connectionStore.connectLock = false;
+        connectionStore.flashingInProgress = true;
+        await onDeviceRemoved("serial_1");
+        expect(options.clearBufferedFirmware).not.toHaveBeenCalled();
+        connectionStore.flashingInProgress = false;
+        await onDeviceRemoved("serial_1");
+        expect(options.clearBufferedFirmware).toHaveBeenCalledOnce();
+    });
 });

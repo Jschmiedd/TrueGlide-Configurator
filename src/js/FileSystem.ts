@@ -222,6 +222,12 @@ function canUseSavePicker() {
     return typeof pickerGlobals.showSaveFilePicker === "function";
 }
 
+// Chrome only opens a file dialog within a few seconds of a click (transient user activation)
+function hasUserActivation() {
+    const activation = (globalThis.navigator as { userActivation?: { isActive: boolean } } | undefined)?.userActivation;
+    return activation ? activation.isActive : true;
+}
+
 // The Tauri dialog and fs plugins, loaded on demand so that web and mobile
 // builds never pull them in. Desktop only — they are registered in
 // src-tauri/src/lib.rs behind `#[cfg(desktop)]`.
@@ -445,15 +451,25 @@ class FileSystem {
             return this._tauriPickSaveFile(suggestedName, description, extension, pickerId);
         }
 
-        if (!canUseSavePicker()) {
+        if (!canUseSavePicker() || !hasUserActivation()) {
             return this._fallbackPickSaveFile(suggestedName, extension);
         }
 
-        const fileHandle = await pickerGlobals.showSaveFilePicker!({
-            suggestedName: suggestedName,
-            types: buildAcceptTypes(description, extension),
-            ...(pickerId ? { id: pickerId } : {}),
-        });
+        let fileHandle;
+        try {
+            fileHandle = await pickerGlobals.showSaveFilePicker!({
+                suggestedName: suggestedName,
+                types: buildAcceptTypes(description, extension),
+                ...(pickerId ? { id: pickerId } : {}),
+            });
+        } catch (error) {
+            // TrueGlide (essai TG-2612-U1, 15/12/2026): the browser refused the dialog (no recent click, e.g. the
+            // backup before a flash takes several seconds): the file is downloaded instead of being lost
+            if ((error as Error)?.name === "SecurityError" || (error as Error)?.name === "NotAllowedError") {
+                return this._fallbackPickSaveFile(suggestedName, extension);
+            }
+            throw error;
+        }
 
         if (!fileHandle) {
             return null;

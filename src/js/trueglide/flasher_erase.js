@@ -13,11 +13,12 @@ export function initialEraseChip(setConfig) {
 }
 
 // Confirmation avant le flash quand l'effacement complet est actif. Rend true si le flash peut continuer.
-export function confirmEraseBeforeFlash(eraseChip, ask) {
+// La question peut être asynchrone (fenêtre du logiciel, essai TG-2612-U1).
+export async function confirmEraseBeforeFlash(eraseChip, ask) {
     if (!eraseChip) {
         return true;
     }
-    return Boolean(ask?.());
+    return (await ask?.()) === true;
 }
 
 // Proposer la restauration : flash réussi, fait avec effacement complet, sauvegarde automatique disponible.
