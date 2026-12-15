@@ -23,6 +23,7 @@ import { ref } from "vue";
 import DeviceHandler from "../device_handler";
 import FileSystem, { type PickedFile } from "../FileSystem";
 import { generateFilename } from "./generate_filename";
+import { lastConnectedBoard } from "../trueglide/firmware_source";
 import { gui_log } from "../gui_log";
 import { i18n } from "../localization";
 import { serial } from "../serial";
@@ -90,6 +91,17 @@ function hasPromptAtEnd(output: string) {
         output.endsWith("#\r\n") ||
         /\r?\n# ?$/.exec(output) !== null
     );
+}
+
+// TrueGlide (audit du 15/12/2026, essai TG-2612-U2): the file is picked while the board is disconnected, so the
+// name falls back to "UNKNOWN"; the last board seen gives its model and name instead
+export function backupFilename(generated: string) {
+    const last = lastConnectedBoard();
+    if (!generated.startsWith("UNKNOWN_") || !last) {
+        return generated;
+    }
+    const model = typeof last.model === "string" && last.model ? last.model : "UNKNOWN";
+    return `${model}_${generated.slice("UNKNOWN_".length).replace(/(\.[^.]+)$/, `_${last.board}$1`)}`;
 }
 
 class AutoBackup {
@@ -197,7 +209,7 @@ class AutoBackup {
     async pickFile() {
         const prefix = "cli_backup";
         const suffix = "txt";
-        const filename = generateFilename(prefix, suffix);
+        const filename = backupFilename(generateFilename(prefix, suffix));
 
         try {
             return await FileSystem.pickSaveFile(

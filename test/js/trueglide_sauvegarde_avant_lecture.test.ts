@@ -21,7 +21,7 @@ vi.mock("../../src/js/localization", () => ({ i18n: { getMessage: (key: string) 
 vi.mock("../../src/js/FileSystem", () => ({ default: { pickSaveFile, writeFile } }));
 vi.mock("../../src/js/utils/generate_filename", () => ({ generateFilename: () => "cli_backup.txt" }));
 
-import AutoBackup from "../../src/js/utils/AutoBackup";
+import AutoBackup, { backupFilename } from "../../src/js/utils/AutoBackup";
 
 describe("sauvegarde avant flash : fichier choisi avant de lire la carte", () => {
     beforeEach(() => {
@@ -65,5 +65,17 @@ describe("sauvegarde avant flash : fichier choisi avant de lire la carte", () =>
         expect(pickSaveFile).not.toHaveBeenCalled();
         expect(serialConnect).not.toHaveBeenCalled();
         expect(callback).toHaveBeenCalledWith(false);
+    });
+
+    it("carte déconnectée au choix du fichier : le nom prend le modèle et la carte vus en dernier, pas UNKNOWN", () => {
+        localStorage.setItem("tf_last_board", JSON.stringify({ board: "SPEEDYBEEF405MINI", model: "TRUEGLIDE" }));
+        expect(backupFilename("UNKNOWN_cli_backup_20261215_202242.txt")).toBe(
+            "TRUEGLIDE_cli_backup_20261215_202242_SPEEDYBEEF405MINI.txt",
+        );
+        expect(backupFilename("TRUE_cli_backup_20261215_202242_SPEEDYBEEF405MINI.txt")).toBe(
+            "TRUE_cli_backup_20261215_202242_SPEEDYBEEF405MINI.txt",
+        );
+        localStorage.removeItem("tf_last_board");
+        expect(backupFilename("UNKNOWN_cli_backup_20261215_202242.txt")).toBe("UNKNOWN_cli_backup_20261215_202242.txt");
     });
 });
