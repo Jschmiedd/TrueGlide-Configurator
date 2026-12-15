@@ -54,7 +54,7 @@
         "description": "Title of the window that appears when the app needs to be refreshed to get the latest changes"
     },
     "pwaOnNeedRefreshText": {
-        "message": "You need to refresh the page to get the latest changes. Refreshing it now will reload the page and you will lose any unsaved changes and will abort any operation in progress.<br><br>Do you want to refresh it now? You can also dismiss this message and refresh the page manually later.",
+        "message": "A new version of TrueGlide Configurator is ready. \"Yes\" reloads the page now: unsaved changes and any operation in progress will be lost (do not answer Yes during a send or a flash).<br><br>If you answer \"No\": the new version opens only after closing <b>all</b> TrueGlide tabs (a plain page reload keeps the old one). The version in use is shown at the bottom right.",
         "description": "Text of the window that appears when the app needs to be refreshed to get the latest changes"
     },
     "pwaOnOfflineReadyTitle": {
@@ -10116,6 +10116,9 @@
     "tfVerifyPartial": {
         "message": "Board read back after saving: $1 setting(s) checked one by one, all in place$3; $2 other(s) not read back one by one (another profile or tab settings): check them on screen."
     },
+    "tfVerifyReplaced": {
+        "message": "; $1 line(s) replaced by a later line of the same setting (only the last one counts, and it is read back)"
+    },
     "tfVerifyProfiles": {
         "message": "; $1 profile choice(s) (profile, rateprofile, battery_profile, osd_profile), normal, not read back one by one"
     },
@@ -10189,7 +10192,7 @@
         "message": "$1 change(s) prepared offline with other active profiles (harvest: $2): select these profiles on the board again, or harvest again, before sending."
     },
     "tfOfflineHarvestDiscard": {
-        "message": "$1 change(s) prepared offline are not sent yet. A new harvest replaces the offline board: they will be lost.\n\nTo keep them: \"Cancel\", then \"Send the prepared changes\".\n\nHarvest anyway?"
+        "message": "$1 change(s) prepared offline are not sent yet. A new harvest replaces the offline board: they will be lost.\n\nTo keep them: \"Cancel\", then \"Send the prepared changes\" (if the real board changed since the harvest, sending says so before writing and advises a new harvest).\n\nHarvest anyway?"
     },
     "tfOfflineSend": {
         "message": "Send the prepared changes"
@@ -10243,10 +10246,10 @@
         "message": "Board file not opened:"
     },
     "tfOfflinePortsRefused": {
-        "message": "Ports refused by the firmware ($1): on the real board, all ports would be reset to defaults at reboot, receiver included. Fix them in the Ports tab: nothing is sent until then."
+        "message": "Ports refused by the firmware ($1): the real board would change its ports by itself at reboot, and could lose the receiver. Fix them in the Ports tab: nothing is sent until then."
     },
     "tfOfflineKept": {
-        "message": "Offline boards kept in this browser: $1 of $2."
+        "message": "Offline boards kept in this browser: $1 of $2 (about $3 MB used)."
     },
     "tfOfflineKeptLine": {
         "message": "harvested on $1 · prepared changes: $2"
