@@ -179,8 +179,8 @@
                             >
                                 <UInputNumber
                                     v-model="fcStore.motorConfig.mincommand"
-                                    :min="0"
-                                    :max="2000"
+                                    :min="motorPulseRange.min"
+                                    :max="motorPulseRange.max"
                                     :step="1"
                                     size="xs"
                                     orientation="vertical"
@@ -208,8 +208,8 @@
                             <SettingRow v-if="showAnalogSettings" :label="$t('configurationThrottleMaximum')" fullWidth>
                                 <UInputNumber
                                     v-model="fcStore.motorConfig.maxthrottle"
-                                    :min="0"
-                                    :max="2000"
+                                    :min="motorPulseRange.min"
+                                    :max="motorPulseRange.max"
                                     :step="1"
                                     size="xs"
                                     orientation="vertical"
@@ -246,8 +246,8 @@
                                 <SettingRow :label="$t('configuration3dDeadbandLow')" fullWidth>
                                     <UInputNumber
                                         v-model="fcStore.motor3dConfig.deadband3d_low"
-                                        :min="1250"
-                                        :max="1600"
+                                        :min="deadband3dLowRange.min"
+                                        :max="deadband3dLowRange.max"
                                         :step="1"
                                         size="xs"
                                         orientation="vertical"
@@ -258,8 +258,8 @@
                                 <SettingRow :label="$t('configuration3dDeadbandHigh')" fullWidth>
                                     <UInputNumber
                                         v-model="fcStore.motor3dConfig.deadband3d_high"
-                                        :min="1400"
-                                        :max="1750"
+                                        :min="deadband3dHighRange.min"
+                                        :max="deadband3dHighRange.max"
                                         :step="1"
                                         size="xs"
                                         orientation="vertical"
@@ -592,6 +592,7 @@ import { usePortConflicts } from "@/composables/ports/usePortConflicts";
 import { useBuildOptions } from "@/composables/useBuildOptions";
 import { runTabLoad } from "@/composables/useTabLoad";
 import { API_VERSION_1_47, API_VERSION_1_49 } from "@/js/data_storage";
+import { inputRange } from "@/js/trueglide/fc_bounds";
 import { i18n } from "@/js/localization";
 import { benchRange, motorStopValue, readBoardStop } from "@/js/trueglide/motor_bench.js";
 import { bit_check } from "@/js/bit";
@@ -602,6 +603,13 @@ import MSP from "@/js/msp";
 import MSPCodes from "@/js/msp/MSPCodes";
 
 const fcStore = useFlightControllerStore();
+const motorPulseRange = computed(() => inputRange(fcStore.config.apiVersion, "motorPulse", { min: 0, max: 2000 }));
+const deadband3dLowRange = computed(() =>
+    inputRange(fcStore.config.apiVersion, "deadband3dLow", { min: 1250, max: 1600 }),
+);
+const deadband3dHighRange = computed(() =>
+    inputRange(fcStore.config.apiVersion, "deadband3dHigh", { min: 1400, max: 1750 }),
+);
 const { formatTemperature } = useDisplayUnits();
 const dialog = useDialog();
 const { hasBuildOption } = useBuildOptions();

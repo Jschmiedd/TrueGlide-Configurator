@@ -371,8 +371,8 @@
                                 <UInputNumber
                                     v-model="magDeclination"
                                     :step="0.1"
-                                    :min="-180"
-                                    :max="180"
+                                    :min="magDeclinationRange.min"
+                                    :max="magDeclinationRange.max"
                                     orientation="vertical"
                                     size="xs"
                                     class="w-20"
@@ -864,6 +864,7 @@ import { gui_log } from "../../js/gui_log";
 import { i18n } from "../../js/localization";
 import { ipCoordinates } from "../../js/utils/ipGeolocation";
 import { API_VERSION_1_46, API_VERSION_1_47, API_VERSION_1_48, API_VERSION_1_49 } from "../../js/data_storage";
+import { clampForBoard, inputRange } from "../../js/trueglide/fc_bounds";
 import { have_sensor } from "../../js/sensor_helpers";
 import { bit_check, bit_set, bit_clear } from "../../js/bit";
 import { sensorTypes, type SensorKind, type SensorTypes } from "../../js/sensor_types";
@@ -1331,6 +1332,17 @@ const magNeedsCalibration = ref(false);
 const isFetchingDeclination = ref(false);
 const declinationWarning = ref("");
 const declinationNote = ref("");
+const magDeclinationRange = computed(() =>
+    inputRange(fcStore.config?.apiVersion, "magDeclination", { min: -180, max: 180 }, 10),
+);
+// API 1.49+ : la carte garde au plus ±30° ; une déclinaison calculée plus grande est ramenée et signalée
+function boardDeclination(value: number): number {
+    const kept = clampForBoard(fcStore.config?.apiVersion, "magDeclination", value, 10);
+    if (kept !== value) {
+        declinationWarning.value = i18n.getMessage("sensorConfigDeclinationClamped", { detected: value, kept });
+    }
+    return kept;
+}
 
 function dismissDeclinationWarning() {
     declinationWarning.value = "";
@@ -1435,9 +1447,12 @@ async function browserCoordinates(promptConsent = false): Promise<Coordinates | 
 
 function applyDetectedDeclination(detected: number) {
     if (magDeclination.value === 0 && detected !== 0) {
-        magDeclination.value = detected;
-        declinationNote.value = i18n.getMessage("sensorConfigDeclinationAutoSet", { value: detected });
-    } else if (magDeclination.value !== 0 && Math.abs(magDeclination.value - detected) > 1) {
+        magDeclination.value = boardDeclination(detected);
+        declinationNote.value = i18n.getMessage("sensorConfigDeclinationAutoSet", { value: magDeclination.value });
+    } else if (
+        magDeclination.value !== 0 &&
+        Math.abs(magDeclination.value - clampForBoard(fcStore.config?.apiVersion, "magDeclination", detected, 10)) > 1
+    ) {
         declinationWarning.value = i18n.getMessage("sensorConfigDeclinationDrift", {
             saved: magDeclination.value,
             detected,
@@ -1449,10 +1464,10 @@ function setDeclinationFrom(result: GeoReference | null) {
     if (!result) {
         return;
     }
-    magDeclination.value = roundOneDp(result.declination);
+    declinationWarning.value = "";
+    magDeclination.value = boardDeclination(roundOneDp(result.declination));
     magInclination.value = roundOneDp(result.inclination);
     magFieldStrength.value = result.fieldStrength;
-    declinationWarning.value = "";
     gui_log(i18n.getMessage("configurationMagDeclinationSet", { declination: magDeclination.value }));
 }
 
@@ -1874,7 +1889,7 @@ async function applyFullCal() {
         }
         const geoRef = calGeoRef.value || getGeoReference();
         if (geoRef) {
-            magDeclination.value = roundOneDp(geoRef.declination);
+            magDeclination.value = boardDeclination(roundOneDp(geoRef.declination));
         }
 
         // Write the new hard-iron offsets via the same path the offset editor uses.

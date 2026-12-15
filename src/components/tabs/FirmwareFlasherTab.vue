@@ -104,6 +104,9 @@ import {
     checkTrueGlideFirmwareFile,
     hexContainsBoardName,
     lastBoardLabel,
+    lastConnectedBoard,
+    needsFullErase,
+    parseTrueGlideFirmwareName,
 } from "../../js/trueglide/firmware_source.js";
 
 type Translate = (key: string, params?: Record<string, unknown>) => string;
@@ -810,6 +813,15 @@ export default defineComponent({
         const handleOnlineFirmware = async ({ name, text }: { name: string; text: string }) => {
             enableFlashButton(false);
             await processFirmwareFile({ name }, "hex", text);
+            // same board, other version (2026.6 -> 2026.12, Betaflight -> TrueGlide): full chip erase switched on
+            const target = parseTrueGlideFirmwareName(name);
+            const last = lastConnectedBoard();
+            const sameBoard =
+                Boolean(target.board) && String(last?.board ?? "").toUpperCase() === String(target.board).toUpperCase();
+            if (sameBoard && needsFullErase(last?.version, target.version)) {
+                state.eraseChip = true;
+                gui_log($t("tfFlasherEraseNewVersion", { from: last?.version, to: target.version }));
+            }
         };
 
         const processConfigFile = (file: PickedFile, data: string) => {

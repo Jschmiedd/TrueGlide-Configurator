@@ -65,7 +65,8 @@ export const SECTIONS = [
             { name: "ap_geofence_action", type: "choice", values: ["LAND", "RTH"] },
             { name: "ap_rx_loss_policy", type: "choice", values: ["DISABLE", "CONTINUE", "LAND"] },
             { name: "gps_rescue_return_alt", type: "number", min: 5, max: 1000, unit: "m" },
-            { name: "gps_rescue_ground_speed", type: "number", min: 0, max: 3000, scale: 100, unit: "m/s" },
+            // 2026.12.1 : 200 à 3000 (2026.6.2 : 0 à 3000, mais moins de 2 m/s ne ramène pas le drone)
+            { name: "gps_rescue_ground_speed", type: "number", min: 200, max: 3000, scale: 100, unit: "m/s" },
             { name: "gps_rescue_min_sats", type: "number", min: 5, max: 50, unit: "" },
             { name: "failsafe_procedure", type: "choice", values: ["AUTO-LAND", "DROP", "GPS-RESCUE"] },
         ],

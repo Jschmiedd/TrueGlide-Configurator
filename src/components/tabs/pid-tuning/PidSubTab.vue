@@ -278,8 +278,8 @@
                     <UInputNumber
                         v-model="advancedTuning.feedforwardRoll"
                         :step="1"
-                        :min="0"
-                        :max="2000"
+                        :min="feedforwardRange.min"
+                        :max="feedforwardRange.max"
                         @update:model-value="saisieDirecte('rp')"
                         size="xs"
                         orientation="vertical"
@@ -332,8 +332,8 @@
                     <UInputNumber
                         v-model="advancedTuning.feedforwardPitch"
                         :step="1"
-                        :min="0"
-                        :max="2000"
+                        :min="feedforwardRange.min"
+                        :max="feedforwardRange.max"
                         @update:model-value="saisieDirecte('rp')"
                         size="xs"
                         orientation="vertical"
@@ -386,8 +386,8 @@
                     <UInputNumber
                         v-model="advancedTuning.feedforwardYaw"
                         :step="1"
-                        :min="0"
-                        :max="2000"
+                        :min="feedforwardRange.min"
+                        :max="feedforwardRange.max"
                         @update:model-value="saisieDirecte('yaw')"
                         size="xs"
                         orientation="vertical"
@@ -863,8 +863,8 @@
                             <UInputNumber
                                 v-model="antiGravityGainValue"
                                 :step="0.1"
-                                :min="0.1"
-                                :max="30"
+                                :min="antiGravityGainRange.min"
+                                :max="antiGravityGainRange.max"
                                 :format-options="{ minimumFractionDigits: 1, maximumFractionDigits: 1 }"
                                 size="xs"
                                 orientation="vertical"
@@ -1521,6 +1521,7 @@ import {
 } from "@/composables/useTuningSliders";
 import semver from "semver";
 import { API_VERSION_1_45, API_VERSION_1_47, API_VERSION_1_48, API_VERSION_1_49 } from "@/js/data_storage";
+import { inputRange } from "@/js/trueglide/fc_bounds";
 import UiBox from "@/components/elements/UiBox.vue";
 import HelpIcon from "@/components/elements/HelpIcon.vue";
 import SettingRow from "@/components/elements/SettingRow.vue";
@@ -1903,6 +1904,11 @@ const antiGravityEnabled = computed({
         fcStore.advancedTuning.antiGravityGain = val ? fcStore.advancedTuning.antiGravityGain || defaultGain : 0;
     },
 });
+
+const feedforwardRange = computed(() => inputRange(fcStore.config.apiVersion, "feedforward", { min: 0, max: 2000 }));
+const antiGravityGainRange = computed(() =>
+    inputRange(fcStore.config.apiVersion, "antiGravityGain", { min: 0.1, max: 30 }, antiGravityGainScale.value),
+);
 
 // Anti-gravity gain display value (divided by 10 for API 1.45+, divided by 1000 for older)
 const antiGravityGainScale = computed(() => (isPreApi145.value ? 1000 : 10));

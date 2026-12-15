@@ -166,4 +166,15 @@ describe("TrueGlide vol sans GPS (télémètre et flux optique)", async () => {
                 .commands,
         ).toEqual(["set rangefinder_max_range_cm = 600", "set poshold_position_source = OPTICALFLOW_ONLY"]);
     });
+
+    it("vitesse sol du retour GPS : moins de 2 m/s refusé (firmware 2026.12.1 : 200 à 3000 cm/s)", () => {
+        const original = { gps_rescue_ground_speed: "750" };
+        expect(changeCommands(original, { gps_rescue_ground_speed: 1.5 })).toEqual({
+            commands: [],
+            errors: ["gps_rescue_ground_speed"],
+        });
+        expect(changeCommands(original, { gps_rescue_ground_speed: 2 }).commands).toEqual([
+            "set gps_rescue_ground_speed = 200",
+        ]);
+    });
 });

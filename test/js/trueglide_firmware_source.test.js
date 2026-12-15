@@ -20,6 +20,8 @@ import {
     modelFromVersionLines,
     parseFirmwareIndex,
     parseTrueGlideFirmwareName,
+    needsFullErase,
+    versionFamily,
 } from "../../src/js/trueglide/firmware_source.js";
 
 describe("TrueGlide firmware source", () => {
@@ -35,6 +37,11 @@ describe("TrueGlide firmware source", () => {
         it("la page de test lit sa propre liste, l'application normale la liste publiée", () => {
             vi.stubGlobal("location", { pathname: "/TrueGlide-Configurator/test/index.html" });
             expect(firmwareBaseUrl()).toBe(TRUEGLIDE_FIRMWARE_TEST_URL);
+            vi.stubGlobal("location", { pathname: "/TrueGlide-Configurator/test-2612/" });
+            expect(firmwareBaseUrl()).toBe(TRUEGLIDE_FIRMWARE_TEST_URL);
+            expect(TRUEGLIDE_FIRMWARE_TEST_URL).toBe(
+                "https://jschmiedd.github.io/TrueGlide-Configurator/firmware-test/",
+            );
             vi.stubGlobal("location", { pathname: "/TrueGlide-Configurator/app/" });
             expect(firmwareBaseUrl()).toBe(TRUEGLIDE_FIRMWARE_URL);
             vi.stubGlobal("location", { pathname: "/TrueGlide-Configurator/site-test/" });
@@ -244,5 +251,28 @@ describe("TrueGlide mise à jour en ligne", () => {
         const fetchImpl = fakeFetch({ [`${base}${entry.file}`]: gzipSync(abime) });
         await expect(downloadFirmware(entry, { fetchImpl, baseUrl: base })).rejects.toThrow(/somme de contrôle/);
         await expect(fetchFirmwareIndex({ fetchImpl, baseUrl: base })).rejects.toThrow(/404/);
+    });
+});
+
+describe("effacement complet quand la version change (notes de version 2026.12.1)", () => {
+    it.each([
+        ["2026.6.2", "2026.12.1", true],
+        ["4.5.2", "2026.12.1", true],
+        ["2026.12.0", "2026.12.1", false],
+        ["2026.12.1", "2026.12.1", false],
+        ["2026.12.1", "2026.6.2", true],
+        ["", "2026.12.1", false],
+        [undefined, "2026.12.1", false],
+        ["2026.6.2", null, false],
+        ["inconnue", "2026.12.1", false],
+    ])("de %s vers %s : %s", (from, to, expected) => {
+        expect(needsFullErase(from, to)).toBe(expected);
+    });
+
+    it("famille de version : année et mois, jamais un texte partiel", () => {
+        expect(versionFamily("2026.12.1")).toBe("2026.12");
+        expect(versionFamily(" 2026.6 ")).toBe("2026.6");
+        expect(versionFamily("2026.12.1-rc1")).toBeNull();
+        expect(versionFamily("v2026.12.1")).toBeNull();
     });
 });

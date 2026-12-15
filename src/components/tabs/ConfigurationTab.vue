@@ -142,14 +142,7 @@
                                 :label="$t('configurationDshotBeaconTone')"
                                 :help="$t('configurationUseDshotBeeper')"
                             >
-                                <USelect
-                                    v-model="dshotBeaconTone"
-                                    class="min-w-24"
-                                    :items="[
-                                        { label: $t('portsTelemetryDisabled'), value: 0 },
-                                        ...[1, 2, 3, 4, 5].map((i) => ({ label: String(i), value: i })),
-                                    ]"
-                                />
+                                <USelect v-model="dshotBeaconTone" class="min-w-24" :items="dshotBeaconToneItems" />
                             </SettingRow>
                             <div class="flex gap-2">
                                 <UButton
@@ -248,6 +241,7 @@ import { gui_log } from "../../js/gui_log";
 import { i18n } from "../../js/localization";
 import semver from "semver";
 import { API_VERSION_1_45, API_VERSION_1_46, API_VERSION_1_47 } from "../../js/data_storage";
+import { clampsMspWrites } from "../../js/trueglide/fc_bounds";
 import { updateTabList } from "../../js/utils/updateTabList";
 import BaseTab from "./BaseTab.vue";
 import WikiButton from "../elements/WikiButton.vue";
@@ -317,6 +311,13 @@ export default defineComponent({
         });
 
         const dshotBeaconTone = ref(0); // 0 = disabled
+        // API 1.49+ : la carte ramène 0 à 1 (balise toujours active), « Désactivé » n'est plus proposé
+        const dshotBeaconToneItems = computed(() => [
+            ...(clampsMspWrites(fcStore.config.apiVersion)
+                ? []
+                : [{ label: i18n.getMessage("portsTelemetryDisabled"), value: 0 }]),
+            ...[1, 2, 3, 4, 5].map((i) => ({ label: String(i), value: i })),
+        ]);
 
         const syncBeeperStateFromStore = () => {
             if (!fcStore.beepers) {
@@ -567,6 +568,7 @@ export default defineComponent({
             beepersList,
             dshotBeaconConditionsList,
             dshotBeaconTone,
+            dshotBeaconToneItems,
             isFeatureEnabled,
             toggleFeature,
             isBeeperEnabled,

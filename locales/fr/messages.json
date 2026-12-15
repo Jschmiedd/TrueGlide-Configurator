@@ -7383,6 +7383,9 @@
     "sensorConfigDeclinationAutoSet": {
         "message": "Déclinaison magnétique détectée automatiquement : {{value}}° pour votre position."
     },
+    "sensorConfigDeclinationClamped": {
+        "message": "La déclinaison de {{detected}}° dépasse la limite de la carte (±30°) : {{kept}}° est gardé."
+    },
     "sensorConfigDeclinationDrift": {
         "message": "La déclinaison est de {{saved}}° mais le GPS détecte {{detected}}° pour cette position. Cliquez sur Mettre à jour pour corriger."
     },
@@ -11273,6 +11276,9 @@
     },
     "tfFlasherEraseConfirm": {
         "message": "Effacement complet de la puce activé : TOUS les réglages de la carte seront effacés (une sauvegarde est faite avant le flash quand la carte est connectée).\n\nContinuer ?"
+    },
+    "tfFlasherEraseNewVersion": {
+        "message": "Passage de {{from}} à {{to}} : « Effacement complet de la puce » est activé, comme le demandent les notes de version. Une sauvegarde est faite avant le flash quand la carte est reliée en USB."
     },
     "tfFlasherRestoreOffer": {
         "message": "Flash terminé avec effacement complet. Restaurer maintenant la sauvegarde des réglages faite avant le flash ?"

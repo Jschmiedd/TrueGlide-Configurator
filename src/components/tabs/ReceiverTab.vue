@@ -396,8 +396,8 @@
                                 >
                                     <UInputNumber
                                         v-model="rcDeadbandConfig.deadband3d_throttle"
-                                        :min="0"
-                                        :max="100"
+                                        :min="deadband3dThrottleRange.min"
+                                        :max="deadband3dThrottleRange.max"
                                         :step="1"
                                         orientation="vertical"
                                         size="xs"
@@ -631,6 +631,7 @@ import { get as getConfig, set as setConfig } from "@/js/ConfigStorage";
 import { updateTabList } from "@/js/utils/updateTabList";
 import { gui_log } from "@/js/gui_log";
 import { API_VERSION_1_45, API_VERSION_1_47 } from "@/js/data_storage";
+import { inputRange } from "@/js/trueglide/fc_bounds";
 import { MD5 } from "crypto-es";
 import semver from "semver";
 import * as THREE from "three";
@@ -647,6 +648,9 @@ import { tabSwitchCleanup } from "@/js/tab_adapters";
 
 const t = (key: string) => i18n.getMessage(key);
 const fcStore = useFlightControllerStore();
+const deadband3dThrottleRange = computed(() =>
+    inputRange(fcStore.config.apiVersion, "deadband3dThrottle", { min: 0, max: 100 }),
+);
 const connectionStore = useConnectionStore();
 const navigationStore = useNavigationStore();
 const { reboot, saveToEeprom } = useReboot();

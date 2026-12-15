@@ -123,3 +123,47 @@ describe("Failsafe channel badges", () => {
         ]);
     });
 });
+
+describe("Failsafe input ranges follow the board (API 1.49 clamps MSP writes)", () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+        setActivePinia(createPinia());
+        vi.mocked(MSP.promise).mockResolvedValue(undefined);
+    });
+
+    function rangeOf(wrapper: ReturnType<typeof mountTab>, value: number) {
+        const input = wrapper.findAll("input-number-stub").find((c) => c.attributes("modelvalue") === String(value));
+        expect(input, `input showing ${value}`).toBeTruthy();
+        return { min: Number(input!.attributes("min")), max: Number(input!.attributes("max")) };
+    }
+
+    it.each([
+        ["1.48.0", { min: 0, max: 2000 }],
+        ["1.49.0", { min: 750, max: 2000 }],
+    ])("failsafe throttle on API %s", async (api, expected) => {
+        const fcStore = useFlightControllerStore();
+        fcStore.config.apiVersion = api;
+        const wrapper = mountTab();
+        await flushPromises();
+        fcStore.failsafeConfig.failsafe_procedure = 0;
+        fcStore.failsafeConfig.failsafe_throttle = 1234;
+        await nextTick();
+        expect(rangeOf(wrapper, 1234)).toEqual(expected);
+        wrapper.unmount();
+    });
+
+    it.each([
+        ["1.48.0", { min: 0, max: 30 }],
+        ["1.49.0", { min: 2, max: 30 }],
+    ])("GPS rescue ground speed on API %s (2026.12.1 keeps 200..3000 cm/s)", async (api, expected) => {
+        const fcStore = useFlightControllerStore();
+        fcStore.config.apiVersion = api;
+        const wrapper = mountTab();
+        await flushPromises();
+        fcStore.failsafeConfig.failsafe_procedure = 2;
+        fcStore.gpsRescue.groundSpeed = 1234;
+        await nextTick();
+        expect(rangeOf(wrapper, 12.34)).toEqual(expected);
+        wrapper.unmount();
+    });
+});

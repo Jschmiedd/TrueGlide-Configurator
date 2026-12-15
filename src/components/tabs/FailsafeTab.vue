@@ -139,8 +139,8 @@
                                 <SettingRow :label="$t('failsafeThrottleItem')">
                                     <UInputNumber
                                         v-model="failsafeConfig.failsafe_throttle"
-                                        :min="0"
-                                        :max="2000"
+                                        :min="failsafeThrottleRange.min"
+                                        :max="failsafeThrottleRange.max"
                                         :step="1"
                                         size="xs"
                                         orientation="vertical"
@@ -400,6 +400,7 @@ import { dropNeedsConfirm } from "@/js/trueglide/failsafe_guard.js";
 import adjustBoxNameIfPeripheralWithModeID from "@/js/peripherals";
 import semver from "semver";
 import { API_VERSION_1_45, API_VERSION_1_46, API_VERSION_1_47, API_VERSION_1_48 } from "@/js/data_storage";
+import { inputRange } from "@/js/trueglide/fc_bounds";
 
 // Procedure illustration images (same pattern as GpsTab's loadingBarsUrl)
 const procedureDropImage = new URL("../../images/icons/cf_failsafe_procedure1.svg", import.meta.url).href;
@@ -411,6 +412,9 @@ const procedureGpsImageDark = new URL("../../images/icons/cf_failsafe_procedure4
 
 const t = (key: string) => i18n.getMessage(key);
 const fcStore = useFlightControllerStore();
+const failsafeThrottleRange = computed(() =>
+    inputRange(fcStore.config.apiVersion, "motorPulse", { min: 0, max: 2000 }),
+);
 const { loadFailsafeData } = useFailsafeData();
 
 // --- Data loading ---
@@ -650,7 +654,7 @@ const limits = computed(() => {
     // 4.4. min_dth becomes min_start_dist, initial_alt becomes return_alt and
     // angle becomes max_rescue_angle. 4.4 released with an angle maximum of 60 and
     // later 1.45 dev builds widened it to 80; take the wider bound so a value stored
-    // by such a build is not clamped, MSP_SET_GPS_RESCUE does not range check it.
+    // by such a build is not clamped, MSP_SET_GPS_RESCUE does not range check it before API 1.49.
     if (gte(API_VERSION_1_45)) {
         Object.assign(l, {
             returnAltitude: { min: 2, max: 255 },
@@ -696,6 +700,11 @@ const limits = computed(() => {
             minStartDist: { min: 5, max: 30 },
         });
     }
+
+    // 2026.12 (API 1.49): MSP_SET_GPS_RESCUE clamps each value to its range, silently.
+    const api = fcStore.config.apiVersion;
+    l.groundSpeed = inputRange(api, "gpsRescueGroundSpeed", l.groundSpeed, 100);
+    l.throttleHover = inputRange(api, "hoverThrottle", l.throttleHover);
 
     return l;
 });

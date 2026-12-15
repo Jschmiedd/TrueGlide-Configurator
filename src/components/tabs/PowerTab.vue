@@ -248,8 +248,8 @@
                                         :id="`amperageoffset-${index}`"
                                         :name="`amperageoffset-${index}`"
                                         :step="1"
-                                        :min="-32000"
-                                        :max="32000"
+                                        :min="amperageOffsetRange(currentConfigs[index].id).min"
+                                        :max="amperageOffsetRange(currentConfigs[index].id).max"
                                         v-model="currentConfigs[index].offset"
                                         orientation="vertical"
                                         size="xs"
@@ -388,6 +388,7 @@ import { usePower } from "../../composables/usePower";
 import { useInterval } from "../../composables/useInterval";
 import { useSaving } from "../../composables/useSaving";
 import { registerTabSave } from "@/js/unsaved_changes";
+import { inputRange } from "@/js/trueglide/fc_bounds";
 
 export default defineComponent({
     name: "PowerTab",
@@ -400,6 +401,14 @@ export default defineComponent({
     },
     setup() {
         const fcStore = useFlightControllerStore();
+        // the virtual meter (id 80) offset is read unsigned by the board: from API 1.49 it is clamped to 0..16000
+        const VIRTUAL_CURRENT_METER_ID = 80;
+        const amperageOffsetRange = (id: number) => {
+            const range = { min: -32000, max: 32000 };
+            return id === VIRTUAL_CURRENT_METER_ID
+                ? inputRange(fcStore.config.apiVersion, "virtualCurrentOffset", range)
+                : range;
+        };
         const {
             supported,
             hasBatteryProfiles,
@@ -557,6 +566,7 @@ export default defineComponent({
             showCalibration,
             getVoltageMeterLabel,
             getAmperageMeterLabel,
+            amperageOffsetRange,
             isVoltageMeterVisible,
             isCurrentMeterVisible,
             onVoltageMeterSourceChange,

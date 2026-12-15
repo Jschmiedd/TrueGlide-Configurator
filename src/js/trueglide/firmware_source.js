@@ -11,11 +11,10 @@
  *   téléchargé est contrôlé (somme SHA-256 du manifeste) avant d'être proposé au flash.
  */
 export const TRUEGLIDE_FIRMWARE_URL = "https://jschmiedd.github.io/TrueGlide-Configurator/firmware/";
-// The test build of the app (/test/) reads its own list, so firmwares can be tried before /app/ offers them
-// Liste lue par la page d'essai /test/ : la liste officielle depuis la publication du 23/10/2026 (firmware-test/ retiré).
-// Remettre une adresse d'essai ici le jour où une liste d'essai est publiée à côté de la liste officielle.
-export const TRUEGLIDE_FIRMWARE_TEST_URL = TRUEGLIDE_FIRMWARE_URL;
-const TEST_APP_PATH = "/TrueGlide-Configurator/test/";
+// Pages d'essai (/test/, /test-2612/) : liste d'essai firmware-test/, pour essayer une nouvelle version du firmware
+// avant que /app/ la propose (15/12/2026 : TRUEGLIDE 2026.12.1, essai TG-2612-U1).
+export const TRUEGLIDE_FIRMWARE_TEST_URL = "https://jschmiedd.github.io/TrueGlide-Configurator/firmware-test/";
+const TEST_APP_PATHS = ["/TrueGlide-Configurator/test/", "/TrueGlide-Configurator/test-2612/"];
 
 // Autre adresse (essais sur serveur local seulement) : localStorage « tf_update_url » (sans le mot « firmware », que main.js efface
 // du stockage au démarrage).
@@ -23,7 +22,8 @@ const URL_OVERRIDE_KEY = "tf_update_url";
 
 /** Adresse du dossier des firmwares, terminée par « / ». */
 export function firmwareBaseUrl() {
-    const isTestApp = String(globalThis.location?.pathname ?? "").startsWith(TEST_APP_PATH);
+    const path = String(globalThis.location?.pathname ?? "");
+    const isTestApp = TEST_APP_PATHS.some((prefix) => path.startsWith(prefix));
     let url = isTestApp ? TRUEGLIDE_FIRMWARE_TEST_URL : TRUEGLIDE_FIRMWARE_URL;
     // audit du 06/11/2026 : toutes les pages de jschmiedd.github.io partagent le même stockage ; l'autre adresse n'est
     // donc lue que sur un serveur local (essais), jamais sur les pages publiées /app/ et /test/
@@ -311,6 +311,22 @@ export async function downloadFirmware(entry, { fetchImpl = globalThis.fetch, ba
         throw new Error("fichier abîmé (somme de contrôle différente)");
     }
     return { name: entry.file.split("/").pop().replace(/\.gz$/, ""), text: new TextDecoder().decode(hex) };
+}
+
+/** « 2026.12 » pour « 2026.12.1 », « 4.5 » pour « 4.5.2 » ; null si la version n'est pas lisible. */
+export function versionFamily(version) {
+    const m = /^(\d+)\.(\d+)(?:\.\d+)?$/.exec(String(version ?? "").trim());
+    return m ? `${m[1]}.${m[2]}` : null;
+}
+
+/**
+ * TrueGlide (15/12/2026) : passer d'une version à une autre (2026.6 vers 2026.12, ou Betaflight vers TrueGlide) demande
+ * l'effacement complet de la puce (notes de version 2026.12.1). Faux si une des deux versions est inconnue.
+ */
+export function needsFullErase(installedVersion, firmwareVersion) {
+    const from = versionFamily(installedVersion);
+    const to = versionFamily(firmwareVersion);
+    return Boolean(from && to && from !== to);
 }
 
 // Carte vue à la dernière connexion : le flasheur s'en sert après la déconnexion (la carte ne répond plus en MSP
