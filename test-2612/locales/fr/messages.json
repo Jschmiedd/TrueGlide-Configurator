@@ -908,10 +908,10 @@
         "message": "Nom de l'aéronef: <strong>$1</strong>"
     },
     "armingDisabled": {
-        "message": "<strong>Désarmé</strong>"
+        "message": "<strong>Armement interdit</strong>"
     },
     "armingEnabled": {
-        "message": "<strong>Armé</strong>"
+        "message": "<strong>Armement autorisé</strong>"
     },
     "runawayTakeoffPreventionDisabled": {
         "message": "<strong>Takeoff Prevention temporairement désactivé</strong>"
@@ -9682,6 +9682,9 @@
     },
     "tfFlasherNotTrueGlideFlashAnyway": {
         "message": "Flasher quand même"
+    },
+    "tfFlasherBoardUnknownTitle": {
+        "message": "Carte non vérifiable"
     },
     "tfFlasherBoardMismatchTitle": {
         "message": "Carte différente"
