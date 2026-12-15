@@ -113,7 +113,7 @@ PIED = """<footer class="pied">
 </footer>"""
 
 
-def fiche_carte(c, revision="cb4e3f0f2"):
+def fiche_carte(c, revision="38f9f5353"):
     """Fiche d'une carte (modèle des fiches du wiki Betaflight) : titre, onglets Caractéristiques / Plans de câblage /
     Photos / Notes. Sans script, les quatre parties s'affichent l'une sous l'autre."""
     e = html.escape
@@ -154,7 +154,7 @@ def fiche_carte(c, revision="cb4e3f0f2"):
 <div class="tuiles">
 {chr(10).join(tuiles)}
 </div>
-<p class="etat-fiche"><span>{e(c["etat"])}</span><span>Firmware TRUEGLIDE en ligne : révision {revision}</span></p>
+<p class="etat-fiche"><span>{e(c["etat"])}</span><span>Firmware TRUEGLIDE en ligne : 2026.12.1 (révision {revision})</span></p>
 <h2 id="autres-fonctions">Autres fonctions</h2>
 {liste(c["autres"])}
 <h2 id="entrees-sorties">Entrées / sorties</h2>
@@ -182,7 +182,7 @@ def fiche_carte(c, revision="cb4e3f0f2"):
 <h2 id="notes">Notes</h2>
 <ul>
   <li>Fabricant : {e(nom_f)} — <a href="{e(lien_f)}">page du produit</a>.</li>
-  <li>Firmware <b>TRUEGLIDE</b> (révision {revision}) dans la mise à jour en ligne : voir <a href="flasher.html">Installer le firmware</a>.</li>
+  <li>Firmware <b>TRUEGLIDE</b> 2026.12.1 (révision {revision}) dans la mise à jour en ligne : voir <a href="flasher.html">Installer le firmware</a>.</li>
 {chr(10).join(f"  <li>{e(m)}</li>" for m in c["mises_en_garde"])}
 </ul>
 <h3>Nos essais</h3>

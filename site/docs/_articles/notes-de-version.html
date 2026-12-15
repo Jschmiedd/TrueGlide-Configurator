@@ -1,14 +1,14 @@
 <h1>Notes de version</h1>
-<p class="chapeau">Firmware <b>TRUEGLIDE</b> 2026.6.2 (mise à jour en ligne) et TrueGlide Configurator 2026.12.1 (en ligne depuis le 13/12/2026). Le firmware est basé sur Betaflight 2026.6.2, le logiciel sur Betaflight App 2026.12.1. Cette page liste ce que TrueGlide ajoute et où en sont les essais.</p>
+<p class="chapeau">Firmware <b>TRUEGLIDE</b> 2026.12.1 (mise à jour en ligne) et TrueGlide Configurator 2026.12.1 (en ligne depuis le 13/12/2026). Le firmware est basé sur Betaflight 2026.12.1, le logiciel sur Betaflight App 2026.12.1. Cette page liste ce que TrueGlide ajoute et où en sont les essais.</p>
 
-<div class="encart"><b>État réel</b> : version d'essai (révision cb4e3f0f2 en ligne depuis le 8 novembre ; seule SPEEDYBEEF405MINI essayée sur une vraie carte). Premier vol de la révision 24a71eb réussi le 3 novembre 2026 (SPEEDYBEEF405MINI, fonctions TrueGlide coupées : stable, aucun défaut dans le journal blackbox). Les fonctions TrueGlide sont vérifiées par des tests automatiques, au simulateur et au banc ; leur essai en vol est en cours. Premiers essais <b>Hélices retirées</b>, puis en terrain dégagé, à basse vitesse, prêt à reprendre la main.</div>
+<div class="encart"><b>État réel</b> : version d'essai (révision 38f9f5353 en ligne ; SPEEDYBEEF405MINI essayée en vol, SEQUREH7 au banc). Premier vol de la révision 24a71eb réussi le 3 novembre 2026 (SPEEDYBEEF405MINI, fonctions TrueGlide coupées : stable, aucun défaut dans le journal blackbox). Les fonctions TrueGlide sont vérifiées par des tests automatiques, au simulateur et au banc ; leur essai en vol est en cours. Premiers essais <b>Hélices retirées</b>, puis en terrain dégagé, à basse vitesse, prêt à reprendre la main.</div>
 
 <h2 id="principe">Principe</h2>
-<p>Sans réglage TrueGlide, le firmware vole comme Betaflight 2026.6.2 : chaque ajout est désactivé par défaut et ne fait rien tant qu'on ne l'active pas. Le firmware garde volontairement le nom « Betaflight » dans certains textes techniques (en-têtes des journaux blackbox, descripteurs USB) pour rester compatible avec les outils existants.</p>
+<p>Sans réglage TrueGlide, le firmware vole comme Betaflight 2026.12.1 : chaque ajout est désactivé par défaut et ne fait rien tant qu'on ne l'active pas. Le firmware garde volontairement le nom « Betaflight » dans certains textes techniques (en-têtes des journaux blackbox, descripteurs USB) pour rester compatible avec les outils existants.</p>
 
 <h2 id="modeles">Trois modèles de firmware</h2>
 <ul>
-  <li><b>TRUEGLIDE</b> : Betaflight 2026.6.2 + ajouts TrueGlide. Course, freestyle, cinéma.</li>
+  <li><b>TRUEGLIDE</b> : Betaflight 2026.12.1 + ajouts TrueGlide. Course, freestyle, cinéma.</li>
   <li><b>TRUENAV</b> : <b>TRUEGLIDE</b> + navigation complète : missions (mode AUTOPILOT), maintien d'altitude (ALTHOLD) et de position (POSHOLD), GPS RESCUE, zone de vol (geofence), missions envoyées par MAVLink. Betaflight ne construit son moteur de missions que pour le simulateur ; <b>TRUENAV</b> le met sur les vraies cartes, y compris celles à 512 Ko.</li>
   <li><b>TRUENAV_LIGHT</b> : <b>TRUENAV</b> sans les fonctions de course (launch control, transpondeur de course, écran de pré-armement « spec », statistiques des manches).</li>
 </ul>
@@ -28,7 +28,7 @@
     <tr><td>Modes debug</td><td><code>POWER_GUARD</code> et <code>MOTOR_HEALTH</code> (nombre de relances par moteur) pour la boîte noire.</td><td>Onglet <a href="blackbox.html">Blackbox</a></td></tr>
   </tbody>
 </table></div>
-<p>Tout le reste de Betaflight 2026.6.2 est gardé : cartes, protocoles moteur (PWM à DShot bidirectionnel), passthrough pour régler les ESC, récepteurs (ExpressLRS, Crossfire, SBUS…), vidéo analogique et numérique.</p>
+<p>Tout le reste de Betaflight 2026.12.1 est gardé : cartes, protocoles moteur (PWM à DShot bidirectionnel), passthrough pour régler les ESC, récepteurs (ExpressLRS, Crossfire, SBUS…), vidéo analogique et numérique.</p>
 
 <h2 id="outils-firmware">Outils du dépôt du firmware</h2>
 <ul>
@@ -47,7 +47,7 @@
   <li>23 octobre : onglet <a href="speeder.html">Speeder</a> avec le schéma du V2V 3", onglet <a href="installation.html">Installation</a> en deux vues (Profil et Dessus, numéros des moteurs), environ 40 textes corrigés, <b>TRUENAV_LIGHT</b> reconnu sur la carte, bouton d'assistance du CLI retiré (aucune donnée envoyée aux serveurs de Betaflight).</li>
 </ul>
 
-<p><b>TrueGlide Configurator 2026.12.1</b>, en ligne dans <code>/app/</code> depuis le 13/12/2026 : 6 cartes hors ligne gardées au lieu de 3 ; après un envoi hors ligne, le message de relecture compte aussi les choix de profil (réglages contrôlés + choix de profil + non relus = changements préparés) ; une carte dont le firmware est plus récent que le logiciel est lue seulement, rien n'est écrit ; un flash qui ne se termine pas est toujours annoncé. La mise à jour en ligne du firmware propose toujours la 2026.6.2. Voir <a href="carte-hors-ligne.html">Carte hors ligne</a>.</p>
+<p><b>TrueGlide Configurator 2026.12.1</b>, en ligne dans <code>/app/</code> depuis le 13/12/2026 : 6 cartes hors ligne gardées au lieu de 3 ; après un envoi hors ligne, le message de relecture compte aussi les choix de profil (réglages contrôlés + choix de profil + non relus = changements préparés) ; une carte dont le firmware est plus récent que le logiciel est lue seulement, rien n'est écrit ; un flash qui ne se termine pas est toujours annoncé. Voir <a href="carte-hors-ligne.html">Carte hors ligne</a>.</p>
 
 <h2 id="verifications">Vérifications faites</h2>
 <ul>
@@ -76,8 +76,9 @@
 </ul>
 
 <h2 id="publication">Firmwares publiés</h2>
-<p><b>Préversion 2026.12.1</b> : <a href="https://github.com/Jschmiedd/Firmware-TrueGlide/releases/tag/2026.12.1">Release 2026.12.1</a> (dépôt Firmware-TrueGlide), <b>TRUEGLIDE</b> pour 35 cartes : les 33 de la 2026.6.2, plus SEQUREH7 (essayée au banc le 12/12/2026) et SEQUREH7V2 (pas essayée). Seule SPEEDYBEEF405MINI a volé. La mise à jour en ligne du firmware propose toujours la 2026.6.2.</p>
-<p><b>Version d'essai</b> du 8 novembre 2026 : la mise à jour en ligne propose la révision cb4e3f0f2, <b>TRUEGLIDE</b> pour 33 cartes. Seule <b>SPEEDYBEEF405MINI</b> a été essayée sur une vraie carte (au banc et en vol intérieur, révisions précédentes ; la révision cb4e3f0f2 est en essai au banc) ; les 32 autres sont construites et contrôlées, pas essayées. Les fonctions TrueGlide ne sont pas encore essayées en vol. Voir <a href="flasher.html#cartes-publiees">Cartes publiées</a>. Version précédente : 4b3d47cba (7 novembre).</p>
+<p><b>Version d'essai 2026.12.1</b> : La mise à jour en ligne propose <b>TRUEGLIDE</b> 2026.12.1 (révision 38f9f5353, base Betaflight 2026.12.1) pour 35 cartes. SPEEDYBEEF405MINI a volé en 2026.12.1 (premier vol court, mode ANGLE) ; SEQUREH7 est essayée au banc (12/12/2026, pas en vol) ; les 33 autres cartes sont construites et contrôlées, pas essayées. Les fonctions TrueGlide ne sont pas encore essayées en vol. Mêmes fichiers dans la <a href="https://github.com/Jschmiedd/Firmware-TrueGlide/releases/tag/2026.12.1">Release 2026.12.1</a> (dépôt Firmware-TrueGlide). Voir <a href="flasher.html#cartes-publiees">Cartes publiées</a>.</p>
+<p><b>Passer de 2026.6.2 à 2026.12.1</b> : hélices retirées ; avec l'ancien firmware, <code>diff all</code> et garder le texte ; flasher avec <b>Effacement complet de la puce</b> ; ne pas utiliser <b>Restaurer la sauvegarde</b>, mais coller son <code>diff all</code> dans le CLI, puis <code>save</code>. La ligne <code>serial</code> est remplacée par des réglages par fonction (<code>rx_uart</code>, <code>vtx_uart</code>, <code>msp_1_uart</code>…) : une ancienne ligne collée est encore convertie ; vérifier ensuite l'onglet Ports. Après l'effacement complet, <code>feature LED_STRIP</code> revient : <code>feature -LED_STRIP</code> puis <code>save</code> si la carte n'a pas de LED. Brancher la batterie avant l'USB et vérifier le nombre de cellules.</p>
+<p><b>Version d'essai</b> du 8 novembre 2026 (précédente) : la mise à jour en ligne proposait la révision cb4e3f0f2 (2026.6.2), <b>TRUEGLIDE</b> pour 33 cartes. Seule <b>SPEEDYBEEF405MINI</b> a été essayée sur une vraie carte (au banc et en vol intérieur, révisions précédentes ; la révision cb4e3f0f2 est en essai au banc) ; les 32 autres sont construites et contrôlées, pas essayées. Les fonctions TrueGlide ne sont pas encore essayées en vol. Voir <a href="flasher.html#cartes-publiees">Cartes publiées</a>. Version précédente : 4b3d47cba (7 novembre).</p>
 <p>Ce qui change avec la révision cb4e3f0f2 :</p>
 <ul>
   <li><b>Test des moteurs</b> : une valeur moteur envoyée par MSP est refusée quand la carte est armée, et l'arrêt est remis au désarmement. Le firmware arrête seul les moteurs si le logiciel ne renvoie pas les valeurs du test pendant 1 s : il faut TrueGlide Configurator du 8 novembre ou plus récent, qui les renvoie toutes les 300 ms. Avec un autre logiciel, le moteur s'arrête après 1 s de curseur immobile.</li>
