@@ -4,12 +4,11 @@
 // version figée, sans fusionner le code. Une seule connexion USB à la fois : le Configurator se déconnecte de la carte
 // en entrant dans l'onglet, et demande à l'onglet de libérer le port avant d'en sortir (refusé pendant un flash).
 
-// Version figée de la page de TrueGlide ESC Configurator (dépôt Jschmiedd/TrueGlide-ESC-Configurator) : v43
-// (691727d ; nouvelle adresse, versions précédentes laissées telles quelles). Comme la v41, plus : « Récolter ces ESC »,
-// changements préparés hors ligne puis envoyés au drone, une seule liste de ports, relecture automatique des ESC qui ne
-// répondent pas, flash AM32 2.17 → 2.22 (G071). Validée au banc TGE-V43 (13-14/12) ; même version que /app/
-// (décision de Johann du 15/12 : « OUI PASSE LE TEST EN V43 »).
-export const ESC_TAB_URL = "https://jschmiedd.github.io/TrueGlide-ESC-Configurator/onglet/v43/";
+// Version figée de la page de TrueGlide ESC Configurator (dépôt Jschmiedd/TrueGlide-ESC-Configurator) : v44
+// (318101c ; nouvelle adresse, versions précédentes laissées telles quelles). Comme la v43, plus : après un flash qui
+// n'a pas abouti, rien n'est écrit dans l'ESC tant qu'il n'a pas été relu. Validée au banc TGE-V44 (16/12) ; même
+// version que /app/ du site ESC (décision de Johann du 16/12 : « OUI POUR APP EN V44 », « et onglet trueglide esc en v44 »).
+export const ESC_TAB_URL = "https://jschmiedd.github.io/TrueGlide-ESC-Configurator/onglet/v44/";
 export const ESC_TAB_ORIGIN = new URL(ESC_TAB_URL).origin;
 
 const RELEASE_TIMEOUT_MS = 3000;
