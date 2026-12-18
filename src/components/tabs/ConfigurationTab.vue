@@ -239,6 +239,7 @@ import { runTabLoad } from "@/composables/useTabLoad";
 import { useConfigurationData } from "@/composables/configuration/useConfigurationData";
 import { gui_log } from "../../js/gui_log";
 import { i18n } from "../../js/localization";
+import { useTranslation } from "i18next-vue";
 import semver from "semver";
 import { API_VERSION_1_45, API_VERSION_1_46, API_VERSION_1_47 } from "../../js/data_storage";
 import { clampsMspWrites } from "../../js/trueglide/fc_bounds";
@@ -310,12 +311,11 @@ export default defineComponent({
             return fcStore.beepers.dshotBeaconConditions._beepers;
         });
 
+        const { t } = useTranslation();
         const dshotBeaconTone = ref(0); // 0 = disabled
         // API 1.49+ : la carte ramène 0 à 1 (balise toujours active), « Désactivé » n'est plus proposé
         const dshotBeaconToneItems = computed(() => [
-            ...(clampsMspWrites(fcStore.config.apiVersion)
-                ? []
-                : [{ label: i18n.getMessage("portsTelemetryDisabled"), value: 0 }]),
+            ...(clampsMspWrites(fcStore.config.apiVersion) ? [] : [{ label: t("portsTelemetryDisabled"), value: 0 }]),
             ...[1, 2, 3, 4, 5].map((i) => ({ label: String(i), value: i })),
         ]);
 

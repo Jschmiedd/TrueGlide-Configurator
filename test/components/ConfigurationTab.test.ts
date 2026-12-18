@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, shallowMount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
+import { ref } from "vue";
 import ConfigurationTab from "../../src/components/tabs/ConfigurationTab.vue";
 import MSP from "../../src/js/msp";
 import MSPCodes from "../../src/js/msp/MSPCodes";
@@ -19,6 +20,9 @@ vi.mock("../../src/js/tab_adapters", async (importOriginal) => ({
     tabSwitchCleanup: (callback: () => void) => callback(),
 }));
 vi.mock("../../src/js/localization", () => ({ i18n: { getMessage: (key: string) => key } }));
+
+const language = ref("en");
+vi.mock("i18next-vue", () => ({ useTranslation: () => ({ t: (key: string) => `${language.value}:${key}` }) }));
 
 function mountTab() {
     return shallowMount(ConfigurationTab, {
@@ -98,5 +102,26 @@ describe("Configuration MSP wiring", () => {
         expect(order).toEqual(["text:edited", "text:edited", "log", "persist", "reboot"]);
         expect(MSP.promise).toHaveBeenCalledWith(MSPCodes.MSP_SET_ADVANCED_CONFIG, []);
         expect(wrapper.vm.dirty).toBe(false);
+    });
+});
+
+describe("Configuration DShot beacon tone label", () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+        setActivePinia(createPinia());
+        vi.mocked(MSP.promise).mockResolvedValue(undefined);
+    });
+
+    it("follows a language change in the disabled label", async () => {
+        language.value = "en";
+        useFlightControllerStore().config.apiVersion = "1.48.0";
+        const wrapper = mountTab();
+        await flushPromises();
+        const firstLabel = () =>
+            (wrapper.vm as unknown as { dshotBeaconToneItems: { label: string }[] }).dshotBeaconToneItems[0].label;
+        expect(firstLabel()).toBe("en:portsTelemetryDisabled");
+        language.value = "fr";
+        expect(firstLabel()).toBe("fr:portsTelemetryDisabled");
+        wrapper.unmount();
     });
 });
