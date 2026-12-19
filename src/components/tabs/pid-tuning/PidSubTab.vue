@@ -503,8 +503,8 @@
                         <UInputNumber
                             v-model="pidMagP"
                             :step="1"
-                            :min="0"
-                            :max="255"
+                            :min="magPRange.min"
+                            :max="magPRange.max"
                             size="xs"
                             orientation="vertical"
                             class="w-full"
@@ -609,8 +609,8 @@
                     <UInputNumber
                         v-model="pidLevelAngle"
                         :step="1"
-                        :min="0"
-                        :max="255"
+                        :min="levelAngleStrengthRange.min"
+                        :max="levelAngleStrengthRange.max"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -622,8 +622,8 @@
                     <UInputNumber
                         v-model="pidLevelHorizon"
                         :step="1"
-                        :min="0"
-                        :max="255"
+                        :min="horizonStrengthRange.min"
+                        :max="horizonStrengthRange.max"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -631,8 +631,8 @@
                     <UInputNumber
                         v-model="pidLevelTransition"
                         :step="1"
-                        :min="0"
-                        :max="255"
+                        :min="horizonTransitionRange.min"
+                        :max="horizonTransitionRange.max"
                         size="xs"
                         orientation="vertical"
                         class="w-full"
@@ -1906,6 +1906,16 @@ const antiGravityEnabled = computed({
 });
 
 const feedforwardRange = computed(() => inputRange(fcStore.config.apiVersion, "feedforward", { min: 0, max: 2000 }));
+const levelAngleStrengthRange = computed(() =>
+    inputRange(fcStore.config.apiVersion, "levelAngleStrength", { min: 0, max: 255 }),
+);
+const horizonStrengthRange = computed(() =>
+    inputRange(fcStore.config.apiVersion, "horizonStrength", { min: 0, max: 255 }),
+);
+const horizonTransitionRange = computed(() =>
+    inputRange(fcStore.config.apiVersion, "horizonTransition", { min: 0, max: 255 }),
+);
+const magPRange = computed(() => inputRange(fcStore.config.apiVersion, "pidGain", { min: 0, max: 255 }));
 const antiGravityGainRange = computed(() =>
     inputRange(fcStore.config.apiVersion, "antiGravityGain", { min: 0.1, max: 30 }, antiGravityGainScale.value),
 );

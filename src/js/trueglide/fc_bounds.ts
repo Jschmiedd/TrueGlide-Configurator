@@ -25,6 +25,11 @@ export const MSP_BOUNDS_1_49 = Object.freeze({
     virtualCurrentOffset: { min: 0, max: 16000 }, // lu non signé : un négatif deviendrait 16000
     gpsRescueGroundSpeed: { min: 200, max: 3000 }, // cm/s
     hoverThrottle: { min: 2, max: 1700 },
+    // MSP_SET_PID borne par MIN() / constrain(), pas par sbufRead*Constrained
+    levelAngleStrength: { min: 0, max: 200 }, // ANGLE_P_GAIN_MAX
+    horizonStrength: { min: 0, max: 100 }, // HORIZON_LEVEL_STRENGTH_MAX
+    horizonTransition: { min: 10, max: 200 }, // HORIZON_LIMIT_STICKS_MIN..MAX
+    pidGain: { min: 0, max: 250 }, // PID_GAIN_MAX (gain P du compas)
 } satisfies Record<string, Range>);
 
 export type BoundName = keyof typeof MSP_BOUNDS_1_49;
