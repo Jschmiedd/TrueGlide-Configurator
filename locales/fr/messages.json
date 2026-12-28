@@ -9737,6 +9737,12 @@
     "tfDocsNotFound": {
         "message": "Page introuvable."
     },
+    "tfConfirmTitle": {
+        "message": "Confirmation"
+    },
+    "tfConfirmYes": {
+        "message": "Continuer"
+    },
     "tfCameraTitle": {
         "message": "Caméra / charge utile (alimentation)"
     },
@@ -10066,6 +10072,12 @@
     },
     "tfOfflineBackupFailed": {
         "message": "Envoi arrêté avant toute écriture : la sauvegarde de la carte (diff all) n'a pas pu être lue ($1)."
+    },
+    "tfOfflineSendKept": {
+        "message": "$1 changement(s) restent préparés : la relecture ne les a pas confirmés. Vérifier la carte avant un nouvel envoi."
+    },
+    "tfOfflineSendKeptLost": {
+        "message": "$1 changement(s) restent préparés, mais la carte a perdu sa configuration : les renvoyer ne mettrait que ces changements par-dessus les réglages d'usine. D'abord coller la sauvegarde $2 dans le CLI, puis récolter la carte à nouveau."
     },
     "tfOfflineSendCut": {
         "message": "Liaison USB coupée pendant l'envoi : rien n'a été enregistré dans la mémoire de la carte. Si la batterie est restée branchée, les changements déjà envoyés restent actifs jusqu'au prochain redémarrage : débranchez la batterie et l'USB avant de voler, puis vérifiez avec diff all. Sauvegarde : $1."

@@ -125,6 +125,7 @@
 </template>
 
 <script lang="ts">
+import { askConfirm, tellUser } from "@/js/trueglide/ask";
 import { defineComponent, computed, ref, type PropType } from "vue";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import { useConnectionStore } from "../../stores/connection";
@@ -273,7 +274,7 @@ export default defineComponent({
                     // TrueGlide (28/12/2026) : changements préparés de la carte du même drone, pas encore envoyés : ils
                     // seraient perdus
                     const pending = pendingReplacedBy(rec);
-                    if (pending && !globalThis.confirm?.(i18n.getMessage("tfOfflineOpenDiscard", [pending]))) {
+                    if (pending && !(await askConfirm(i18n.getMessage("tfOfflineOpenDiscard", [pending])))) {
                         return;
                     }
                     addBoard(rec);
@@ -282,7 +283,7 @@ export default defineComponent({
                     boardChanged();
                     selectAndConnect(OFFLINE_PATH);
                 } catch (e) {
-                    globalThis.alert?.(`${i18n.getMessage("tfOfflineOpenFailed")} ${(e as Error).message}`);
+                    void tellUser(`${i18n.getMessage("tfOfflineOpenFailed")} ${(e as Error).message}`);
                 }
             };
             input.click();

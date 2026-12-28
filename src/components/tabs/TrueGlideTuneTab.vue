@@ -227,6 +227,7 @@
 </template>
 
 <script setup>
+import { askConfirm, tellUser } from "@/js/trueglide/ask";
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import i18next from "i18next";
 import BaseTab from "./BaseTab.vue";
@@ -461,7 +462,7 @@ async function appliquer(commandes, sansManquants = false) {
     // comme Studio : le pilote relit la liste avant l'écriture et la sauvegarde (une seule fois)
     if (
         !sansManquants &&
-        !globalThis.confirm(i18n.getMessage("tftuneApplyConfirm", [commandes.length, commandes.join("\n")]))
+        !(await askConfirm(i18n.getMessage("tftuneApplyConfirm", [commandes.length, commandes.join("\n")])))
     ) {
         return;
     }
@@ -487,7 +488,7 @@ async function appliquer(commandes, sansManquants = false) {
         }
         gui_log(i18n.getMessage("tfStudioBackupSaved", [sauvegarde.file]));
         const risque = riskyChanges(commandes, sauvegarde.lines);
-        if (risque.length && !globalThis.confirm(riskyQuestion(risque, (k, a) => i18n.getMessage(k, a)))) {
+        if (risque.length && !(await askConfirm(riskyQuestion(risque, (k, a) => i18n.getMessage(k, a))))) {
             occupe.value = false;
             return;
         }
@@ -509,13 +510,15 @@ async function appliquer(commandes, sansManquants = false) {
     const enregistre = await saveAndVerify(sauvegarde.lines, { commands: commandes, file: sauvegarde.file });
     if (!enregistre.ok) {
         gui_log(`${i18n.getMessage("tftuneApplyError")} ${String(enregistre.error?.message ?? enregistre.error)}`);
+        // TrueGlide (28/12/2026) : enregistrement non confirmé : redémarrage sans enregistrer (rien ne reste en mémoire vive)
+        await discardAndReconnect();
         return;
     }
     gui_log(i18n.getMessage("tftuneApplied"));
     const verification = verificationMessage(enregistre, sauvegarde.file, (k, a) => i18n.getMessage(k, a));
     gui_log(verification);
     if (enregistre.lost || enregistre.mismatches?.length) {
-        globalThis.alert?.(verification);
+        void tellUser(verification);
     }
 }
 

@@ -35,15 +35,21 @@ function harvested() {
     return d ? Object.keys(d.msp).length + Object.keys(d.unsupported).length + Object.keys(d.cli).length : 0;
 }
 
-// TrueGlide (28/12/2026) : réponse de « diff all » ou « dump all » inutilisable (vide, erreur de la carte, aucune
-// ligne « set ») : texte du problème, sinon null. Avant, une telle réponse était gardée comme la vraie carte.
+// TrueGlide (28/12/2026) : réponse de « diff all » ou « dump all » inutilisable (vide, erreur de la carte, sans les
+// lignes attendues) : texte du problème, sinon null. Avant, une telle réponse était gardée comme la vraie carte.
 export function cliHarvestProblem(command, lines) {
     const all = (lines ?? []).map((l) => String(l).trim());
     const error = all.find((l) => /^###ERROR/i.test(l));
     if (error) {
         return `« ${command} » refusé par la carte : ${error}`;
     }
-    if (!all.some((l) => /^set\s+\w+\s*=/i.test(l))) {
+    // « diff all » d'une carte aux réglages d'usine n'a aucun « set » : sa fin (« batch end ») ou son en-tête suffit ;
+    // « dump all » a toujours des « set »
+    const complete =
+        command === "diff all"
+            ? all.some((l) => /^(set\s+\w+\s*=|batch end$|# version\b|board_name\s)/i.test(l))
+            : all.some((l) => /^set\s+\w+\s*=/i.test(l));
+    if (!complete) {
         return `« ${command} » : réponse vide ou incomplète de la carte`;
     }
     return null;

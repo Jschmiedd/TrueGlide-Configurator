@@ -25,6 +25,7 @@ import CopyProfileDialog from "./CopyProfileDialog.vue";
 import ReportProblemsDialog from "./ReportProblemsDialog.vue";
 import InteractiveDialog from "./InteractiveDialog.vue";
 import BoardAlignmentWizardDialog from "./BoardAlignmentWizardDialog.vue";
+import TrueGlideConfirmDialog from "./TrueGlideConfirmDialog.vue";
 
 const dialogStore = useDialogStore();
 interface DialogExposed {
@@ -48,6 +49,7 @@ const dialogComponents = {
     ReportProblemsDialog,
     InteractiveDialog,
     BoardAlignmentWizardDialog,
+    TrueGlideConfirmDialog,
 } satisfies Record<DialogType, Component>;
 
 watch(

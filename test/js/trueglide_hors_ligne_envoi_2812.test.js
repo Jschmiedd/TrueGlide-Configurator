@@ -123,8 +123,10 @@ describe("envoi des changements préparés", () => {
     it("6 : configuration perdue à la relecture : les changements préparés sont gardés", async () => {
         board = makeBoard([{ cli: "set p_roll = 50" }]);
         saveAndVerify.mockResolvedValue({ ok: true, verified: true, lost: true, after: [] });
-        await sendNow();
+        const r = await sendNow();
         expect(saveBoard.mock.calls[0][0].writes).toEqual([{ cli: "set p_roll = 50" }]);
+        // le résultat dit combien restent préparés (l'écran le dit au pilote)
+        expect(r.kept).toBe(1);
     });
 
     it("6 : relecture sans écart : les changements préparés sont effacés (déjà en place)", async () => {
@@ -147,6 +149,13 @@ describe("envoi des changements préparés", () => {
         const r = await sendNow();
         expect(r).toMatchObject({ ok: false, reason: "interdit" });
         expect(backupBeforeWrite).not.toHaveBeenCalled();
+        expect(cliSend).not.toHaveBeenCalled();
+    });
+
+    it("3 : « set nom valeur » sans « = » : refusé à l'envoi, rien n'est envoyé", async () => {
+        board = makeBoard([{ cli: "set p_roll 50" }]);
+        const r = await sendNow();
+        expect(r).toMatchObject({ ok: false, reason: "interdit" });
         expect(cliSend).not.toHaveBeenCalled();
     });
 

@@ -9768,6 +9768,12 @@
     "tfDocsNotFound": {
         "message": "Page not found."
     },
+    "tfConfirmTitle": {
+        "message": "Confirm"
+    },
+    "tfConfirmYes": {
+        "message": "Continue"
+    },
     "tfCameraTitle": {
         "message": "Camera / payload (power)"
     },
@@ -10097,6 +10103,12 @@
     },
     "tfOfflineBackupFailed": {
         "message": "Sending stopped before any write: the board backup (diff all) could not be read ($1)."
+    },
+    "tfOfflineSendKept": {
+        "message": "$1 change(s) stay prepared: the read-back did not confirm them. Check the board before sending again."
+    },
+    "tfOfflineSendKeptLost": {
+        "message": "$1 change(s) stay prepared, but the board lost its configuration: sending them again would only put these changes on top of factory settings. First paste the backup $2 into the CLI, then harvest the board again."
     },
     "tfOfflineSendCut": {
         "message": "USB link cut during sending: nothing was saved in the board memory. If the battery stayed connected, the changes already sent stay active until the next restart: unplug the battery and USB before flying, then check with diff all. Backup: $1."

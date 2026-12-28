@@ -1,0 +1,101 @@
+// TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
+// Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
+// TrueGlide : questions dans l'application à la place de confirm() (audit du protocole hors ligne, 28/12/2026).
+import { beforeEach, describe, expect, it } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { useDialogStore } from "../../src/stores/dialog";
+import { askConfirm, tellUser } from "../../src/js/trueglide/ask";
+
+describe("askConfirm", () => {
+    beforeEach(() => setActivePinia(createPinia()));
+
+    it("ouvre la fenêtre du logiciel avec le texte ; « oui » seulement par le bouton d'accord", async () => {
+        const answer = askConfirm("Envoyer 2 changements ?");
+        await Promise.resolve();
+        const store = useDialogStore();
+        expect(store.activeDialog?.type).toBe("TrueGlideConfirmDialog");
+        expect(store.activeDialog?.props.text).toBe("Envoyer 2 changements ?");
+        store.activeDialog.listeners.yes();
+        expect(await answer).toBe(true);
+        expect(store.activeDialog).toBeNull();
+    });
+
+    it("Annuler, Échap ou clic à côté (événement « no ») : false", async () => {
+        const answer = askConfirm("Envoyer ?");
+        await Promise.resolve();
+        useDialogStore().activeDialog.listeners.no();
+        expect(await answer).toBe(false);
+    });
+
+    it("deux questions : la 2e attend la réponse à la 1re", async () => {
+        const first = askConfirm("A ?");
+        const second = askConfirm("B ?");
+        await Promise.resolve();
+        const store = useDialogStore();
+        expect(store.activeDialog.props.text).toBe("A ?");
+        store.activeDialog.listeners.no();
+        expect(await first).toBe(false);
+        await new Promise((r) => setTimeout(r, 0));
+        expect(store.activeDialog.props.text).toBe("B ?");
+        store.activeDialog.listeners.yes();
+        expect(await second).toBe(true);
+    });
+
+    it("message seul : un bouton, fenêtre fermée ensuite", async () => {
+        const done = tellUser("Relecture : 1 écart");
+        await Promise.resolve();
+        const store = useDialogStore();
+        expect(store.activeDialog.props.info).toBe(true);
+        store.activeDialog.listeners.yes();
+        await done;
+        expect(store.activeDialog).toBeNull();
+    });
+});
+
+describe("TrueGlideConfirmDialog", () => {
+    async function open(props) {
+        const { mount } = await import("@vue/test-utils");
+        const { nextTick } = await import("vue");
+        const { default: Dialog } = await import("../../src/components/dialogs/TrueGlideConfirmDialog.vue");
+        const wrapper = mount(Dialog, {
+            props,
+            attachTo: document.body,
+            global: { mocks: { $t: (k) => k } },
+        });
+        wrapper.vm.show();
+        for (let i = 0; i < 5; i++) {
+            await nextTick();
+            await new Promise((r) => setTimeout(r, 0));
+        }
+        return wrapper;
+    }
+    const buttons = () => [...document.body.querySelectorAll("button")];
+
+    it("texte affiché tel quel (pas de HTML), « Annuler » a le focus", async () => {
+        const w = await open({ text: "<b>set p_roll = 50</b>" });
+        expect(document.body.textContent).toContain("<b>set p_roll = 50</b>");
+        expect(document.body.querySelector("b")).toBeNull();
+        expect(document.activeElement?.textContent?.trim()).toBe("cancel");
+        w.unmount();
+    });
+
+    it("Échap : « no », jamais « yes »", async () => {
+        const w = await open({ text: "Envoyer ?" });
+        document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        for (let i = 0; i < 3; i++) {
+            await new Promise((r) => setTimeout(r, 0));
+        }
+        expect(w.emitted("no")).toBeTruthy();
+        expect(w.emitted("yes")).toBeFalsy();
+        w.unmount();
+    });
+
+    it("bouton d'accord : « yes »", async () => {
+        const w = await open({ text: "Envoyer ?" });
+        buttons()
+            .find((b) => b.textContent.trim() === "tfConfirmYes")
+            .click();
+        expect(w.emitted("yes")).toBeTruthy();
+        w.unmount();
+    });
+});

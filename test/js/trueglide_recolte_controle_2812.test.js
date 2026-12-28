@@ -1,0 +1,80 @@
+// TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
+// Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
+// TrueGlide : la récolte s'arrête, sans rien garder, si un onglet ou le CLI n'a pas répondu (28/12/2026).
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { useNavigationStore } from "../../src/stores/navigation";
+import { useFlightControllerStore } from "../../src/stores/fc";
+// importés avant le premier test : à l'import, certains modules choisissent leur propre Pinia
+import { harvest } from "../../src/js/trueglide/offline/harvest.js";
+import { offlineState } from "../../src/js/trueglide/offline/harvest_state.js";
+
+const cliReplies = {};
+const addBoard = vi.fn();
+let opens = true;
+
+vi.mock("../../src/composables/useMspCliSession", () => ({
+    send: vi.fn(async (c) => cliReplies[c] ?? []),
+    isMspCliSupported: () => true,
+    MIN_FC_VERSION_FOR_MSP_CLI: "4.5.4",
+}));
+vi.mock("../../src/js/serial", () => ({ serial: { recorder: { data: { msp: {}, unsupported: {}, cli: {} } } } }));
+vi.mock("../../src/js/tab_switch", () => ({
+    switchTab: (tab) => {
+        if (opens) {
+            useNavigationStore().activeTab = tab;
+        }
+        return opens;
+    },
+}));
+vi.mock("../../src/components/sidebar/sidebar_items", () => ({
+    sidebarItems: [{ tab: "ports", mode: "connected", i18n: "tabPorts" }],
+}));
+vi.mock("../../src/js/trueglide/offline/store.js", async (orig) => ({
+    ...(await orig()),
+    addBoard: (...a) => addBoard(...a),
+}));
+
+async function run() {
+    const done = harvest();
+    await vi.advanceTimersByTimeAsync(15000);
+    return { result: await done, error: offlineState.error };
+}
+
+describe("récolte contrôlée", () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        setActivePinia(createPinia());
+        // profils inconnus : pas de lecture des autres profils (MSP), hors du sujet de ce test
+        Object.assign(useFlightControllerStore().config, { apiVersion: "1.49.0", profile: null });
+        useNavigationStore().allowedTabs = ["ports"];
+        useNavigationStore().activeTab = "setup";
+        opens = true;
+        cliReplies["diff all"] = ["# version", "board_name X", "batch end"];
+        cliReplies["dump all"] = ["set p_roll = 45"];
+        addBoard.mockClear();
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it("onglet qui ne s'ouvre pas : arrêt, rien n'est gardé", async () => {
+        opens = false;
+        const { result, error } = await run();
+        expect(result).toBeNull();
+        expect(error).toMatch(/ports.*ouvert/);
+        expect(addBoard).not.toHaveBeenCalled();
+    });
+
+    it("« dump all » en erreur : arrêt, rien n'est gardé", async () => {
+        cliReplies["dump all"] = ["###ERROR IN dump: busy###"];
+        const { result, error } = await run();
+        expect(result).toBeNull();
+        expect(error).toMatch(/dump all/);
+        expect(addBoard).not.toHaveBeenCalled();
+    });
+
+    it("tout a répondu : la récolte est gardée", async () => {
+        const { error } = await run();
+        expect(error).toBe("");
+        expect(addBoard).toHaveBeenCalledTimes(1);
+    });
+});

@@ -206,13 +206,21 @@ export class OfflineBoard {
         // c'est une lecture : réponse récoltée, plus bas.
         if (m.code === this.codes.names?.MSP2_CLI_SETTING) {
             const text = new TextDecoder().decode(Uint8Array.from(m.payload ?? [])).trim();
-            const set = text.match(/^(\w+)\s*=\s*(.+)$/);
+            const set = text.match(/^(\w+)\s*=\s*(.*)$/);
             if (set) {
+                const value = set[2].trim();
                 const before = this.rec.writes.length;
-                this.cli(`set ${set[1]} = ${set[2].trim()}`);
+                // valeur vide : refusée par le CLI hors ligne, comme « set nom = »
+                this.cli(`set ${set[1]} = ${value}`);
                 const kept = this.rec.writes.length > before;
-                const echo = new TextEncoder().encode(`${set[1]} = ${set[2].trim()}`);
+                const echo = new TextEncoder().encode(`${set[1]} = ${value}`);
                 return { reply: encodeResponse(m.version, m.code, kept ? echo : new Uint8Array(0), !kept) };
+            }
+            // lecture d'un réglage déjà changé hors ligne : la valeur gardée pour l'envoi, pas celle de la récolte
+            const kept = /^\w+$/.test(text) ? keptSetValue(this.rec, text) : null;
+            if (kept !== null) {
+                const echo = new TextEncoder().encode(`${text} = ${kept}`);
+                return { reply: encodeResponse(m.version, m.code, echo) };
             }
         }
         if (this.codes.refused?.has(m.code)) {
@@ -332,6 +340,10 @@ export class OfflineBoard {
         if (name !== null && !known.has(name)) {
             return [`# ${c} : réglage inconnu de cette carte, refusé (rien n'est gardé pour l'envoi)`];
         }
+        // « set nom valeur » sans « = » : la vraie carte le refuserait (nom invalide) ; rien n'est gardé
+        if (/^set\s/i.test(c) && !/^set\s+\w+\s*=/i.test(c)) {
+            return [`# ${c} : il manque « = » (set nom = valeur), refusé (rien n'est gardé pour l'envoi)`];
+        }
         const set = c.match(/^set\s+(\w+)\s*=/i);
         // TrueGlide (15/12/2026, essai TG-2612-L4) : « set nom = » sans valeur, ou valeur hors de la liste ou de la plage
         // que la carte a donnée (« Allowed values » / « Allowed range » récoltés) : refusé comme sur la vraie carte, rien
@@ -347,6 +359,19 @@ export class OfflineBoard {
         }
         return [`# ${c}`];
     }
+}
+
+// Dernière valeur gardée pour l'envoi par « set nom = valeur » (nom sans tenir compte des majuscules), ou null.
+export function keptSetValue(rec, name) {
+    const wanted = String(name).toLowerCase();
+    let value = null;
+    for (const w of rec?.writes ?? []) {
+        const m = String(w.cli ?? "").match(/^set\s+(\w+)\s*=\s*(.*)$/i);
+        if (m && m[1].toLowerCase() === wanted) {
+            value = m[2].trim();
+        }
+    }
+    return value;
 }
 
 // Valeur d'un « set » : vide, ou hors de ce que la carte a annoncé pour ce réglage (« Allowed values: A, B » ou

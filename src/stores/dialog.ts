@@ -36,7 +36,8 @@ export type DialogType =
     | "CopyProfileDialog"
     | "ReportProblemsDialog"
     | "InteractiveDialog"
-    | "BoardAlignmentWizardDialog";
+    | "BoardAlignmentWizardDialog"
+    | "TrueGlideConfirmDialog";
 
 export type DialogProps = Record<string, unknown>;
 

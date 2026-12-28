@@ -488,7 +488,7 @@ export const TAB_WRITE_SETTINGS = {
     MSP_SET_RX_MAP: /^map\s/i,
     MSP_SET_RXFAIL_CONFIG: /^rxfail\s/i,
     MSP_SET_ADVANCED_CONFIG:
-        /^set\s+(motor_pwm_protocol|motor_pwm_rate|motor_pwm_inversion|pid_process_denom|dshot_idle_value|motor_idle|dshot_bidir|use_unsynced_pwm)\s*=/i,
+        /^set\s+(motor_pwm_protocol|motor_pwm_rate|motor_pwm_inversion|pid_process_denom|dshot_idle_value|motor_idle|dshot_bidir|use_unsynced_pwm|gyro_to_use|debug_mode)\s*=/i,
     MSP_SET_SENSOR_ALIGNMENT: /^set\s+(gyro_\w*align\w*|acc_align\w*|align_mag|mag_align_\w+)\s*=/i,
     MSP_SET_PID_ADVANCED:
         /^set\s+(feedforward_\w+|iterm_\w+|anti_gravity_\w+|d_max_\w+|throttle_boost\w*|acro_trainer_\w+|angle_limit|horizon_\w+|tpa_\w+|vbat_sag_compensation|thrust_linear|motor_output_limit|auto_profile_cell_count|dyn_idle_\w+|launch_\w+|pidsum_limit\w*|yaw_lowpass_hz)\s*=/i,
@@ -496,19 +496,37 @@ export const TAB_WRITE_SETTINGS = {
     MSP_SET_CF_SERIAL_CONFIG: /^serial\s|^set\s+\w+_uart\s*=/i,
     MSP2_COMMON_SET_SERIAL_CONFIG: /^serial\s|^set\s+\w+_uart\s*=/i,
     MSP_SET_RX_CONFIG:
-        /^set\s+(serialrx_\w+|rx_spi_\w+|rx_min_usec|rx_max_usec|rc_smoothing\w*|airmode_start_throttle_percent|rssi_channel|fpv_mix_degrees)\s*=/i,
+        /^set\s+(serialrx_\w+|rx_spi_\w+|rx_min_usec|rx_max_usec|rc_smoothing\w*|airmode_start_throttle_percent|rssi_channel|fpv_mix_degrees|mid_rc|spektrum_sat_bind)\s*=/i,
 };
 const TAB_BEFORE_MAX_LINES = 6;
 
-// Valeur d'avant d'une écriture d'onglet à risque : ses lignes dans la sauvegarde (diff all), ou null (valeurs par défaut).
-export function tabWriteBefore(name, backupLines) {
+// Valeur d'avant d'une écriture d'onglet à risque : ses lignes dans la sauvegarde (diff all). Aucune ligne trouvée :
+// « onglet » (« comparer avec la sauvegarde »), jamais « valeur par défaut » : la liste des réglages d'un onglet peut
+// être incomplète. Avec profile (profil PID de l'écriture), les lignes des autres profils PID sont laissées de côté.
+export function tabWriteBefore(name, backupLines, profile = null) {
     const rule = TAB_WRITE_SETTINGS[name];
     if (!rule) {
         return "onglet";
     }
-    const lines = (backupLines ?? []).map((l) => String(l).trim()).filter((l) => rule.test(l));
+    let section = null;
+    const lines = [];
+    for (const raw of backupLines ?? []) {
+        const l = String(raw).trim();
+        const p = l.match(/^profile\s+(\d+)$/i);
+        if (p) {
+            section = Number(p[1]);
+            continue;
+        }
+        if (/^(rateprofile|battery_profile)\s+\d+$/i.test(l)) {
+            section = null;
+            continue;
+        }
+        if (rule.test(l) && (profile === null || section === null || section === profile)) {
+            lines.push(l);
+        }
+    }
     if (!lines.length) {
-        return null;
+        return "onglet";
     }
     const shown = lines.slice(0, TAB_BEFORE_MAX_LINES).join(" ; ");
     return lines.length > TAB_BEFORE_MAX_LINES ? `${shown} ; …` : shown;

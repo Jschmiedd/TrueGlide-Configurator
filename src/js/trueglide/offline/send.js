@@ -82,9 +82,12 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
         return { ok: false, reason: "interdit", write: unknown };
     }
     // TrueGlide (28/12/2026) : valeurs contrôlées à nouveau à l'envoi (fichier carte modifié, logiciel plus ancien) :
-    // « set nom » sans « = », valeur vide, ou hors de la liste ou de la plage données par la carte
+    // « set » sans « = » (« set nom », « set nom valeur »), valeur vide, ou hors de la liste ou de la plage données par la carte
     const badValue = writes.find(
-        (w) => w.cli !== undefined && (/^set\s+\w+\s*$/i.test(w.cli.trim()) || invalidSetValue(rec, w.cli) !== null),
+        (w) =>
+            w.cli !== undefined &&
+            ((/^set\s/i.test(w.cli.trim()) && !/^set\s+\w+\s*=/i.test(w.cli.trim())) ||
+                invalidSetValue(rec, w.cli) !== null),
     );
     if (badValue) {
         return { ok: false, reason: "interdit", write: badValue };
@@ -141,7 +144,8 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
             .filter((w) => w.cli === undefined && riskyCodes.has(Number(w.code)))
             .map((w) => {
                 const name = Object.keys(MSPCodes).find((k) => MSPCodes[k] === Number(w.code));
-                return { command: name ?? `MSP ${w.code}`, before: tabWriteBefore(name, backup.lines) };
+                const profile = profileOf[writes.indexOf(w)];
+                return { command: name ?? `MSP ${w.code}`, before: tabWriteBefore(name, backup.lines, profile) };
             }),
         // PID changés fortement depuis l'onglet PID (audit du 07/11/2026)
         ...writes.flatMap((w, i) =>
@@ -200,7 +204,8 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
         };
         saveBoard(rec);
         boardChanged();
-        return sentResult(writes.length, saved, backup.file);
+        // kept : changements encore préparés, dit à l'écran (l'envoi a eu lieu, mais rien n'est confirmé)
+        return { ...sentResult(writes.length, saved, backup.file), kept: writes.length };
     }
     rec.writes = [];
     rec.notReread = [];

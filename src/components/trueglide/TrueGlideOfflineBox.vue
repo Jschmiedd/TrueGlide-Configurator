@@ -75,7 +75,9 @@
 </template>
 
 <script setup>
+import { askConfirm, tellUser } from "@/js/trueglide/ask";
 import {
+    backupBeforeWrite,
     downloadKeptBackup,
     keptBackups,
     riskyQuestion,
@@ -196,13 +198,13 @@ async function start() {
     // la récolte remplace la carte hors ligne de ce drone (même numéro unique), sinon prend une place libre
     const place = placeFor(boardIdentity(fcStore.config).uid);
     if (place < 0) {
-        globalThis.alert(msg("tfOfflineFull", [MAX_BOARDS]));
+        await tellUser(msg("tfOfflineFull", [MAX_BOARDS]));
         return;
     }
     const replaced = boards.value.find((b) => b.index === place)?.rec;
     const pending = pendingOf(replaced);
     // changements préparés pas encore envoyés : ils seraient perdus
-    if (pending && !globalThis.confirm(msg("tfOfflineHarvestDiscard", [pending]))) {
+    if (pending && !(await askConfirm(msg("tfOfflineHarvestDiscard", [pending])))) {
         return;
     }
     const { harvest } = await import("@/js/trueglide/offline/harvest.js");
@@ -234,22 +236,34 @@ function sendQuestion() {
 }
 
 async function sendNow() {
-    if (!globalThis.confirm(sendQuestion())) {
-        return;
-    }
     state.sending = true;
     state.sent = "";
     state.sentReread = false;
+    // TrueGlide (28/12/2026, audit du protocole hors ligne) : sauvegarde de la vraie carte lue et contrôlée AVANT la
+    // première question (comme pour les ESC) ; illisible ou vide : arrêt, aucune question, rien n'est écrit.
+    const backup = await backupBeforeWrite(board.value?.carte?.drone || board.value?.carte?.nom);
+    if (!backup.ok) {
+        state.sending = false;
+        state.sent = msg("tfOfflineBackupFailed", [backup.reason]);
+        state.version++;
+        return;
+    }
+    if (!(await askConfirm(sendQuestion()))) {
+        state.sending = false;
+        state.sent = msg("tfOfflineSendCancelledBackup", [backup.file]);
+        state.version++;
+        return;
+    }
     const { sendPrepared } = await import("@/js/trueglide/offline/send.js");
-    let r = await sendPrepared();
-    const options = {};
+    const options = { backup };
+    let r = await sendPrepared(options);
     // la vraie carte a changé depuis la récolte (ou depuis le dernier envoi) : le pilote décide
     if (!r.ok && (r.reason === "changee" || r.reason === "inconnue")) {
         const question =
             r.reason === "changee"
                 ? msg("tfOfflineBoardChanged", [r.count, r.lignes.join("\n"), r.file])
                 : msg("tfOfflineBoardUnknown", [r.file]);
-        if (globalThis.confirm(question)) {
+        if (await askConfirm(question)) {
             Object.assign(options, { force: true, backup: r.backup });
             r = await sendPrepared(options);
         } else {
@@ -258,7 +272,7 @@ async function sendNow() {
     }
     // changements à risque : confirmation à part, ligne par ligne, avec la valeur d'avant
     if (!r.ok && r.reason === "risque") {
-        if (globalThis.confirm(riskyQuestion(r.risky, msg))) {
+        if (await askConfirm(riskyQuestion(r.risky, msg))) {
             Object.assign(options, { risksOk: true, backup: r.backup });
             r = await sendPrepared(options);
         } else {
@@ -269,6 +283,9 @@ async function sendNow() {
     state.sentOk = r.ok && !r.lost && !r.mismatches?.length;
     if (r.ok) {
         state.sent = `${msg("tfOfflineSent", [r.count])} ${verificationMessage(r, r.file, msg)}`;
+        if (r.kept) {
+            state.sent += ` ${msg(r.lost ? "tfOfflineSendKeptLost" : "tfOfflineSendKept", [r.kept, r.file])}`;
+        }
     } else if (r.reason === "annule") {
         state.sent = msg("tfOfflineSendCancelledBackup", [r.file]);
     } else if (r.reason === "sauvegarde") {
@@ -287,12 +304,12 @@ async function sendNow() {
     state.version++;
 }
 
-function remove(b) {
+async function remove(b) {
     const pending = pendingOf(b.rec);
     const text = pending
         ? msg("tfOfflineRemoveConfirmPending", [boardLabel(b.rec), pending])
         : msg("tfOfflineRemoveConfirm", [boardLabel(b.rec)]);
-    if (!globalThis.confirm(text)) {
+    if (!(await askConfirm(text))) {
         return;
     }
     removeBoard(b.index);

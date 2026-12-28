@@ -24,6 +24,7 @@
 </template>
 
 <script setup>
+import { askConfirm, tellUser } from "@/js/trueglide/ask";
 import { forbiddenCommands } from "@/js/trueglide/cli_safety.js";
 import {
     backupBeforeWrite,
@@ -120,7 +121,7 @@ async function sendCommands(id, texte) {
     // contre-audit N4 : la liste complète des commandes, pas seulement leur nombre
     if (
         !commands.length ||
-        !globalThis.confirm(i18n.getMessage("tfStudioSendConfirmList", [commands.length, commands.join("\n")]))
+        !(await askConfirm(i18n.getMessage("tfStudioSendConfirmList", [commands.length, commands.join("\n")])))
     ) {
         post(resultMessage(id, false, i18n.getMessage("tfStudioSendCancelled")));
         return;
@@ -136,7 +137,7 @@ async function sendCommands(id, texte) {
         gui_log(i18n.getMessage("tfStudioBackupSaved", [backup.file]));
         // changements à risque : confirmation à part, avec la valeur d'avant (lue dans la sauvegarde)
         const risky = riskyChanges(commands, backup.lines);
-        if (risky.length && !globalThis.confirm(riskyQuestion(risky, (k, a) => i18n.getMessage(k, a)))) {
+        if (risky.length && !(await askConfirm(riskyQuestion(risky, (k, a) => i18n.getMessage(k, a))))) {
             post(resultMessage(id, false, i18n.getMessage("tfStudioSendCancelled")));
             return;
         }
@@ -164,11 +165,14 @@ async function sendCommands(id, texte) {
         const saved = await saveAndVerify(backup.lines, { commands, file: backup.file });
         if (!saved.ok) {
             gui_log(`${i18n.getMessage("tfStudioReadFailed")} ${saved.error?.message ?? saved.error}`);
+            // TrueGlide (28/12/2026) : enregistrement non confirmé : redémarrage sans enregistrer (rien ne reste en mémoire vive)
+            const { reinitializeConnection } = await import("@/js/serial_backend");
+            reinitializeConnection();
         } else {
             const result = verificationMessage(saved, backup.file, (k, a) => i18n.getMessage(k, a));
             gui_log(result);
             if (saved.lost || saved.mismatches?.length) {
-                globalThis.alert?.(result);
+                void tellUser(result);
             }
         }
     } finally {

@@ -59,6 +59,13 @@ describe("3 : « set nom » sans « = » est une lecture, pas un changement pré
         expect(board.cli("set motor_poles")).not.toEqual(["# set motor_poles"]);
         expect(rec.writes).toEqual([]);
     });
+    it("« set nom valeur » sans « = » : refusé hors ligne, rien n'est gardé", async () => {
+        const { OfflineBoard, writeCodes } = await import("../../src/js/trueglide/offline/board.js");
+        const rec = { carte: {}, msp: {}, unsupported: {}, cli: { "dump all": ["set p_roll = 45"] }, writes: [] };
+        const board = new OfflineBoard(rec, writeCodes(MSPCodes));
+        expect(board.cli("set p_roll 50").join(" ")).toMatch(/=.*refusé/);
+        expect(rec.writes).toEqual([]);
+    });
 });
 
 describe("4 : réglage écrit par son nom (MSP2_CLI_SETTING, onglet DroneCAN) hors ligne", () => {
@@ -90,6 +97,18 @@ describe("4 : réglage écrit par son nom (MSP2_CLI_SETTING, onglet DroneCAN) ho
         expect(new TextDecoder().decode(answer.payload)).toBe("dronecan_node_id = 5");
         expect(rec.writes).toEqual([{ cli: "set dronecan_node_id = 5" }]);
     });
+    it("valeur vide : refusée, rien n'est gardé", async () => {
+        const { rec, write } = await setup();
+        expect(write("dronecan_node_id = ").error).toBeTruthy();
+        expect(rec.writes).toEqual([]);
+    });
+    it("relue après l'écriture : la valeur gardée, pas celle de la récolte", async () => {
+        const { write } = await setup();
+        write("dronecan_node_id = 5");
+        const answer = write("dronecan_node_id");
+        expect(answer.error).toBeFalsy();
+        expect(new TextDecoder().decode(answer.payload)).toBe("dronecan_node_id = 5");
+    });
     it("réglage inconnu de la carte : refusé, rien n'est gardé", async () => {
         const { rec, write } = await setup();
         expect(write("nom_inconnu = 5").error).toBeTruthy();
@@ -120,9 +139,21 @@ describe("5 : valeur d'avant pour un changement à risque fait dans un onglet", 
         );
         expect(tabWriteBefore("MSP_SET_RX_CONFIG", backup)).toBe("set serialrx_provider = CRSF");
     });
-    it("rien dans la sauvegarde pour cet onglet : valeurs par défaut (null)", async () => {
+    it("rien trouvé dans la sauvegarde : « comparer avec la sauvegarde », jamais « valeur par défaut »", async () => {
         const { tabWriteBefore } = await import("../../src/js/trueglide/write_guard.js");
-        expect(tabWriteBefore("MSP_SET_ACC_TRIM", ["set motor_poles = 14"])).toBeNull();
+        expect(tabWriteBefore("MSP_SET_ACC_TRIM", ["set motor_poles = 14"])).toBe("onglet");
+    });
+    it("réglage d'un profil PID : seulement les lignes de ce profil", async () => {
+        const { tabWriteBefore } = await import("../../src/js/trueglide/write_guard.js");
+        const backup = [
+            "profile 0",
+            "set feedforward_jitter_factor = 7",
+            "profile 1",
+            "set feedforward_jitter_factor = 9",
+            "rateprofile 0",
+        ];
+        expect(tabWriteBefore("MSP_SET_PID_ADVANCED", backup, 1)).toBe("set feedforward_jitter_factor = 9");
+        expect(tabWriteBefore("MSP_SET_PID_ADVANCED", backup, 0)).toBe("set feedforward_jitter_factor = 7");
     });
     it("chaque code à risque a sa règle", async () => {
         const { RISKY_MSP_NAMES, TAB_WRITE_SETTINGS } = await import("../../src/js/trueglide/write_guard.js");
@@ -140,6 +171,8 @@ describe("1 : récolte arrêtée si un onglet ou le CLI n'a pas répondu", () =>
         expect(cliHarvestProblem("dump all", ["# dump all", "board_name FOXEERF722V4"])).toMatch(/vide/);
         expect(cliHarvestProblem("diff all", ["set p_roll = 45", "###ERROR IN diff: busy###"])).toMatch(/ERROR/);
         expect(cliHarvestProblem("diff all", ["# diff all", "set p_roll = 45"])).toBeNull();
+        // carte aux réglages d'usine : « diff all » sans aucun « set », mais complet
+        expect(cliHarvestProblem("diff all", ["# version", "board_name FOXEERF722V4", "batch end"])).toBeNull();
     });
     it("onglet pas ouvert ou pas calmé au bout du temps : refusé", async () => {
         const { tabHarvestProblem } = await import("../../src/js/trueglide/offline/harvest.js");
