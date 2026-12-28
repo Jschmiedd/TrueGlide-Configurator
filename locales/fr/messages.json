@@ -9737,6 +9737,9 @@
     "tfDocsNotFound": {
         "message": "Page introuvable."
     },
+    "tfCliReadOnlyTooNew": {
+        "message": "« $1 » : non envoyée. Le firmware de cette carte est plus récent que ce logiciel : lecture seule (CLI compris)."
+    },
     "tfConfirmTitle": {
         "message": "Confirmation"
     },

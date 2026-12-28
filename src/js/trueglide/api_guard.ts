@@ -142,6 +142,17 @@ export function isBlockedWriteName(name: string): boolean {
     return (WRITE_NAME.test(name) || EXTRA_WRITE_NAMES.includes(name)) && !ALWAYS_ALLOWED.includes(name);
 }
 
+// TrueGlide (28/12/2026, audit du protocole hors ligne) : sur une carte trop récente, le CLI aussi est en lecture
+// seule (avant : seul MSP était gardé, le CLI écrivait encore). Permis : lectures et listes, commentaires, « exit »
+// (redémarrage sans enregistrer), « bl » et « dfu » (pour flasher un autre firmware).
+const CLI_READ_ONLY =
+    /^(|#.*|(get|diff|dump|help)(\s.*)?|status|version|tasks|exit|bl(\s+rom)?|dfu|(resource|serial|feature|aux|map|rxfail|rxrange|adjrange|dma|timer|mixer|beeper|vtxtable|profile|rateprofile|battery_profile)\s*(show|list)?)$/i;
+
+/** true si cette ligne du CLI écrit (ou peut écrire) dans la carte. */
+export function cliWriteRefused(line: string): boolean {
+    return !CLI_READ_ONLY.test(String(line).trim());
+}
+
 export function apiTooNew(apiVersion: string, maxSupported: string): boolean {
     return Boolean(semver.valid(apiVersion) && semver.valid(maxSupported) && semver.gt(apiVersion, maxSupported));
 }

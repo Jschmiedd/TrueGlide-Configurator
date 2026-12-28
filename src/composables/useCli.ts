@@ -26,6 +26,8 @@ import { generateFilename } from "../js/utils/generate_filename";
 import BuildApi, { TRUEGLIDE_NO_BETAFLIGHT_SERVERS } from "../js/BuildApi";
 import CliAutoComplete from "../js/CliAutoComplete";
 import { gui_log } from "../js/gui_log";
+import MSP from "../js/msp";
+import { cliWriteRefused } from "../js/trueglide/api_guard";
 import { serial, type SerialSendResult } from "../js/serial";
 import { reinitializeConnection } from "../js/serial_backend";
 import { getConnectionState } from "../js/connection_state";
@@ -344,6 +346,16 @@ export function useCli(): Cli {
 
     const sendLine = (line: string, callback?: SendCallback) => {
         cliBufferIsEditLine = false;
+        // TrueGlide (28/12/2026) : carte trop récente (lecture seule) : une ligne qui écrit n'est pas envoyée, et un
+        // collage s'arrête là (bytesSent 0)
+        if (MSP.writeGuard && cliWriteRefused(line)) {
+            writeToOutput(
+                `<span class="error_message">${escapeHtml(i18n.getMessage("tfCliReadOnlyTooNew", [line]))}</span><br>`,
+            );
+            MSP.onWriteRefused?.("CLI");
+            callback?.({ bytesSent: 0 });
+            return;
+        }
         send(`${line}\n`, callback);
     };
 

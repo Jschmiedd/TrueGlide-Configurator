@@ -702,11 +702,12 @@ describe("serial_backend connect-failure dialog", () => {
     it.each([
         ["1.50.0", true],
         ["1.49.0", false],
-    ])("API %s : garde d'écriture posée = %s", (apiVersion, guarded) => {
+    ])("API %s : garde d'écriture posée = %s", async (apiVersion, guarded) => {
         const mspGuard = MSP as unknown as { writeGuard: unknown; onWriteRefused: unknown };
         mspGuard.writeGuard = "ancienne";
         const alertSpy = vi.fn();
         vi.stubGlobal("alert", alertSpy);
+        vi.mocked(dialogStore.open).mockClear();
         try {
             DeviceHandler.devicePicker.autoConnect = true;
             connectDisconnect({ automatic: true });
@@ -720,7 +721,11 @@ describe("serial_backend connect-failure dialog", () => {
             if (!guarded) {
                 expect(mspGuard.writeGuard).toBe(null);
             }
-            expect(alertSpy.mock.calls.length > 0).toBe(guarded);
+            // TrueGlide (28/12/2026) : message dans la fenêtre du logiciel, plus alert() du navigateur
+            await new Promise((r) => setTimeout(r, 0));
+            const opened = vi.mocked(dialogStore.open).mock.calls.some((c) => c[0] === "TrueGlideConfirmDialog");
+            expect(opened).toBe(guarded);
+            expect(alertSpy).not.toHaveBeenCalled();
         } finally {
             mspGuard.writeGuard = null;
             mspGuard.onWriteRefused = null;

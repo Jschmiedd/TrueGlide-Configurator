@@ -83,5 +83,47 @@ export function cliRefused(lines, command = "") {
     if (set && !all.some((l) => String(l).trim().toLowerCase().startsWith(`${set[1].toLowerCase()} set to `))) {
         return `pas de confirmation « ${set[1]} set to … » de la carte`;
     }
+    return echoRefused(
+        all.map((l) => String(l).trim()),
+        String(command).trim(),
+    );
+}
+
+// TrueGlide (28/12/2026, audit du protocole hors ligne) : commandes que le firmware peut refuser SANS « ###ERROR »
+// (src/main/cli/cli.c) : une réponse précise est exigée.
+// - profile / rateprofile / battery_profile N : la carte répond « profile N ».
+// - feature X / -X : « Enabled X », « AlreadyEnabled X », « Disabled X », « AlreadyDisabled X » ; « Unavailable X »
+//   (fonction absente du firmware) est un refus sans « ###ERROR ».
+// - aux : avec de mauvais arguments, la carte EFFACE la ligne et répond la ligne effacée : la réponse doit être la
+//   commande envoyée.
+// - map : la carte répond « map » et l'ordre en place.
+function echoRefused(lines, command) {
+    const words = command.split(/\s+/);
+    const head = words[0].toLowerCase();
+    const has = (test) => lines.some(test);
+    if (/^(profile|rateprofile|battery_profile)$/.test(head) && words.length === 2) {
+        return has((l) => l.toLowerCase() === `${head} ${Number(words[1])}`)
+            ? null
+            : `pas de confirmation « ${head} ${words[1]} » de la carte`;
+    }
+    if (head === "feature" && words.length === 2) {
+        const remove = words[1].startsWith("-");
+        const name = words[1].replace(/^-/, "").toLowerCase();
+        const ok = remove ? /^(Already)?Disabled\s+\S+$/i : /^(Already)?Enabled\s+\S+$/i;
+        return has((l) => ok.test(l) && l.split(/\s+/)[1].toLowerCase().startsWith(name))
+            ? null
+            : `pas de confirmation de la carte pour « ${command} » (fonction absente de ce firmware ?)`;
+    }
+    if (head === "aux" && words.length > 1) {
+        const sent = words.map((w) => (/^-?\d+$/.test(w) ? String(Number(w)) : w.toLowerCase())).join(" ");
+        return has((l) => l.toLowerCase().replace(/\s+/g, " ") === sent)
+            ? null
+            : `la carte n'a pas pris « ${command} » tel quel (ligne effacée ou modifiée)`;
+    }
+    if (head === "map" && words.length === 2) {
+        return has((l) => l.toLowerCase() === `map ${words[1].toLowerCase()}`)
+            ? null
+            : `pas de confirmation « map ${words[1]} » de la carte`;
+    }
     return null;
 }

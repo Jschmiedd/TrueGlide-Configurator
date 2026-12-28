@@ -65,6 +65,7 @@ import { TABS, tabSwitchCleanup } from "./tab_adapters";
 import { addTimeout, killAllIntervals, killAllTimeouts, removeTimeout } from "./timers";
 import { showCliPanel } from "./cli_panel";
 import { apiTooNew, makeWriteGuard } from "./trueglide/api_guard";
+import { tellUser } from "./trueglide/ask";
 import {
     DEFAULT_ALLOWED_FC_TABS_WHEN_CONNECTED,
     DEFAULT_ALLOWED_TABS,
@@ -85,7 +86,7 @@ function warnApiTooNew() {
     gui_log(text);
     if (Date.now() - apiWarnedAt > 10000) {
         apiWarnedAt = Date.now();
-        globalThis.alert?.(text);
+        void tellUser(text);
     }
 }
 

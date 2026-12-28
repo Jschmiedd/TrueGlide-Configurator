@@ -9768,6 +9768,9 @@
     "tfDocsNotFound": {
         "message": "Page not found."
     },
+    "tfCliReadOnlyTooNew": {
+        "message": "« $1 »: not sent. This board's firmware is newer than this app: read only (CLI included)."
+    },
     "tfConfirmTitle": {
         "message": "Confirm"
     },

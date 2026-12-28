@@ -20,7 +20,7 @@ import { fromHex } from "./frames.js";
 import { profileCount } from "./profiles.js";
 import { apiTooNew } from "../api_guard";
 import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
-import { harvestProfiles } from "./profile_harvest.js";
+import { harvestProfiles, restoredProfilesProblem } from "./profile_harvest.js";
 
 const fcConfig = () => useFlightControllerStore().config;
 const navigation = () => useNavigationStore();
@@ -153,6 +153,10 @@ export async function harvest() {
             battery: recording.carte.profilBatterie,
         };
         if (Number.isInteger(active.pid) && Number.isInteger(active.rate)) {
+            const profilesProblem = (why) =>
+                new Error(
+                    `Récolte arrêtée, rien n'est gardé : ${why}. Vérifier les profils PID, rates et batterie de la carte (onglet Réglages de PID) avant de voler ; débrancher puis rebrancher la carte les remet comme enregistrés.`,
+                );
             recording.profils = await harvestProfiles({
                 msp: recording.msp,
                 names: MSPCodes,
@@ -170,7 +174,17 @@ export async function harvest() {
                         return serial.recorder.data.unsupported[k] ? null : (serial.recorder.data.msp[k] ?? null);
                     },
                 },
+            }).catch((e) => {
+                throw profilesProblem(String(e?.message ?? e));
             });
+            // TrueGlide (28/12/2026) : profils actifs relus sur la carte (pas une ancienne réponse gardée)
+            const statusKey = `${MSPCodes.MSP_STATUS_EX}:`;
+            delete serial.recorder.data.msp[statusKey];
+            await MSP.promise(MSPCodes.MSP_STATUS_EX).catch(() => null);
+            const restored = restoredProfilesProblem(serial.recorder.data.msp[statusKey], active);
+            if (restored) {
+                throw profilesProblem(restored);
+            }
             // les lectures du profil actif reviennent dans l'enregistreur (pour une prochaine récolte)
             for (const k of Object.keys(recording.msp)) {
                 if (

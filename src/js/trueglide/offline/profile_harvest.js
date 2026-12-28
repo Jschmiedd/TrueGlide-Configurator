@@ -94,6 +94,30 @@ export async function harvestProfiles({ msp, names, active, counts, io }) {
     return out;
 }
 
+// TrueGlide (28/12/2026, audit du protocole hors ligne) : après la récolte des profils, les profils actifs de la
+// carte sont relus (MSP_STATUS_EX). Profil remis différent de l'actif, ou relecture impossible : texte du problème,
+// sinon null. La récolte s'arrête alors (rien n'est gardé) et le message dit de vérifier les profils.
+export function restoredProfilesProblem(statusHex, active) {
+    if (typeof statusHex !== "string" || !statusHex.length) {
+        return "profils actifs de la carte non relus après la récolte des profils";
+    }
+    const b = statusHex.match(/../g).map((x) => parseInt(x, 16));
+    const found = {
+        pid: b.length > STATUS_PID_BYTE ? b[STATUS_PID_BYTE] : null,
+        rate: b.length > STATUS_RATE_BYTE ? b[STATUS_RATE_BYTE] : null,
+        battery: Number.isInteger(active.battery) && statusBatteryByte(b) !== null ? b[statusBatteryByte(b)] : null,
+    };
+    for (const kind of KINDS) {
+        if (!Number.isInteger(active[kind]) || (kind === "battery" && found.battery === null)) {
+            continue;
+        }
+        if (found[kind] !== active[kind]) {
+            return `profil ${CLI_NAME[kind]} de la carte : ${found[kind] ?? "?"} au lieu de ${active[kind]} après la récolte des profils`;
+        }
+    }
+    return null;
+}
+
 // Profils affichés hors ligne : { pid, rate, battery } (actifs récoltés, puis les changements gardés pour l'envoi).
 export function viewedProfiles(rec) {
     const c = currentProfiles(rec);

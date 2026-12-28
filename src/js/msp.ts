@@ -25,7 +25,7 @@ import { MspDataView } from "./msp/mspBytes";
 import { useNavigationStore } from "../stores/navigation";
 import { useConnectionStore } from "../stores/connection";
 import { pinia } from "./pinia_instance";
-import type { WriteGuard } from "./trueglide/api_guard";
+import { cliWriteRefused, type WriteGuard } from "./trueglide/api_guard";
 
 /** A request payload: the encoders read `.length` and index it, so an array-like of bytes. */
 export type MspPayload = ArrayLike<number> | false | undefined;
@@ -337,6 +337,13 @@ const MSP = {
         return bufferOut;
     },
     send_cli_command(str: string, callback?: CliCallback, { timeoutMs }: { timeoutMs?: number } = {}) {
+        // TrueGlide (28/12/2026) : carte trop récente (lecture seule) : pas de commande du CLI qui écrit
+        if (this.writeGuard && cliWriteRefused(str)) {
+            console.warn(`MSP CLI : « ${str} » refusé (API de la carte plus récente que ce logiciel, lecture seule)`);
+            this.onWriteRefused?.("CLI");
+            callback?.([], new Error(`« ${str} » : lecture seule (firmware plus récent que ce logiciel)`));
+            return;
+        }
         this.cli_queue.push({ command: str, callback, timeoutMs });
         this._process_cli_queue();
     },

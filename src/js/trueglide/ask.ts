@@ -4,6 +4,7 @@
 // (TrueGlideConfirmDialog), à la place de confirm() et alert() du navigateur.
 
 import { useDialogStore } from "../../stores/dialog";
+import { pinia } from "../pinia_instance";
 
 export interface AskOptions {
     title?: string;
@@ -24,7 +25,7 @@ function show(text: string, options: AskOptions, info: boolean): Promise<boolean
     return queued(
         () =>
             new Promise<boolean>((resolve) => {
-                const dialogStore = useDialogStore();
+                const dialogStore = useDialogStore(pinia);
                 const done = (answer: boolean) => {
                     dialogStore.close();
                     resolve(answer);

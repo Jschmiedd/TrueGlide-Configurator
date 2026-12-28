@@ -18,7 +18,23 @@ vi.mock("../../src/composables/useMspCliSession", () => ({
     isMspCliSupported: () => true,
     MIN_FC_VERSION_FOR_MSP_CLI: "4.5.4",
 }));
-vi.mock("../../src/js/serial", () => ({ serial: { recorder: { data: { msp: {}, unsupported: {}, cli: {} } } } }));
+const recorder = vi.hoisted(() => ({ data: { msp: {}, unsupported: {}, cli: {} } }));
+// réponse de MSP_STATUS_EX après la récolte des profils (hex), ou null : pas de réponse
+let statusAfter = null;
+vi.mock("../../src/js/serial", () => ({ serial: { recorder } }));
+vi.mock("../../src/js/msp", async () => {
+    const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
+    return {
+        default: {
+            promise: vi.fn(async (code) => {
+                if (code === MSPCodes.MSP_STATUS_EX && statusAfter !== null) {
+                    recorder.data.msp[`${code}:`] = statusAfter;
+                }
+                return {};
+            }),
+        },
+    };
+});
 vi.mock("../../src/js/tab_switch", () => ({
     switchTab: (tab) => {
         if (opens) {
@@ -53,6 +69,7 @@ describe("récolte contrôlée", () => {
         cliReplies["diff all"] = ["# version", "board_name X", "batch end"];
         cliReplies["dump all"] = ["set p_roll = 45"];
         addBoard.mockClear();
+        statusAfter = null;
     });
     afterEach(() => vi.useRealTimers());
 
@@ -73,6 +90,31 @@ describe("récolte contrôlée", () => {
     });
 
     it("tout a répondu : la récolte est gardée", async () => {
+        const { error } = await run();
+        expect(error).toBe("");
+        expect(addBoard).toHaveBeenCalledTimes(1);
+    });
+    it("profils actifs pas remis après la récolte des profils : arrêt, rien n'est gardé, le message le dit", async () => {
+        Object.assign(useFlightControllerStore().config, { profile: 0, rateProfile: 0, numProfiles: 2 });
+        // profil PID 1 au lieu de 0 (octet 10)
+        statusAfter = "00000000000000000000" + "01" + "00000000";
+        const { result, error } = await run();
+        expect(result).toBeNull();
+        expect(error).toMatch(/profile.*1 au lieu de 0/);
+        expect(error).toMatch(/Vérifier les profils/);
+        expect(addBoard).not.toHaveBeenCalled();
+    });
+
+    it("profils actifs non relus : arrêt aussi", async () => {
+        Object.assign(useFlightControllerStore().config, { profile: 0, rateProfile: 0, numProfiles: 2 });
+        const { error } = await run();
+        expect(error).toMatch(/non relus/);
+        expect(addBoard).not.toHaveBeenCalled();
+    });
+
+    it("profils actifs remis : la récolte est gardée", async () => {
+        Object.assign(useFlightControllerStore().config, { profile: 0, rateProfile: 0, numProfiles: 2 });
+        statusAfter = "00".repeat(15);
         const { error } = await run();
         expect(error).toBe("");
         expect(addBoard).toHaveBeenCalledTimes(1);
