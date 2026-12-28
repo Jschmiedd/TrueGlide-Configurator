@@ -24,6 +24,7 @@ import { i18n } from "../localization";
 import { gui_log } from "../gui_log";
 import { useFlightControllerStore } from "../../stores/fc";
 import semver from "semver";
+import { createPinia, getActivePinia, setActivePinia } from "pinia";
 import vtxDeviceStatusFactory from "../utils/VtxDeviceStatus/VtxDeviceStatusFactory";
 import MSP from "../msp";
 import MSPCodes, { MSP2TextType } from "./MSPCodes";
@@ -3334,5 +3335,34 @@ declare global {
 
 const mspHelper = new MspHelper();
 window.mspHelper = mspHelper;
+
+/**
+ * TrueGlide (28/12/2026, audit du protocole hors ligne) : décode une réponse dans un état à part (un autre Pinia, copie
+ * de l'état de la carte branchée, pour la même version d'API), sans rien changer à l'état de la carte. Sert à montrer
+ * chaque champ avant → après d'une écriture d'onglet.
+ * @returns l'état décodé, ou null (code sans décodeur, erreur)
+ */
+export function decodeIsolated(code: number, bytes: Uint8Array): Record<string, unknown> | null {
+    const decode = DECODERS[code];
+    if (!decode) {
+        return null;
+    }
+    const previous = getActivePinia();
+    const base = JSON.parse(JSON.stringify(useFlightControllerStore().$state)) as Record<string, unknown>;
+    setActivePinia(createPinia());
+    try {
+        const store = useFlightControllerStore();
+        store.$patch(base);
+        const copy = Uint8Array.from(bytes);
+        decode.call(mspHelper, new MspDataView(copy.buffer), { dataView: new MspDataView(copy.buffer) } as MspFrame);
+        return JSON.parse(JSON.stringify(store.$state)) as Record<string, unknown>;
+    } catch {
+        return null;
+    } finally {
+        if (previous) {
+            setActivePinia(previous);
+        }
+    }
+}
 export { mspHelper };
 export default MspHelper;

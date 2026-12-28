@@ -180,18 +180,58 @@ describe("envoi des changements préparés", () => {
         expect(r.risky).toContainEqual({ command: "MSP_SET_FAILSAFE_CONFIG", before: "set failsafe_procedure = DROP" });
         expect(cliSend).not.toHaveBeenCalled();
     });
-    it("12 : écriture d'onglet relue différente après l'enregistrement : écart signalé, changements gardés", async () => {
+    // fausse carte : MSP_BLACKBOX_CONFIG lu ; MSP_SET_BLACKBOX_CONFIG l'écrit en mémoire vive si takes, à partir de
+    // l'octet 1 (même règle que la carte hors ligne)
+    async function tabBoard({ takes = true } = {}) {
         const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
         const MSP = (await import("../../src/js/msp")).default;
         const BB = MSPCodes.MSP_BLACKBOX_CONFIG;
-        // lecture de la vraie carte : avant l'envoi, puis après (la carte n'a pas pris la valeur)
-        const real = Uint8Array.from([1, 1, 1, 1, 1, 0, 0]);
-        const spy = vi
-            .spyOn(MSP, "promise")
-            .mockImplementation(async (code) => (code === BB ? { data: new DataView(real.buffer) } : {}));
+        const real = { bytes: Uint8Array.from([1, 1, 1, 1, 1, 0, 0]) };
+        const spy = vi.spyOn(MSP, "promise").mockImplementation(async (code, data) => {
+            if (code === BB) {
+                return { data: new DataView(Uint8Array.from(real.bytes).buffer) };
+            }
+            if (code === MSPCodes.MSP_SET_BLACKBOX_CONFIG && takes) {
+                real.bytes.set(Uint8Array.from(data), 1);
+            }
+            return {};
+        });
+        board = makeBoard([{ code: MSPCodes.MSP_SET_BLACKBOX_CONFIG, payload: "02" }]);
+        board.msp = { [`${BB}:`]: "01010101010000" };
+        return { MSPCodes, real, spy };
+    }
+
+    it("12 : écriture d'onglet relue différente après l'enregistrement : écart signalé, changements gardés", async () => {
+        const { MSPCodes, real, spy } = await tabBoard();
         try {
-            board = makeBoard([{ code: MSPCodes.MSP_SET_BLACKBOX_CONFIG, payload: "02" }]);
-            board.msp = { [`${BB}:`]: "01010101010000" };
+            // après « save » et le redémarrage, la carte a l'ancienne valeur
+            saveAndVerify.mockImplementation(async () => {
+                real.bytes = Uint8Array.from([1, 1, 1, 1, 1, 0, 0]);
+                return {
+                    ok: true,
+                    verified: true,
+                    lost: false,
+                    after: ["set p_roll = 45"],
+                    checked: 0,
+                    mismatches: [],
+                    unchecked: 0,
+                };
+            });
+            const r = await sendNow();
+            expect(r.ok).toBe(true);
+            expect(r.mismatches).toEqual(["MSP_BLACKBOX_CONFIG : octet 1 envoyé 2, relu 1"]);
+            expect(saveBoard.mock.calls[0][0].writes).toEqual([
+                { code: MSPCodes.MSP_SET_BLACKBOX_CONFIG, payload: "02" },
+            ]);
+        } finally {
+            spy.mockRestore();
+            saveAndVerify.mockReset();
+        }
+    });
+
+    it("12 : écriture d'onglet en place après l'enregistrement : comptée contrôlée", async () => {
+        const { spy } = await tabBoard();
+        try {
             saveAndVerify.mockResolvedValue({
                 ok: true,
                 verified: true,
@@ -202,30 +242,45 @@ describe("envoi des changements préparés", () => {
                 unchecked: 0,
             });
             const r = await sendNow();
-            expect(r.ok).toBe(true);
-            expect(r.mismatches).toEqual(["MSP_BLACKBOX_CONFIG : octet 1 envoyé 2, relu 1"]);
-            expect(saveBoard.mock.calls[0][0].writes).toEqual([
-                { code: MSPCodes.MSP_SET_BLACKBOX_CONFIG, payload: "02" },
-            ]);
+            expect(r).toMatchObject({ ok: true, checked: 1, mismatches: [], unchecked: 0 });
         } finally {
             spy.mockRestore();
         }
     });
-    it("12 : carte pas reconnectée après l'enregistrement : écriture d'onglet comptée « non relue »", async () => {
-        const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
-        const MSP = (await import("../../src/js/msp")).default;
-        const BB = MSPCodes.MSP_BLACKBOX_CONFIG;
-        const real = Uint8Array.from([1, 1, 1, 1, 1, 0, 0]);
-        const spy = vi
-            .spyOn(MSP, "promise")
-            .mockImplementation(async (code) => (code === BB ? { data: new DataView(real.buffer) } : {}));
+
+    it("12 : valeur pas prise en mémoire vive : arrêt AVANT « save », redémarrage sans enregistrer", async () => {
+        const { spy } = await tabBoard({ takes: false });
         try {
-            board = makeBoard([{ code: MSPCodes.MSP_SET_BLACKBOX_CONFIG, payload: "02" }]);
-            board.msp = { [`${BB}:`]: "01010101010000" };
+            const r = await sendNow();
+            expect(r).toMatchObject({ ok: false, reason: "refus" });
+            expect(r.reply).toMatch(/pas prise telle quelle/);
+            expect(saveAndVerify).not.toHaveBeenCalled();
+            expect(reinitializeConnection).toHaveBeenCalledTimes(1);
+            expect(saveBoard).not.toHaveBeenCalled();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it("12 : carte pas reconnectée après l'enregistrement : écriture d'onglet comptée « non relue »", async () => {
+        const { spy } = await tabBoard();
+        try {
             saveAndVerify.mockResolvedValue({ ok: true, verified: false, lost: false, pending: true });
             const r = await sendNow();
             expect(r.unchecked).toBe(1);
             expect(r.checked).toBe(0);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it("17 : aperçu des écritures d'onglet, champ par champ, avant → après", async () => {
+        const { spy } = await tabBoard();
+        try {
+            const { previewTabChanges } = await import("../../src/js/trueglide/offline/send.js");
+            const lines = await previewTabChanges();
+            expect(lines.length).toBeGreaterThan(0);
+            expect(lines.join("\n")).toMatch(/MSP_BLACKBOX_CONFIG : \S+ 1 → 2/);
         } finally {
             spy.mockRestore();
         }

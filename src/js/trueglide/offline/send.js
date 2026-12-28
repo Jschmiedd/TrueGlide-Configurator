@@ -29,7 +29,7 @@ import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
 import { forbiddenWrite } from "./safety.js";
 import { harvestedProfiles, unknownSettingWrite } from "./profiles.js";
 import { invalidSetValue } from "./board.js";
-import { checkTabReread, mspReader, prepareTabReread } from "./tab_reread.js";
+import { checkTabReread, describeTabChanges, mspReader, prepareTabReread } from "./tab_reread.js";
 
 // TrueGlide (22/11/2026) : résultat d'un envoi réussi, avec tout le résultat de la relecture (relecture en attente,
 // réglages contrôlés, réglages relus avec une autre valeur) ; sinon l'écran disait « non relue » au lieu de « relue à
@@ -64,6 +64,23 @@ async function withTabReread(saved, plan) {
         mismatches: [...(saved.mismatches ?? []), ...t.mismatches],
         unchecked: (saved.unchecked ?? 0) + t.unchecked + plan.unchecked,
     };
+}
+
+// TrueGlide (28/12/2026, audit du protocole hors ligne) : écritures d'onglet de la carte hors ligne active, « champ :
+// avant → après », la valeur d'avant lue sur la vraie carte branchée (rien n'est écrit). Pour la question d'envoi.
+export async function previewTabChanges() {
+    const own = findBoardIndex(boardIdentity(useFlightControllerStore().config).uid);
+    if (own >= 0) {
+        setActiveBoard(own);
+    }
+    const rec = loadBoard();
+    const writes = rec?.simulee?.commandes?.length ? [] : (rec?.writes ?? []);
+    if (!writes.some((w) => w.cli === undefined)) {
+        return [];
+    }
+    const plan = await prepareTabReread(writes, MSPCodes, rec.msp, mspReader(MSP));
+    const { decodeIsolated } = await import("../../msp/MSPHelper");
+    return describeTabChanges(plan, MSPCodes, decodeIsolated);
 }
 
 // Rend { ok } ou { ok: false, reason, index, write, reply }.
@@ -200,6 +217,21 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
             const { reinitializeConnection } = await import("../../serial_backend");
             reinitializeConnection();
             return { ok: false, reason: "refus", index: i, write: w, reply: refused, file: backup.file };
+        }
+    }
+    // TrueGlide (28/12/2026, audit du protocole hors ligne) : avant « save », les écritures d'onglet sont relues en
+    // mémoire vive : une valeur que la carte n'a pas prise telle quelle (bornée, refusée sans erreur) ou une lecture
+    // impossible arrête tout, et la carte redémarre sans enregistrer
+    if (Object.keys(tabPlan.expected).length) {
+        const ram = await checkTabReread(tabPlan.expected, MSPCodes, mspReader(MSP));
+        if (ram.mismatches.length || ram.unchecked) {
+            const { reinitializeConnection } = await import("../../serial_backend");
+            reinitializeConnection();
+            const reply = ram.mismatches.length
+                ? `valeur pas prise telle quelle par la carte : ${ram.mismatches.slice(0, 3).join(" ; ")}`
+                : "écriture d'onglet non relue en mémoire vive";
+            const write = writes.find((w) => w.cli === undefined);
+            return { ok: false, reason: "refus", index: writes.indexOf(write), write, reply, file: backup.file };
         }
     }
     let saved = await saveAndVerify(backup.lines, { commands: cliCommands, file: backup.file });

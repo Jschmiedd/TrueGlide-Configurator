@@ -212,12 +212,15 @@ async function start() {
 }
 
 // question avant l'envoi : le nombre, la liste de ce qui partira, et le profil de la vraie carte s'il change
-function sendQuestion() {
+function sendQuestion(tabLines = []) {
     const d = describePrepared(board.value, MSPCodes);
     let text = msg("tfOfflineSendConfirm", [writes.value]);
     text += `\n\n${msg("tfOfflineSendList")}\n${d.lignes.join("\n")}`;
     if (d.reste) {
         text += `\n${msg("tfOfflineSendMore", [d.reste])}`;
+    }
+    if (tabLines.length) {
+        text += `\n\n${msg("tfOfflineSendTabChanges")}\n${tabLines.join("\n")}`;
     }
     if (d.profils) {
         const parts = [];
@@ -248,7 +251,10 @@ async function sendNow() {
         state.version++;
         return;
     }
-    if (!(await askConfirm(sendQuestion()))) {
+    // TrueGlide (28/12/2026) : écritures d'onglet, champ par champ, avant → après (avant : lu sur la vraie carte)
+    const { previewTabChanges } = await import("@/js/trueglide/offline/send.js");
+    const tabLines = await previewTabChanges().catch(() => []);
+    if (!(await askConfirm(sendQuestion(tabLines)))) {
         state.sending = false;
         state.sent = msg("tfOfflineSendCancelledBackup", [backup.file]);
         state.version++;

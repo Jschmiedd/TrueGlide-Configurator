@@ -69,7 +69,55 @@ export async function prepareTabReread(writes, names, harvested, read) {
     }
     const keys = new Set(plan.filter((p) => p.checkable).flatMap((p) => p.keys));
     const expected = Object.fromEntries([...keys].map((k) => [k, fake.msp[k]]));
-    return { expected, unchecked, total: tab.length };
+    return { expected, before, unchecked, total: tab.length };
+}
+
+// Feuilles d'un objet décodé : { « chemin.du.champ » : valeur }.
+function leaves(o, prefix = "", out = {}) {
+    if (o !== null && typeof o === "object") {
+        for (const [k, v] of Object.entries(o)) {
+            leaves(v, prefix ? `${prefix}.${k}` : k, out);
+        }
+    } else {
+        out[prefix] = o;
+    }
+    return out;
+}
+
+// TrueGlide (28/12/2026, audit du protocole hors ligne) : ce que les écritures d'onglet changent, champ par champ,
+// « nom : avant → après », avec les décodeurs du logiciel (decode(code, octets) -> état décodé, ou null). Une lecture
+// que le logiciel ne sait pas décoder est montrée octet par octet.
+export function describeTabChanges(plan, names, decode, max = 30) {
+    const nameOf = (code) => Object.keys(names).find((n) => names[n] === code) ?? `MSP ${code}`;
+    const lines = [];
+    for (const [k, after] of Object.entries(plan.expected ?? {})) {
+        const was = plan.before?.[k];
+        if (was === undefined || was === after) {
+            continue;
+        }
+        const code = Number(k.split(":")[0]);
+        const label = nameOf(code);
+        const a = decode(code, fromHex(was));
+        const b = decode(code, fromHex(after));
+        if (a && b) {
+            const la = leaves(a);
+            const lb = leaves(b);
+            for (const path of Object.keys(lb)) {
+                if (la[path] !== lb[path]) {
+                    lines.push(`${label} : ${path} ${la[path] ?? "?"} → ${lb[path]}`);
+                }
+            }
+        } else {
+            const x = fromHex(was);
+            const y = fromHex(after);
+            for (let i = 0; i < Math.max(x.length, y.length); i++) {
+                if (x[i] !== y[i]) {
+                    lines.push(`${label} : octet ${i} ${x[i] ?? "-"} → ${y[i] ?? "-"}`);
+                }
+            }
+        }
+    }
+    return lines.length > max ? [...lines.slice(0, max), `… ${lines.length - max} autre(s)`] : lines;
 }
 
 // Après « save » : chaque lecture attendue est refaite. Rend { checked, mismatches, unchecked } (en lectures).

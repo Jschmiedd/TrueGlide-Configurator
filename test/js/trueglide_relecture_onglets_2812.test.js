@@ -82,4 +82,35 @@ describe("relecture des écritures d'onglet", () => {
         );
         expect(plan).toMatchObject({ total: 1, unchecked: 1, expected: {} });
     });
+    it("17 : changements d'onglet montrés champ par champ (décodeurs du logiciel), sinon octet par octet", async () => {
+        // importés d'abord : à l'import, certains modules choisissent leur propre Pinia
+        const { decodeIsolated } = await import("../../src/js/msp/MSPHelper");
+        const { describeTabChanges } = await import("../../src/js/trueglide/offline/tab_reread.js");
+        const { useFlightControllerStore } = await import("../../src/stores/fc");
+        useFlightControllerStore().config.apiVersion = "1.49.0";
+        const plan = {
+            before: { [`${FS}:`]: "0a00e8030000000000", "9999:": "0102" },
+            expected: { [`${FS}:`]: "1400e8030000000000", "9999:": "0103" },
+        };
+        const lines = describeTabChanges(plan, { ...MSPCodes, MSP_INCONNU: 9999 }, decodeIsolated);
+        expect(lines).toEqual([
+            "MSP_FAILSAFE_CONFIG : failsafeConfig.failsafe_delay 10 → 20",
+            "MSP_INCONNU : octet 1 2 → 3",
+        ]);
+        // l'état de la carte branchée n'a pas changé
+        expect(useFlightControllerStore().failsafeConfig.failsafe_delay).not.toBe(20);
+        // lecture pas lue avant l'envoi : rien à montrer (pas de « ? → … »)
+        expect(describeTabChanges({ before: {}, expected: { [`${FS}:`]: "14" } }, MSPCodes, decodeIsolated)).toEqual(
+            [],
+        );
+        // décodage selon la version d'API de la carte branchée (motor_kv seulement à partir de 1.49)
+        const MC = MSPCodes.MSP_MOTOR_CONFIG;
+        const motor = {
+            before: { [`${MC}:`]: "0000d007e80304000000b004" },
+            expected: { [`${MC}:`]: "0000d007e80304000000b104" },
+        };
+        expect(describeTabChanges(motor, MSPCodes, decodeIsolated)).toEqual([
+            "MSP_MOTOR_CONFIG : motorConfig.motor_kv 1200 → 1201",
+        ]);
+    });
 });
