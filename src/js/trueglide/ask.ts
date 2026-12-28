@@ -3,6 +3,7 @@
 // TrueGlide (28/12/2026, audit du protocole hors ligne) : questions et messages dans l'application
 // (TrueGlideConfirmDialog), à la place de confirm() et alert() du navigateur.
 
+import { watch } from "vue";
 import { useDialogStore } from "../../stores/dialog";
 import { pinia } from "../pinia_instance";
 
@@ -26,14 +27,36 @@ function show(text: string, options: AskOptions, info: boolean): Promise<boolean
         () =>
             new Promise<boolean>((resolve) => {
                 const dialogStore = useDialogStore(pinia);
-                const done = (answer: boolean) => {
-                    dialogStore.close();
+                let stop: (() => void) | null = null;
+                let settled = false;
+                const done = (answer: boolean, close = true) => {
+                    if (settled) {
+                        return;
+                    }
+                    settled = true;
+                    stop?.();
+                    if (close) {
+                        dialogStore.close();
+                    }
                     resolve(answer);
                 };
                 dialogStore.open(
                     "TrueGlideConfirmDialog",
                     { ...options, text, info },
                     { yes: () => done(true), no: () => done(false) },
+                );
+                // TrueGlide (28/12/2026, audit) : une autre fenêtre prend la place (connexion perdue, redémarrage…) ou
+                // la fenêtre est fermée sans réponse : « Annuler », sans fermer l'autre fenêtre (avant : la question
+                // restait sans réponse, et plus aucune question ne s'affichait)
+                const mine = dialogStore.activeDialog;
+                stop = watch(
+                    () => dialogStore.activeDialog,
+                    (now) => {
+                        if (now !== mine) {
+                            done(false, false);
+                        }
+                    },
+                    { flush: "sync" },
                 );
             }),
     );

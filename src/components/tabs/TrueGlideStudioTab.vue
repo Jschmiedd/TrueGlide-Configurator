@@ -118,11 +118,7 @@ async function sendCommands(id, texte) {
         post(resultMessage(id, false, i18n.getMessage("tfStudioSendForbidden", [forbidden.slice(0, 3).join(" · ")])));
         return;
     }
-    // contre-audit N4 : la liste complète des commandes, pas seulement leur nombre
-    if (
-        !commands.length ||
-        !(await askConfirm(i18n.getMessage("tfStudioSendConfirmList", [commands.length, commands.join("\n")])))
-    ) {
+    if (!commands.length) {
         post(resultMessage(id, false, i18n.getMessage("tfStudioSendCancelled")));
         return;
     }
@@ -135,6 +131,12 @@ async function sendCommands(id, texte) {
             return;
         }
         gui_log(i18n.getMessage("tfStudioBackupSaved", [backup.file]));
+        // contre-audit N4 : la liste complète des commandes, pas seulement leur nombre. TrueGlide (28/12/2026, audit) :
+        // après la sauvegarde lue et contrôlée, comme partout
+        if (!(await askConfirm(i18n.getMessage("tfStudioSendConfirmList", [commands.length, commands.join("\n")])))) {
+            post(resultMessage(id, false, i18n.getMessage("tfStudioSendCancelled")));
+            return;
+        }
         // changements à risque : confirmation à part, avec la valeur d'avant (lue dans la sauvegarde)
         const risky = riskyChanges(commands, backup.lines);
         if (risky.length && !(await askConfirm(riskyQuestion(risky, (k, a) => i18n.getMessage(k, a))))) {

@@ -84,7 +84,9 @@ export async function previewTabChanges() {
 }
 
 // Rend { ok } ou { ok: false, reason, index, write, reply }.
-export async function sendPrepared({ onProgress, force = false, risksOk = false, backup: earlier = null } = {}) {
+// TrueGlide (28/12/2026, audit) : contrôles faits avant toute sauvegarde ou question (firmware, carte, écritures,
+// valeurs, ports). Rend { ok: true, rec, writes } ou le refus { ok: false, reason, … }.
+export async function checkBeforeSend() {
     // TrueGlide (15/12/2026) : carte au firmware plus récent que ce logiciel (récoltée par un logiciel plus récent,
     // par exemple) : lecture seule, rien n'est envoyé, même par le CLI
     const api = useFlightControllerStore().config?.apiVersion;
@@ -136,6 +138,15 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
     if (ports) {
         return { ok: false, reason: "ports", reply: ports };
     }
+    return { ok: true, rec, writes };
+}
+
+export async function sendPrepared({ onProgress, force = false, risksOk = false, backup: earlier = null } = {}) {
+    const pre = await checkBeforeSend();
+    if (!pre.ok) {
+        return pre;
+    }
+    const { rec, writes } = pre;
     // sauvegarde de la vraie carte sur l'ordinateur avant toute écriture (audit du 06/11/2026)
     // (la sauvegarde faite juste avant la question « envoyer quand même ? » est reprise : un seul fichier)
     const backup = earlier?.ok ? earlier : await backupBeforeWrite(rec.carte?.drone || rec.carte?.nom);
@@ -194,6 +205,14 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
     // TrueGlide (28/12/2026) : réponses attendues des lectures que changent les écritures d'onglet, pour les relire
     // après l'enregistrement (lues sur la vraie carte avant toute écriture)
     const tabPlan = await prepareTabReread(writes, MSPCodes, rec.msp, mspReader(MSP));
+    // TrueGlide (28/12/2026, audit) : écriture d'onglet à risque (moteurs, failsafe, ports, récepteur…) que la carte ne
+    // pourra pas relire : refusée, rien n'est écrit (les autres sont comptées « non relues »)
+    const blind = writes.find(
+        (w) => w.cli === undefined && riskyCodes.has(Number(w.code)) && tabPlan.uncheckedCodes.includes(Number(w.code)),
+    );
+    if (blind) {
+        return { ok: false, reason: "interdit", write: blind, file: backup.file };
+    }
     for (let i = 0; i < writes.length; i++) {
         onProgress?.({ step: i + 1, total: writes.length });
         const w = writes[i];

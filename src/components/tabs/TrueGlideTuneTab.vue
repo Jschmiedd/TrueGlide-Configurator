@@ -228,6 +228,7 @@
 
 <script setup>
 import { askConfirm, tellUser } from "@/js/trueglide/ask";
+import { cliRefused } from "@/js/trueglide/studio_tab.js";
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import i18next from "i18next";
 import BaseTab from "./BaseTab.vue";
@@ -459,13 +460,6 @@ async function appliquer(commandes, sansManquants = false) {
     if (!commandes.length) {
         return;
     }
-    // comme Studio : le pilote relit la liste avant l'écriture et la sauvegarde (une seule fois)
-    if (
-        !sansManquants &&
-        !(await askConfirm(i18n.getMessage("tftuneApplyConfirm", [commandes.length, commandes.join("\n")])))
-    ) {
-        return;
-    }
     occupe.value = true;
     let sauvegarde = null;
     try {
@@ -487,14 +481,20 @@ async function appliquer(commandes, sansManquants = false) {
             throw new Error(i18n.getMessage("tfOfflineBackupFailed", [sauvegarde.reason]));
         }
         gui_log(i18n.getMessage("tfStudioBackupSaved", [sauvegarde.file]));
+        // TrueGlide (28/12/2026, audit) : la question vient après la sauvegarde lue et contrôlée, comme partout ; le
+        // pilote relit la liste avant l'écriture
+        if (!(await askConfirm(i18n.getMessage("tftuneApplyConfirm", [commandes.length, commandes.join("\n")])))) {
+            occupe.value = false;
+            return;
+        }
         const risque = riskyChanges(commandes, sauvegarde.lines);
         if (risque.length && !(await askConfirm(riskyQuestion(risque, (k, a) => i18n.getMessage(k, a))))) {
             occupe.value = false;
             return;
         }
         for (const c of commandes) {
-            const reponse = await send(c);
-            const faute = reponse.find((l) => l.startsWith("###ERROR") || /Invalid|out of range|Unknown/i.test(l));
+            // TrueGlide (28/12/2026) : même contrôle que l'envoi hors ligne (« nom set to … » exigé)
+            const faute = cliRefused(await send(c), c);
             if (faute) {
                 throw new Error(`${c} : ${faute}`);
             }

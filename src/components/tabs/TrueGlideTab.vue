@@ -110,6 +110,7 @@
 
 <script setup>
 import { askConfirm, tellUser } from "@/js/trueglide/ask";
+import { cliRefused } from "@/js/trueglide/studio_tab.js";
 import { computed, onMounted, reactive, ref } from "vue";
 import BaseTab from "./BaseTab.vue";
 import UiBox from "@/components/elements/UiBox.vue";
@@ -216,20 +217,9 @@ async function save() {
     if (!commands.length) {
         return;
     }
-    // power_guard_current de 1 à 9 A : le drone ne pourra pas voler (valeur de banc) : confirmation
-    const low = lowCurrentLimit(commands);
-    if (low !== null && !(await askConfirm(i18n.getMessage("tfPowerGuardLowConfirm", [low])))) {
-        return;
-    }
-    // TrueGlide (audit du 07/11/2026, F6) : failsafe, perte de signal en vol automatique… : la même question
-    // « réglages à risque » que Studio, Réglage et la carte hors ligne (valeur d'avant : celle lue sur la carte)
-    const beforeLines = Object.entries(original).map(([k, v]) => `set ${k} = ${v}`);
-    const risky = riskyChanges(commands, beforeLines).filter((r) => !/^set\s+power_guard_current\b/i.test(r.command));
-    if (risky.length && !(await askConfirm(riskyQuestion(risky, (k, a) => i18n.getMessage(k, a))))) {
-        return;
-    }
     state.value = "loading";
-    // audit du 06/11/2026 : sauvegarde (diff all) avant toute écriture, puis relecture après l'enregistrement
+    // audit du 06/11/2026 : sauvegarde (diff all) avant toute écriture ; TrueGlide (28/12/2026, audit) : et avant les
+    // questions, comme partout, puis relecture après l'enregistrement
     const backup = await backupBeforeWrite(fcStore.config?.craftName || fcStore.config?.boardName);
     if (!backup.ok) {
         errorText.value = i18n.getMessage("tfOfflineBackupFailed", [backup.reason]);
@@ -237,10 +227,24 @@ async function save() {
         return;
     }
     gui_log(i18n.getMessage("tfStudioBackupSaved", [backup.file]));
+    // power_guard_current de 1 à 9 A : le drone ne pourra pas voler (valeur de banc) : confirmation
+    const low = lowCurrentLimit(commands);
+    if (low !== null && !(await askConfirm(i18n.getMessage("tfPowerGuardLowConfirm", [low])))) {
+        state.value = "ready";
+        return;
+    }
+    // TrueGlide (audit du 07/11/2026, F6) : failsafe, perte de signal en vol automatique… : la même question
+    // « réglages à risque » que Studio, Réglage et la carte hors ligne (valeur d'avant : celle lue sur la carte)
+    const beforeLines = Object.entries(original).map(([k, v]) => `set ${k} = ${v}`);
+    const risky = riskyChanges(commands, beforeLines).filter((r) => !/^set\s+power_guard_current\b/i.test(r.command));
+    if (risky.length && !(await askConfirm(riskyQuestion(risky, (k, a) => i18n.getMessage(k, a))))) {
+        state.value = "ready";
+        return;
+    }
     try {
         for (const command of commands) {
-            const reply = await send(command);
-            const failed = reply.find((line) => line.startsWith("###ERROR") || /Invalid|out of range/i.test(line));
+            // TrueGlide (28/12/2026) : même contrôle que l'envoi hors ligne (« nom set to … » exigé, réponse vide = refus)
+            const failed = cliRefused(await send(command), command);
             if (failed) {
                 throw new Error(`${command} : ${failed}`);
             }
@@ -312,8 +316,7 @@ async function applyCameraPower() {
     }
     gui_log(i18n.getMessage("tfStudioBackupSaved", [backup.file]));
     try {
-        const reply = await send(command);
-        const failed = reply.find((line) => line.startsWith("###ERROR") || /Invalid|out of range/i.test(line));
+        const failed = cliRefused(await send(command), command);
         if (failed) {
             throw new Error(`${command} : ${failed}`);
         }

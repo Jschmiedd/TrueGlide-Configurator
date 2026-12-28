@@ -99,3 +99,30 @@ describe("TrueGlideConfirmDialog", () => {
         w.unmount();
     });
 });
+
+describe("askConfirm : fenêtre remplacée", () => {
+    it("une autre fenêtre prend la place : réponse « non », l'autre fenêtre reste, la question suivante s'affiche", async () => {
+        const { pinia } = await import("../../src/js/pinia_instance");
+        const store = useDialogStore(pinia);
+        const first = askConfirm("Envoyer ?");
+        await new Promise((r) => setTimeout(r, 0));
+        expect(store.activeDialog?.type).toBe("TrueGlideConfirmDialog");
+        store.open("InformationDialog", { title: "Connexion perdue" });
+        expect(await first).toBe(false);
+        expect(store.activeDialog?.type).toBe("InformationDialog");
+        store.close();
+        const second = askConfirm("Encore ?");
+        await new Promise((r) => setTimeout(r, 0));
+        expect(store.activeDialog?.props.text).toBe("Encore ?");
+        store.activeDialog.listeners.yes();
+        expect(await second).toBe(true);
+    });
+    it("fenêtre fermée sans réponse : « non »", async () => {
+        const { pinia } = await import("../../src/js/pinia_instance");
+        const store = useDialogStore(pinia);
+        const answer = askConfirm("Envoyer ?");
+        await new Promise((r) => setTimeout(r, 0));
+        store.close();
+        expect(await answer).toBe(false);
+    });
+});

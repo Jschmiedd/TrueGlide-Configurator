@@ -242,6 +242,14 @@ async function sendNow() {
     state.sending = true;
     state.sent = "";
     state.sentReread = false;
+    // TrueGlide (28/12/2026, audit) : d'abord les contrôles (firmware, même carte, écritures, valeurs, ports) : un
+    // refus arrive avant la sauvegarde et avant toute question (avant : le pilote confirmait, puis l'envoi refusait)
+    const { checkBeforeSend } = await import("@/js/trueglide/offline/send.js");
+    const pre = await checkBeforeSend();
+    if (!pre.ok) {
+        showResult(pre);
+        return;
+    }
     // TrueGlide (28/12/2026, audit du protocole hors ligne) : sauvegarde de la vraie carte lue et contrôlée AVANT la
     // première question (comme pour les ESC) ; illisible ou vide : arrêt, aucune question, rien n'est écrit.
     const backup = await backupBeforeWrite(board.value?.carte?.drone || board.value?.carte?.nom);
@@ -285,6 +293,11 @@ async function sendNow() {
             r = { ok: false, reason: "annule", file: r.file };
         }
     }
+    showResult(r);
+}
+
+// résultat de l'envoi (ou de son refus) dans la boîte
+function showResult(r) {
     state.sending = false;
     state.sentOk = r.ok && !r.lost && !r.mismatches?.length;
     if (r.ok) {

@@ -285,4 +285,30 @@ describe("envoi des changements préparés", () => {
             spy.mockRestore();
         }
     });
+    it("D : contrôles sans sauvegarde ni commande (checkBeforeSend) : refus avant la question", async () => {
+        const { checkBeforeSend } = await import("../../src/js/trueglide/offline/send.js");
+        Object.assign(useFlightControllerStore().config, { apiVersion: "1.49.0" });
+        board = makeBoard([{ cli: "set p_roll = 999" }]);
+        expect(await checkBeforeSend()).toMatchObject({ ok: false, reason: "interdit" });
+        board = makeBoard([{ cli: "set p_roll = 50" }]);
+        expect(await checkBeforeSend()).toMatchObject({ ok: true });
+        expect(backupBeforeWrite).not.toHaveBeenCalled();
+        expect(cliSend).not.toHaveBeenCalled();
+    });
+
+    it("écriture d'onglet à risque que la carte ne peut pas relire : refusée, rien n'est écrit", async () => {
+        const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
+        const MSP = (await import("../../src/js/msp")).default;
+        // lecture MSP_FAILSAFE_CONFIG impossible sur la vraie carte
+        const spy = vi.spyOn(MSP, "promise").mockImplementation(async () => ({}));
+        try {
+            board = makeBoard([{ code: MSPCodes.MSP_SET_FAILSAFE_CONFIG, payload: "1400" }]);
+            const r = await sendNow();
+            expect(r).toMatchObject({ ok: false, reason: "interdit" });
+            expect(spy.mock.calls.some((c) => c[0] === MSPCodes.MSP_SET_FAILSAFE_CONFIG)).toBe(false);
+            expect(saveAndVerify).not.toHaveBeenCalled();
+        } finally {
+            spy.mockRestore();
+        }
+    });
 });

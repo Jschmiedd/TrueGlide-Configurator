@@ -61,15 +61,17 @@ export async function prepareTabReread(writes, names, harvested, read) {
     }
     const fake = { msp: { ...before } };
     let unchecked = 0;
+    const uncheckedCodes = [];
     for (const p of plan) {
         if (!p.checkable || p.keys.some((k) => !(k in before)) || !applyWrite(fake, names, p.code, p.payload)) {
             unchecked++;
+            uncheckedCodes.push(p.code);
             p.checkable = false;
         }
     }
     const keys = new Set(plan.filter((p) => p.checkable).flatMap((p) => p.keys));
     const expected = Object.fromEntries([...keys].map((k) => [k, fake.msp[k]]));
-    return { expected, before, unchecked, total: tab.length };
+    return { expected, before, unchecked, uncheckedCodes, total: tab.length };
 }
 
 // Feuilles d'un objet décodé : { « chemin.du.champ » : valeur }.
