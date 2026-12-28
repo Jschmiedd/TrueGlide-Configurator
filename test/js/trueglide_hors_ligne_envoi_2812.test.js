@@ -304,9 +304,28 @@ describe("envoi des changements préparés", () => {
         try {
             board = makeBoard([{ code: MSPCodes.MSP_SET_FAILSAFE_CONFIG, payload: "1400" }]);
             const r = await sendNow();
-            expect(r).toMatchObject({ ok: false, reason: "interdit" });
+            expect(r).toMatchObject({ ok: false, reason: "nonRelisible", profile: false });
             expect(spy.mock.calls.some((c) => c[0] === MSPCodes.MSP_SET_FAILSAFE_CONFIG)).toBe(false);
             expect(saveAndVerify).not.toHaveBeenCalled();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+    it("changement de profil + PID avancés : refusé, avec la marche à suivre (profil à part)", async () => {
+        const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
+        const MSP = (await import("../../src/js/msp")).default;
+        const spy = vi
+            .spyOn(MSP, "promise")
+            .mockImplementation(async () => ({ data: new DataView(new ArrayBuffer(40)) }));
+        try {
+            board = makeBoard([{ cli: "profile 1" }, { code: MSPCodes.MSP_SET_PID_ADVANCED, payload: "0000" }]);
+            board.cli["dump all"].push("profile 1");
+            const r = await sendNow();
+            expect(r).toMatchObject({ ok: false, reason: "nonRelisible", profile: true });
+            expect(cliSend).not.toHaveBeenCalled();
+            const { readFileSync } = await import("node:fs");
+            const fr = JSON.parse(readFileSync("locales/fr/messages.json", "utf8"));
+            expect(fr.tfOfflineSendNoRereadProfile.message).toMatch(/sélectionnez-le.*récoltez, préparez, envoyez/);
         } finally {
             spy.mockRestore();
         }

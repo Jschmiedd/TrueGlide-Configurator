@@ -10116,6 +10116,12 @@
     "tfOfflineSendTabChanges": {
         "message": "Changes made in tabs, field by field (before, read on the real board → after):"
     },
+    "tfOfflineSendNoReread": {
+        "message": "Nothing was sent: $1 changes the motors, failsafe, ports, receiver… and the real board could not be read back for it. Check the connection and send again."
+    },
+    "tfOfflineSendNoRereadProfile": {
+        "message": "Nothing was sent: $1 belongs to a profile, and this send also changes the active profile, so it could not be read back. Send this profile on its own: select it on the real board, harvest, prepare, send."
+    },
     "tfOfflineSendCut": {
         "message": "USB link cut during sending: nothing was saved in the board memory. If the battery stayed connected, the changes already sent stay active until the next restart: unplug the battery and USB before flying, then check with diff all. Backup: $1."
     },

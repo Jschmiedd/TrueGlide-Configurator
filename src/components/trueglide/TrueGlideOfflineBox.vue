@@ -315,6 +315,9 @@ function showResult(r) {
         state.sent = msg("tfOfflineSendApiTooNew", [r.reply]);
     } else if (r.reason === "interdit") {
         state.sent = msg("tfOfflineSendForbidden", [r.write?.cli ?? `MSP ${r.write?.code}`]);
+    } else if (r.reason === "nonRelisible") {
+        const name = Object.keys(MSPCodes).find((k) => MSPCodes[k] === Number(r.write?.code)) ?? `MSP ${r.write?.code}`;
+        state.sent = msg(r.profile ? "tfOfflineSendNoRereadProfile" : "tfOfflineSendNoReread", [name]);
     } else if (r.reason === "refus") {
         state.sent = msg("tfOfflineSendRefused", [r.write?.cli ?? r.write?.code, r.reply]);
     } else {

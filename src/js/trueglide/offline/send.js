@@ -211,7 +211,10 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
         (w) => w.cli === undefined && riskyCodes.has(Number(w.code)) && tabPlan.uncheckedCodes.includes(Number(w.code)),
     );
     if (blind) {
-        return { ok: false, reason: "interdit", write: blind, file: backup.file };
+        const profile = writes.some((w) =>
+            /^(profile|rateprofile|battery_profile)\s+\d+$/i.test(String(w.cli ?? "").trim()),
+        );
+        return { ok: false, reason: "nonRelisible", profile, write: blind, file: backup.file };
     }
     for (let i = 0; i < writes.length; i++) {
         onProgress?.({ step: i + 1, total: writes.length });

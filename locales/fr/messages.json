@@ -10085,6 +10085,12 @@
     "tfOfflineSendTabChanges": {
         "message": "Changements faits dans les onglets, champ par champ (avant, lu sur la vraie carte → après) :"
     },
+    "tfOfflineSendNoReread": {
+        "message": "Rien n'a été envoyé : $1 touche aux moteurs, au failsafe, aux ports, au récepteur… et la vraie carte n'a pas pu le relire. Vérifier la liaison, puis envoyer à nouveau."
+    },
+    "tfOfflineSendNoRereadProfile": {
+        "message": "Rien n'a été envoyé : $1 appartient à un profil, et cet envoi change aussi le profil actif : il ne pourrait pas être relu. Envoyez ce profil à part : sélectionnez-le sur la vraie carte, récoltez, préparez, envoyez."
+    },
     "tfOfflineSendCut": {
         "message": "Liaison USB coupée pendant l'envoi : rien n'a été enregistré dans la mémoire de la carte. Si la batterie est restée branchée, les changements déjà envoyés restent actifs jusqu'au prochain redémarrage : débranchez la batterie et l'USB avant de voler, puis vérifiez avec diff all. Sauvegarde : $1."
     },
