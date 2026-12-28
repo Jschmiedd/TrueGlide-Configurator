@@ -10113,6 +10113,9 @@
     "tfOfflineSendKeptLost": {
         "message": "$1 change(s) stay prepared, but the board lost its configuration: sending them again would only put these changes on top of factory settings. First paste the backup $2 into the CLI, then harvest the board again."
     },
+    "tfOfflineSendTabPreviewFailed": {
+        "message": "(some tab changes have no before → after: the real board could not read them back here; check them on screen after sending)"
+    },
     "tfOfflineSendTabChanges": {
         "message": "Changes made in tabs, field by field (before, read on the real board → after):"
     },
@@ -10157,6 +10160,9 @@
     },
     "tfVerifyMismatch": {
         "message": "WARNING: after saving, $1 setting(s) do not have the value sent: $2. Do not fly before checking (diff all). Backup: $3."
+    },
+    "tfTrueglideSendConfirmList": {
+        "message": "Send these $1 command(s) to the board, then save?\n\n$2\n\nPropellers removed. A backup (diff all) was made. At the first refused command nothing is saved. The board restarts at the end."
     },
     "tfStudioSendConfirmList": {
         "message": "Send these $1 Studio command(s) to the board, then save?\n\n$2\n\nProps off. A backup (diff all) is made first. At the first refused command nothing is saved. The board reboots at the end."

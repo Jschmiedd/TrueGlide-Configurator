@@ -22,43 +22,66 @@ function queued<T>(run: () => Promise<T>): Promise<T> {
     return next;
 }
 
+// TrueGlide (28/12/2026, audit) : attend qu'aucune autre fenêtre ne soit ouverte (une question ouverte par-dessus la
+// faisait disparaître sans appeler ses boutons).
+function freeDialog(): Promise<void> {
+    const dialogStore = useDialogStore(pinia);
+    if (!dialogStore.activeDialog) {
+        return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+        const stop = watch(
+            () => dialogStore.activeDialog,
+            (now) => {
+                if (!now) {
+                    stop();
+                    resolve();
+                }
+            },
+            { flush: "sync" },
+        );
+    });
+}
+
 function show(text: string, options: AskOptions, info: boolean): Promise<boolean> {
-    return queued(
-        () =>
-            new Promise<boolean>((resolve) => {
-                const dialogStore = useDialogStore(pinia);
-                let stop: (() => void) | null = null;
-                let settled = false;
-                const done = (answer: boolean, close = true) => {
-                    if (settled) {
-                        return;
-                    }
-                    settled = true;
-                    stop?.();
-                    if (close) {
-                        dialogStore.close();
-                    }
-                    resolve(answer);
-                };
-                dialogStore.open(
-                    "TrueGlideConfirmDialog",
-                    { ...options, text, info },
-                    { yes: () => done(true), no: () => done(false) },
-                );
-                // TrueGlide (28/12/2026, audit) : une autre fenêtre prend la place (connexion perdue, redémarrage…) ou
-                // la fenêtre est fermée sans réponse : « Annuler », sans fermer l'autre fenêtre (avant : la question
-                // restait sans réponse, et plus aucune question ne s'affichait)
-                const mine = dialogStore.activeDialog;
-                stop = watch(
-                    () => dialogStore.activeDialog,
-                    (now) => {
-                        if (now !== mine) {
-                            done(false, false);
+    return queued(async () =>
+        freeDialog().then(
+            () =>
+                new Promise<boolean>((resolve) => {
+                    const dialogStore = useDialogStore(pinia);
+                    let stop: (() => void) | null = null;
+                    let settled = false;
+                    const done = (answer: boolean, close = true) => {
+                        if (settled) {
+                            return;
                         }
-                    },
-                    { flush: "sync" },
-                );
-            }),
+                        settled = true;
+                        stop?.();
+                        if (close) {
+                            dialogStore.close();
+                        }
+                        resolve(answer);
+                    };
+                    dialogStore.open(
+                        "TrueGlideConfirmDialog",
+                        { ...options, text, info },
+                        { yes: () => done(true), no: () => done(false) },
+                    );
+                    // TrueGlide (28/12/2026, audit) : une autre fenêtre prend la place (connexion perdue, redémarrage…) ou
+                    // la fenêtre est fermée sans réponse : « Annuler », sans fermer l'autre fenêtre (avant : la question
+                    // restait sans réponse, et plus aucune question ne s'affichait)
+                    const mine = dialogStore.activeDialog;
+                    stop = watch(
+                        () => dialogStore.activeDialog,
+                        (now) => {
+                            if (now !== mine) {
+                                done(false, false);
+                            }
+                        },
+                        { flush: "sync" },
+                    );
+                }),
+        ),
     );
 }
 

@@ -29,7 +29,15 @@ import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
 import { forbiddenWrite } from "./safety.js";
 import { harvestedProfiles, unknownSettingWrite } from "./profiles.js";
 import { invalidSetValue } from "./board.js";
-import { checkTabReread, describeTabChanges, mspReader, prepareTabReread } from "./tab_reread.js";
+import {
+    checkTabReread,
+    describeTabChanges,
+    mspReader,
+    planTabWrites,
+    prepareTabReread,
+    readExpected,
+    writeAndCheck,
+} from "./tab_reread.js";
 
 // TrueGlide (22/11/2026) : résultat d'un envoi réussi, avec tout le résultat de la relecture (relecture en attente,
 // réglages contrôlés, réglages relus avec une autre valeur) ; sinon l'écran disait « non relue » au lieu de « relue à
@@ -80,7 +88,9 @@ export async function previewTabChanges() {
     }
     const plan = await prepareTabReread(writes, MSPCodes, rec.msp, mspReader(MSP));
     const { decodeIsolated } = await import("../../msp/MSPHelper");
-    return describeTabChanges(plan, MSPCodes, decodeIsolated);
+    const lines = describeTabChanges(plan, MSPCodes, decodeIsolated);
+    // une écriture d'onglet sans « avant → après » (lecture impossible ou inconnue) : la question le dira
+    return Object.assign(lines, { incomplete: plan.unchecked > 0 });
 }
 
 // Rend { ok } ou { ok: false, reason, index, write, reply }.
@@ -137,6 +147,17 @@ export async function checkBeforeSend() {
     const ports = rec.simulee?.commandes?.length ? null : recordingSerialProblem(rec, MSPCodes);
     if (ports) {
         return { ok: false, reason: "ports", reply: ports };
+    }
+    // TrueGlide (28/12/2026, audit) : écriture d'onglet à risque (moteurs, failsafe, ports, récepteur…) que la carte ne
+    // pourra pas relire (pas de lecture connue, ou lecture d'un profil quand l'envoi change de profil) : refusée ici,
+    // avant la sauvegarde et les questions
+    const riskyCodes = new Set(RISKY_MSP_NAMES.map((n) => MSPCodes[n]).filter((c) => c !== undefined));
+    const blind = planTabWrites(writes, MSPCodes, rec.msp).find((p) => !p.checkable && riskyCodes.has(p.code));
+    if (blind) {
+        const profile = writes.some((w) =>
+            /^(profile|rateprofile|battery_profile)\s+\d+$/i.test(String(w.cli ?? "").trim()),
+        );
+        return { ok: false, reason: "nonRelisible", profile, write: blind.write };
     }
     return { ok: true, rec, writes };
 }
@@ -204,18 +225,17 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
     }
     // TrueGlide (28/12/2026) : réponses attendues des lectures que changent les écritures d'onglet, pour les relire
     // après l'enregistrement (lues sur la vraie carte avant toute écriture)
-    const tabPlan = await prepareTabReread(writes, MSPCodes, rec.msp, mspReader(MSP));
-    // TrueGlide (28/12/2026, audit) : écriture d'onglet à risque (moteurs, failsafe, ports, récepteur…) que la carte ne
-    // pourra pas relire : refusée, rien n'est écrit (les autres sont comptées « non relues »)
-    const blind = writes.find(
-        (w) => w.cli === undefined && riskyCodes.has(Number(w.code)) && tabPlan.uncheckedCodes.includes(Number(w.code)),
-    );
-    if (blind) {
-        const profile = writes.some((w) =>
-            /^(profile|rateprofile|battery_profile)\s+\d+$/i.test(String(w.cli ?? "").trim()),
-        );
-        return { ok: false, reason: "nonRelisible", profile, write: blind, file: backup.file };
-    }
+    // TrueGlide (28/12/2026, audit) : chaque écriture d'onglet relisible est contrôlée par la carte juste avant et
+    // juste après elle, en mémoire vive ; valeur pas prise telle quelle, ou lecture impossible d'une écriture à risque :
+    // arrêt, la carte redémarre sans enregistrer
+    const plan = planTabWrites(writes, MSPCodes, rec.msp);
+    const read = mspReader(MSP);
+    let tabUnchecked = plan.filter((p) => !p.checkable).length;
+    const stop = async (i, w, reply) => {
+        const { reinitializeConnection } = await import("../../serial_backend");
+        reinitializeConnection();
+        return { ok: false, reason: "refus", index: i, write: w, reply, file: backup.file };
+    };
     for (let i = 0; i < writes.length; i++) {
         onProgress?.({ step: i + 1, total: writes.length });
         const w = writes[i];
@@ -224,8 +244,30 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
             if (w.cli !== undefined) {
                 refused = cliRefused(await send(w.cli), w.cli);
             } else {
-                const r = await MSP.promise(w.code, fromHex(w.payload));
-                refused = r?.unsupported ? "refusé par la carte" : null;
+                const p = plan.find((x) => x.write === w);
+                const writeNow = async () => {
+                    const r = await MSP.promise(w.code, fromHex(w.payload));
+                    refused = r?.unsupported ? "refusé par la carte" : null;
+                };
+                if (p?.checkable) {
+                    const c = await writeAndCheck(p, MSPCodes, read, writeNow);
+                    if (!refused && c.unreadable) {
+                        if (riskyCodes.has(Number(w.code))) {
+                            return await stop(
+                                i,
+                                w,
+                                "écriture à risque : la carte n'a pas pu la relire, rien n'est enregistré",
+                            );
+                        }
+                        tabUnchecked++;
+                        p.checkable = false;
+                        await writeNow();
+                    } else if (!refused && !c.ok) {
+                        refused = `valeur pas prise telle quelle par la carte : ${c.mismatches.slice(0, 3).join(" ; ")}`;
+                    }
+                } else {
+                    await writeNow();
+                }
             }
         } catch (e) {
             if (isConnectionClosedError(e)) {
@@ -236,26 +278,17 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
         }
         if (refused) {
             // rien n'est enregistré : la carte redémarre sans sauvegarder
-            const { reinitializeConnection } = await import("../../serial_backend");
-            reinitializeConnection();
-            return { ok: false, reason: "refus", index: i, write: w, reply: refused, file: backup.file };
+            return await stop(i, w, refused);
         }
     }
-    // TrueGlide (28/12/2026, audit du protocole hors ligne) : avant « save », les écritures d'onglet sont relues en
-    // mémoire vive : une valeur que la carte n'a pas prise telle quelle (bornée, refusée sans erreur) ou une lecture
-    // impossible arrête tout, et la carte redémarre sans enregistrer
-    if (Object.keys(tabPlan.expected).length) {
-        const ram = await checkTabReread(tabPlan.expected, MSPCodes, mspReader(MSP));
-        if (ram.mismatches.length || ram.unchecked) {
-            const { reinitializeConnection } = await import("../../serial_backend");
-            reinitializeConnection();
-            const reply = ram.mismatches.length
-                ? `valeur pas prise telle quelle par la carte : ${ram.mismatches.slice(0, 3).join(" ; ")}`
-                : "écriture d'onglet non relue en mémoire vive";
-            const write = writes.find((w) => w.cli === undefined);
-            return { ok: false, reason: "refus", index: writes.indexOf(write), write, reply, file: backup.file };
-        }
-    }
+    // réponse attendue après « save » : l'état en mémoire vive après toutes les écritures (CLI compris)
+    const keys = [...new Set(plan.filter((p) => p.checkable).flatMap((p) => p.keys))];
+    const expected = await readExpected(keys, read);
+    const tabPlan = {
+        expected,
+        unchecked: tabUnchecked + keys.filter((k) => !(k in expected)).length,
+        total: plan.length,
+    };
     let saved = await saveAndVerify(backup.lines, { commands: cliCommands, file: backup.file });
     if (saved.ok && tabPlan.total) {
         saved = await withTabReread(saved, tabPlan);

@@ -227,6 +227,11 @@ async function save() {
         return;
     }
     gui_log(i18n.getMessage("tfStudioBackupSaved", [backup.file]));
+    // TrueGlide (28/12/2026, audit) : la liste complète, comme Studio et Réglage
+    if (!(await askConfirm(i18n.getMessage("tfTrueglideSendConfirmList", [commands.length, commands.join("\n")])))) {
+        state.value = "ready";
+        return;
+    }
     // power_guard_current de 1 à 9 A : le drone ne pourra pas voler (valeur de banc) : confirmation
     const low = lowCurrentLimit(commands);
     if (low !== null && !(await askConfirm(i18n.getMessage("tfPowerGuardLowConfirm", [low])))) {
@@ -315,6 +320,11 @@ async function applyCameraPower() {
         return;
     }
     gui_log(i18n.getMessage("tfStudioBackupSaved", [backup.file]));
+    // TrueGlide (28/12/2026, audit) : la caméra non plus n'est pas écrite sans question
+    if (!(await askConfirm(i18n.getMessage("tfTrueglideSendConfirmList", [1, command])))) {
+        state.value = "ready";
+        return;
+    }
     try {
         const failed = cliRefused(await send(command), command);
         if (failed) {

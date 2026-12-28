@@ -11,7 +11,7 @@ describe("askConfirm", () => {
 
     it("ouvre la fenêtre du logiciel avec le texte ; « oui » seulement par le bouton d'accord", async () => {
         const answer = askConfirm("Envoyer 2 changements ?");
-        await Promise.resolve();
+        await new Promise((r) => setTimeout(r, 0));
         const store = useDialogStore();
         expect(store.activeDialog?.type).toBe("TrueGlideConfirmDialog");
         expect(store.activeDialog?.props.text).toBe("Envoyer 2 changements ?");
@@ -22,7 +22,7 @@ describe("askConfirm", () => {
 
     it("Annuler, Échap ou clic à côté (événement « no ») : false", async () => {
         const answer = askConfirm("Envoyer ?");
-        await Promise.resolve();
+        await new Promise((r) => setTimeout(r, 0));
         useDialogStore().activeDialog.listeners.no();
         expect(await answer).toBe(false);
     });
@@ -30,7 +30,7 @@ describe("askConfirm", () => {
     it("deux questions : la 2e attend la réponse à la 1re", async () => {
         const first = askConfirm("A ?");
         const second = askConfirm("B ?");
-        await Promise.resolve();
+        await new Promise((r) => setTimeout(r, 0));
         const store = useDialogStore();
         expect(store.activeDialog.props.text).toBe("A ?");
         store.activeDialog.listeners.no();
@@ -43,7 +43,7 @@ describe("askConfirm", () => {
 
     it("message seul : un bouton, fenêtre fermée ensuite", async () => {
         const done = tellUser("Relecture : 1 écart");
-        await Promise.resolve();
+        await new Promise((r) => setTimeout(r, 0));
         const store = useDialogStore();
         expect(store.activeDialog.props.info).toBe(true);
         store.activeDialog.listeners.yes();
@@ -124,5 +124,25 @@ describe("askConfirm : fenêtre remplacée", () => {
         await new Promise((r) => setTimeout(r, 0));
         store.close();
         expect(await answer).toBe(false);
+    });
+});
+
+describe("askConfirm : une autre fenêtre déjà ouverte (audit N4)", () => {
+    it("la question attend qu'elle soit fermée, sans la faire disparaître", async () => {
+        const { pinia } = await import("../../src/js/pinia_instance");
+        const store = useDialogStore(pinia);
+        let closedBy = null;
+        store.open("InformationDialog", { title: "Connexion" }, { confirm: () => (closedBy = "bouton") });
+        const answer = askConfirm("Envoyer ?");
+        await new Promise((r) => setTimeout(r, 0));
+        // l'autre fenêtre est toujours là, avec ses boutons
+        expect(store.activeDialog?.type).toBe("InformationDialog");
+        store.activeDialog.listeners.confirm();
+        expect(closedBy).toBe("bouton");
+        store.close();
+        await new Promise((r) => setTimeout(r, 0));
+        expect(store.activeDialog?.type).toBe("TrueGlideConfirmDialog");
+        store.activeDialog.listeners.yes();
+        expect(await answer).toBe(true);
     });
 });

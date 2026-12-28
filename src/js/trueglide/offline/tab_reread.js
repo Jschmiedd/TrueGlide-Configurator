@@ -30,8 +30,9 @@ export function readKeysOf(code, payload, names, msp) {
 // Préparation, avant toute écriture. writes : écritures dans l'ordre ; names : MSPCodes ; harvested : rec.msp (pour
 // trouver les lectures) ; read(code, paramHex) -> hex | null : lecture sur la vraie carte.
 // Rend { expected: { clé: hex }, unchecked: nombre d'écritures d'onglet sans relecture possible, total }.
-export async function prepareTabReread(writes, names, harvested, read) {
-    const tab = writes.filter((w) => w.cli === undefined);
+// Plan, sans rien lire : pour chaque écriture d'onglet (dans l'ordre), { write, code, payload, keys, checkable }.
+// checkable : la carte peut la relire (lecture connue, et pas une lecture de profil quand l'envoi change de profil).
+export function planTabWrites(writes, names, harvested) {
     // un changement de profil dans l'envoi : les lectures d'un profil ne relisent plus le même profil après « save »
     const switched = writes.some((w) => PROFILE_SWITCH.test(String(w.cli ?? "").trim()));
     const profileCodes = new Set(
@@ -40,12 +41,65 @@ export async function prepareTabReread(writes, names, harvested, read) {
             .map((n) => names[n])
             .filter((c) => c !== undefined),
     );
-    const plan = tab.map((w) => {
-        const payload = fromHex(w.payload ?? "");
-        const keys = readKeysOf(Number(w.code), payload, names, harvested);
-        const checkable = keys.length > 0 && !(switched && keys.some((k) => profileCodes.has(Number(k.split(":")[0]))));
-        return { code: Number(w.code), payload, keys, checkable };
-    });
+    return writes
+        .filter((w) => w.cli === undefined)
+        .map((w) => {
+            const payload = fromHex(w.payload ?? "");
+            const keys = readKeysOf(Number(w.code), payload, names, harvested);
+            const checkable =
+                keys.length > 0 && !(switched && keys.some((k) => profileCodes.has(Number(k.split(":")[0]))));
+            return { write: w, code: Number(w.code), payload, keys, checkable };
+        });
+}
+
+async function readKeys(keys, read) {
+    const out = {};
+    for (const k of keys) {
+        const [code, param] = k.split(":");
+        let v = null;
+        try {
+            v = await read(Number(code), param);
+        } catch {
+            v = null;
+        }
+        if (typeof v === "string" && v.length) {
+            out[k] = v;
+        }
+    }
+    return out;
+}
+
+// TrueGlide (28/12/2026, audit N5) : une écriture d'onglet contrôlée par la carte juste avant et juste après elle
+// (les commandes du CLI envoyées avant ou après ne faussent plus la réponse attendue). send(write) l'écrit.
+// Rend { ok: true, after } ou { ok: false, unreadable: true } (lecture impossible, rien écrit) ou
+// { ok: false, mismatches } (écrite, pas prise telle quelle).
+export async function writeAndCheck(p, names, read, send) {
+    const before = await readKeys(p.keys, read);
+    const fake = { msp: { ...before } };
+    if (p.keys.some((k) => !(k in before)) || !applyWrite(fake, names, p.code, p.payload)) {
+        return { ok: false, unreadable: true };
+    }
+    await send(p.write);
+    const after = await readKeys(p.keys, read);
+    const check = await checkTabReread(
+        Object.fromEntries(p.keys.map((k) => [k, fake.msp[k]])),
+        names,
+        async (code, param) => after[`${code}:${param}`] ?? null,
+    );
+    if (check.mismatches.length || check.unchecked) {
+        return { ok: false, mismatches: check.mismatches.length ? check.mismatches : ["relecture impossible"] };
+    }
+    return { ok: true, after };
+}
+
+// Lecture des clés, après toutes les écritures : la réponse attendue après « save ».
+export async function readExpected(keys, read) {
+    return readKeys(keys, read);
+}
+
+export async function prepareTabReread(writes, names, harvested, read) {
+    const plan = planTabWrites(writes, names, harvested);
+    const tab = plan;
     const before = {};
     for (const k of new Set(plan.filter((p) => p.checkable).flatMap((p) => p.keys))) {
         const [code, param] = k.split(":");

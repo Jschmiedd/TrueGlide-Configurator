@@ -360,6 +360,15 @@ export function useCli(): Cli {
     };
 
     const sendNativeAutoComplete = (line: string, callback?: SendCallback) => {
+        // TrueGlide (28/12/2026, audit) : carte trop récente (lecture seule) : la complétion du firmware (Tab) n'est pas
+        // envoyée : elle laisserait la ligne tapée dans le firmware, et Entrée l'exécuterait sans contrôle
+        if (MSP.writeGuard) {
+            writeToOutput(
+                `<span class="error_message">${escapeHtml(i18n.getMessage("tfCliReadOnlyTooNew", [`${line} ⇥`]))}</span><br>`,
+            );
+            callback?.({ bytesSent: 0 });
+            return;
+        }
         cliBufferIsEditLine = true;
         send(`${line}\t`, callback);
     };
@@ -400,6 +409,19 @@ export function useCli(): Cli {
             pendingCommands = null;
             const command = outputArray.shift()!.trim();
             const line = isFirstLine && cliBufferIsEditLine && cliBuffer ? getCliCommand(command, cliBuffer) : command;
+            // TrueGlide (28/12/2026, audit) : carte trop récente : la ligne entière est contrôlée (pas seulement la fin
+            // envoyée après une complétion) ; refusée : rien n'est envoyé, le collage s'arrête là
+            if (
+                MSP.writeGuard &&
+                (cliWriteRefused(command) || (cliBufferIsEditLine && cliWriteRefused(`${cliBuffer}${line}`)))
+            ) {
+                writeToOutput(
+                    `<span class="error_message">${escapeHtml(i18n.getMessage("tfCliReadOnlyTooNew", [command]))}</span><br>`,
+                );
+                MSP.onWriteRefused?.("CLI");
+                pendingCommands = null;
+                return;
+            }
             isFirstLine = false;
             const processingDelay = command.toLowerCase().startsWith("profile")
                 ? state.profileSwitchDelayMs

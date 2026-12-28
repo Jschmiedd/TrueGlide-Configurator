@@ -10082,6 +10082,9 @@
     "tfOfflineSendKeptLost": {
         "message": "$1 changement(s) restent préparés, mais la carte a perdu sa configuration : les renvoyer ne mettrait que ces changements par-dessus les réglages d'usine. D'abord coller la sauvegarde $2 dans le CLI, puis récolter la carte à nouveau."
     },
+    "tfOfflineSendTabPreviewFailed": {
+        "message": "(des changements d'onglet n'ont pas d'avant → après : la vraie carte n'a pas pu les relire ici ; les vérifier à l'écran après l'envoi)"
+    },
     "tfOfflineSendTabChanges": {
         "message": "Changements faits dans les onglets, champ par champ (avant, lu sur la vraie carte → après) :"
     },
@@ -10126,6 +10129,9 @@
     },
     "tfVerifyMismatch": {
         "message": "ATTENTION : après l'enregistrement, $1 réglage(s) n'ont pas la valeur envoyée : $2. Ne volez pas avant d'avoir vérifié (diff all). Sauvegarde : $3."
+    },
+    "tfTrueglideSendConfirmList": {
+        "message": "Envoyer ces $1 commande(s) à la carte, puis enregistrer ?\n\n$2\n\nHélices retirées. Une sauvegarde (diff all) a été faite. À la première commande refusée, rien n'est enregistré. La carte redémarre à la fin."
     },
     "tfStudioSendConfirmList": {
         "message": "Envoyer ces $1 commande(s) de Studio à la carte, puis enregistrer ?\n\n$2\n\nHélices retirées. Une sauvegarde (diff all) est faite avant. À la première commande refusée, rien n'est enregistré. La carte redémarre à la fin."

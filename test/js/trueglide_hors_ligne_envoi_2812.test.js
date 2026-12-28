@@ -304,7 +304,9 @@ describe("envoi des changements préparés", () => {
         try {
             board = makeBoard([{ code: MSPCodes.MSP_SET_FAILSAFE_CONFIG, payload: "1400" }]);
             const r = await sendNow();
-            expect(r).toMatchObject({ ok: false, reason: "nonRelisible", profile: false });
+            expect(r).toMatchObject({ ok: false, reason: "refus" });
+            expect(r.reply).toMatch(/n'a pas pu la relire/);
+            expect(reinitializeConnection).toHaveBeenCalledTimes(1);
             expect(spy.mock.calls.some((c) => c[0] === MSPCodes.MSP_SET_FAILSAFE_CONFIG)).toBe(false);
             expect(saveAndVerify).not.toHaveBeenCalled();
         } finally {
@@ -326,6 +328,57 @@ describe("envoi des changements préparés", () => {
             const { readFileSync } = await import("node:fs");
             const fr = JSON.parse(readFileSync("locales/fr/messages.json", "utf8"));
             expect(fr.tfOfflineSendNoRereadProfile.message).toMatch(/sélectionnez-le.*récoltez, préparez, envoyez/);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+    it("N5 : une commande CLI de l'envoi qui change la même lecture ne donne pas de faux écart", async () => {
+        const { real, spy } = await tabBoard();
+        // « set blackbox_device » change l'octet 1 de MSP_BLACKBOX_CONFIG, après l'écriture d'onglet
+        const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
+        board = makeBoard([{ code: MSPCodes.MSP_SET_BLACKBOX_CONFIG, payload: "02" }, { cli: "set p_roll = 50" }]);
+        board.msp = { [`${MSPCodes.MSP_BLACKBOX_CONFIG}:`]: "01010101010000" };
+        cliSend.mockImplementationOnce(async (c) => {
+            real.bytes[1] = 3;
+            return [`${c.match(/set (\w+)/)[1]} set to 50`];
+        });
+        try {
+            saveAndVerify.mockResolvedValue({
+                ok: true,
+                verified: true,
+                lost: false,
+                after: ["set p_roll = 50"],
+                checked: 1,
+                mismatches: [],
+                unchecked: 0,
+            });
+            const r = await sendNow();
+            expect(r).toMatchObject({ ok: true, mismatches: [] });
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    it("à risque non relisible (changement de profil) : refusé dès les contrôles, avant sauvegarde et question", async () => {
+        const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
+        const { checkBeforeSend } = await import("../../src/js/trueglide/offline/send.js");
+        Object.assign(useFlightControllerStore().config, { apiVersion: "1.49.0" });
+        board = makeBoard([{ cli: "profile 1" }, { code: MSPCodes.MSP_SET_PID_ADVANCED, payload: "0000" }]);
+        board.cli["dump all"].push("profile 1");
+        expect(await checkBeforeSend()).toMatchObject({ ok: false, reason: "nonRelisible", profile: true });
+        expect(backupBeforeWrite).not.toHaveBeenCalled();
+    });
+
+    it("17 : aperçu incomplet (lecture impossible) : marqué, pour que la question le dise", async () => {
+        const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
+        const MSP = (await import("../../src/js/msp")).default;
+        const spy = vi.spyOn(MSP, "promise").mockImplementation(async () => ({}));
+        try {
+            board = makeBoard([{ code: MSPCodes.MSP_SET_BLACKBOX_CONFIG, payload: "02" }]);
+            board.msp = { [`${MSPCodes.MSP_BLACKBOX_CONFIG}:`]: "01010101010000" };
+            const { previewTabChanges } = await import("../../src/js/trueglide/offline/send.js");
+            const lines = await previewTabChanges();
+            expect(lines.incomplete).toBe(true);
         } finally {
             spy.mockRestore();
         }

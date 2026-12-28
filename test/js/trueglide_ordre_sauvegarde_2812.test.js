@@ -22,6 +22,7 @@ describe("sauvegarde avant la première question", () => {
         ["src/components/tabs/TrueGlideStudioTab.vue", "sendCommands"],
         ["src/components/tabs/TrueGlideTuneTab.vue", "appliquer"],
         ["src/components/tabs/TrueGlideTab.vue", "save"],
+        ["src/components/tabs/TrueGlideTab.vue", "applyCameraPower"],
         ["src/components/trueglide/TrueGlideOfflineBox.vue", "sendNow"],
     ])("%s (%s)", (file, fn) => {
         const b = body(source(file), fn);
@@ -35,6 +36,11 @@ describe("sauvegarde avant la première question", () => {
         expect(b.indexOf("checkBeforeSend(")).toBeGreaterThan(-1);
         expect(b.indexOf("checkBeforeSend(")).toBeLessThan(b.indexOf("backupBeforeWrite("));
     });
+});
+
+it("onglet TrueGlide : question générale avec la liste (comme Studio et Réglage)", () => {
+    const b = body(source("src/components/tabs/TrueGlideTab.vue"), "save");
+    expect(b).toMatch(/askConfirm\(i18n\.getMessage\("tfTrueglideSendConfirmList"/);
 });
 
 describe("réponses du CLI : le même contrôle partout (cliRefused)", () => {

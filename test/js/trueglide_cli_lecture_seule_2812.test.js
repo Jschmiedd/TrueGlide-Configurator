@@ -99,3 +99,57 @@ describe("onglet CLI (useCli.sendLine)", () => {
         expect(serial.send).toHaveBeenCalledTimes(1);
     });
 });
+
+describe("audit 28/12 : contournements de la lecture seule", () => {
+    it("N2 : retour chariot, tabulation, caractère de contrôle dans la ligne : refusé", () => {
+        expect(cliWriteRefused("get\rset p_roll = 1")).toBe(true);
+        expect(cliWriteRefused("get p_roll\tset")).toBe(true);
+        expect(cliWriteRefused("diff\u0000")).toBe(true);
+        // fin de ligne seule : permis
+        expect(cliWriteRefused("get p_roll\r\n")).toBe(false);
+    });
+    it("N2 : « show » / « list » seulement là où le firmware les connaît", () => {
+        for (const line of [
+            "aux list",
+            "adjrange show",
+            "profile list",
+            "rateprofile show",
+            "map list",
+            "serial show",
+        ]) {
+            expect(cliWriteRefused(line), line).toBe(true);
+        }
+        for (const line of [
+            "feature list",
+            "beeper list",
+            "mixer list",
+            "dma show",
+            "timer show",
+            "timer list",
+            "resource show",
+        ]) {
+            expect(cliWriteRefused(line), line).toBe(false);
+        }
+    });
+    it("N1 : Tab (complétion du firmware) n'envoie rien ; Entrée ensuite n'exécute rien qui écrive", async () => {
+        const { createPinia, setActivePinia } = await import("pinia");
+        setActivePinia(createPinia());
+        const MSP = (await import("../../src/js/msp")).default;
+        const { serial } = await import("../../src/js/serial");
+        const { useCli } = await import("../../src/composables/useCli");
+        serial.send.mockClear();
+        MSP.writeGuard = () => null;
+        const cli = useCli();
+        cli.windowWrapperRef.value = document.createElement("div");
+        cli.cliWindowRef.value = document.createElement("div");
+        cli.state.commandInput = "set p_roll = 123";
+        cli.handleCommandKeyDown(new KeyboardEvent("keydown", { key: "Tab" }));
+        expect(serial.send).not.toHaveBeenCalled();
+        cli.state.commandInput = "save";
+        cli.handleCommandKeyDown(new KeyboardEvent("keydown", { key: "Enter" }));
+        await new Promise((r) => setTimeout(r, 50));
+        const sent = serial.send.mock.calls.map((c) => new TextDecoder().decode(c[0]));
+        expect(sent.some((t) => /save|set/.test(t))).toBe(false);
+        MSP.writeGuard = null;
+    });
+});

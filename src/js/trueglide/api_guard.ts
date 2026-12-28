@@ -146,11 +146,16 @@ export function isBlockedWriteName(name: string): boolean {
 // seule (avant : seul MSP était gardé, le CLI écrivait encore). Permis : lectures et listes, commentaires, « exit »
 // (redémarrage sans enregistrer), « bl » et « dfu » (pour flasher un autre firmware).
 const CLI_READ_ONLY =
-    /^(|#.*|(get|diff|dump|help)(\s.*)?|status|version|tasks|exit|bl(\s+rom)?|dfu|(resource|serial|feature|aux|map|rxfail|rxrange|adjrange|dma|timer|mixer|beeper|vtxtable|profile|rateprofile|battery_profile)\s*(show|list)?)$/i;
+    /^(|#.*|(get|diff|dump|help)(\s.*)?|status|version|tasks|exit|bl(\s+rom)?|dfu|resource|serial|feature|aux|map|rxfail|rxrange|adjrange|dma|timer|mixer|beeper|vtxtable|profile|rateprofile|battery_profile|feature\s+list|beeper\s+list|mixer\s+list|dma\s+show|timer\s+(list|show)|resource\s+show)$/i;
+// TrueGlide (28/12/2026, audit) : « show » et « list » seulement là où le firmware les connaît (src/main/cli/cli.c) :
+// ailleurs (« aux list », « profile list »…) le mot est lu comme un numéro et la commande ÉCRIT (aux 0 effacé, profil
+// 0 choisi). Caractère de contrôle dans la ligne (retour chariot, tabulation…) : refusé, le firmware y coupe aussi.
+const CONTROL_CHAR = /[\u0000-\u001f\u007f]/;
 
 /** true si cette ligne du CLI écrit (ou peut écrire) dans la carte. */
 export function cliWriteRefused(line: string): boolean {
-    return !CLI_READ_ONLY.test(String(line).trim());
+    const text = String(line);
+    return CONTROL_CHAR.test(text.replace(/[\r\n]+$/, "")) || !CLI_READ_ONLY.test(text.trim());
 }
 
 export function apiTooNew(apiVersion: string, maxSupported: string): boolean {

@@ -261,7 +261,9 @@ async function sendNow() {
     }
     // TrueGlide (28/12/2026) : écritures d'onglet, champ par champ, avant → après (avant : lu sur la vraie carte)
     const { previewTabChanges } = await import("@/js/trueglide/offline/send.js");
-    const tabLines = await previewTabChanges().catch(() => []);
+    // aperçu impossible (lecture de la vraie carte refusée…) : la question le dit
+    const preview = await previewTabChanges().catch(() => Object.assign([], { incomplete: true }));
+    const tabLines = preview.incomplete ? [...preview, msg("tfOfflineSendTabPreviewFailed")] : [...preview];
     if (!(await askConfirm(sendQuestion(tabLines)))) {
         state.sending = false;
         state.sent = msg("tfOfflineSendCancelledBackup", [backup.file]);
