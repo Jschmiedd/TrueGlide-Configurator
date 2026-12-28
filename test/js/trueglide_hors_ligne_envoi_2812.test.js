@@ -180,4 +180,54 @@ describe("envoi des changements préparés", () => {
         expect(r.risky).toContainEqual({ command: "MSP_SET_FAILSAFE_CONFIG", before: "set failsafe_procedure = DROP" });
         expect(cliSend).not.toHaveBeenCalled();
     });
+    it("12 : écriture d'onglet relue différente après l'enregistrement : écart signalé, changements gardés", async () => {
+        const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
+        const MSP = (await import("../../src/js/msp")).default;
+        const BB = MSPCodes.MSP_BLACKBOX_CONFIG;
+        // lecture de la vraie carte : avant l'envoi, puis après (la carte n'a pas pris la valeur)
+        const real = Uint8Array.from([1, 1, 1, 1, 1, 0, 0]);
+        const spy = vi
+            .spyOn(MSP, "promise")
+            .mockImplementation(async (code) => (code === BB ? { data: new DataView(real.buffer) } : {}));
+        try {
+            board = makeBoard([{ code: MSPCodes.MSP_SET_BLACKBOX_CONFIG, payload: "02" }]);
+            board.msp = { [`${BB}:`]: "01010101010000" };
+            saveAndVerify.mockResolvedValue({
+                ok: true,
+                verified: true,
+                lost: false,
+                after: ["set p_roll = 45"],
+                checked: 0,
+                mismatches: [],
+                unchecked: 0,
+            });
+            const r = await sendNow();
+            expect(r.ok).toBe(true);
+            expect(r.mismatches).toEqual(["MSP_BLACKBOX_CONFIG : octet 1 envoyé 2, relu 1"]);
+            expect(saveBoard.mock.calls[0][0].writes).toEqual([
+                { code: MSPCodes.MSP_SET_BLACKBOX_CONFIG, payload: "02" },
+            ]);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+    it("12 : carte pas reconnectée après l'enregistrement : écriture d'onglet comptée « non relue »", async () => {
+        const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
+        const MSP = (await import("../../src/js/msp")).default;
+        const BB = MSPCodes.MSP_BLACKBOX_CONFIG;
+        const real = Uint8Array.from([1, 1, 1, 1, 1, 0, 0]);
+        const spy = vi
+            .spyOn(MSP, "promise")
+            .mockImplementation(async (code) => (code === BB ? { data: new DataView(real.buffer) } : {}));
+        try {
+            board = makeBoard([{ code: MSPCodes.MSP_SET_BLACKBOX_CONFIG, payload: "02" }]);
+            board.msp = { [`${BB}:`]: "01010101010000" };
+            saveAndVerify.mockResolvedValue({ ok: true, verified: false, lost: false, pending: true });
+            const r = await sendNow();
+            expect(r.unchecked).toBe(1);
+            expect(r.checked).toBe(0);
+        } finally {
+            spy.mockRestore();
+        }
+    });
 });

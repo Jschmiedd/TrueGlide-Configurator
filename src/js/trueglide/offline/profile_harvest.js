@@ -17,7 +17,7 @@ const PID_READS = ["MSP_PID", "MSP_PID_ADVANCED", "MSP_FILTER_CONFIG", "MSP_SIMP
 const RATE_READS = ["MSP_RC_TUNING"];
 // currentBatteryProfile : tensions et capacité (MSP_BATTERY_CONFIG), capacité (MSP_BATTERY_STATE)
 const BATTERY_READS = ["MSP_BATTERY_CONFIG", "MSP_BATTERY_STATE"];
-const READS = { pid: PID_READS, rate: RATE_READS, battery: BATTERY_READS };
+export const READS = { pid: PID_READS, rate: RATE_READS, battery: BATTERY_READS };
 // MSP2_GET_TEXT : 3 nom du profil PID, 4 nom du profil de rates, 11 nom du profil batterie
 const TEXT_NAME = { pid: "03", rate: "04", battery: "0b" };
 const CLI_NAME = { pid: "profile", rate: "rateprofile", battery: "battery_profile" };

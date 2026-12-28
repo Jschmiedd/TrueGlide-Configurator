@@ -1,0 +1,117 @@
+// TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
+// Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
+// TrueGlide (28/12/2026, audit du protocole hors ligne) : relecture des écritures d'onglet (MSP) après l'enregistrement.
+// Avant l'envoi, les lectures que chaque écriture change sont lues sur la vraie carte ; les écritures y sont
+// appliquées comme le fait la carte hors ligne (applyWrite, même règle que le firmware) : c'est la réponse attendue.
+// Après « save » et la reconnexion, ces lectures sont refaites et comparées octet par octet. Lecture impossible, ou
+// écriture sans lecture connue : « non relue », jamais « OK ».
+
+import { applyWrite } from "./writes.js";
+import { fromHex, hex } from "./frames.js";
+import { READS } from "./profile_harvest.js";
+
+const PROFILE_SWITCH = /^(profile|rateprofile|battery_profile)\s+\d+$/i;
+
+// Clés « code:paramètres » des lectures qu'une écriture change (celles que applyWrite consulte).
+export function readKeysOf(code, payload, names, msp) {
+    const touched = new Set();
+    const tracked = new Proxy(structuredClone(msp ?? {}), {
+        get(target, key) {
+            if (typeof key === "string") {
+                touched.add(key);
+            }
+            return target[key];
+        },
+    });
+    applyWrite({ msp: tracked }, names, code, Uint8Array.from(payload));
+    return [...touched].filter((k) => /^\d+:[0-9a-f]*$/.test(k));
+}
+
+// Préparation, avant toute écriture. writes : écritures dans l'ordre ; names : MSPCodes ; harvested : rec.msp (pour
+// trouver les lectures) ; read(code, paramHex) -> hex | null : lecture sur la vraie carte.
+// Rend { expected: { clé: hex }, unchecked: nombre d'écritures d'onglet sans relecture possible, total }.
+export async function prepareTabReread(writes, names, harvested, read) {
+    const tab = writes.filter((w) => w.cli === undefined);
+    // un changement de profil dans l'envoi : les lectures d'un profil ne relisent plus le même profil après « save »
+    const switched = writes.some((w) => PROFILE_SWITCH.test(String(w.cli ?? "").trim()));
+    const profileCodes = new Set(
+        Object.values(READS)
+            .flat()
+            .map((n) => names[n])
+            .filter((c) => c !== undefined),
+    );
+    const plan = tab.map((w) => {
+        const payload = fromHex(w.payload ?? "");
+        const keys = readKeysOf(Number(w.code), payload, names, harvested);
+        const checkable = keys.length > 0 && !(switched && keys.some((k) => profileCodes.has(Number(k.split(":")[0]))));
+        return { code: Number(w.code), payload, keys, checkable };
+    });
+    const before = {};
+    for (const k of new Set(plan.filter((p) => p.checkable).flatMap((p) => p.keys))) {
+        const [code, param] = k.split(":");
+        let v = null;
+        try {
+            v = await read(Number(code), param);
+        } catch {
+            v = null;
+        }
+        if (typeof v === "string" && v.length) {
+            before[k] = v;
+        }
+    }
+    const fake = { msp: { ...before } };
+    let unchecked = 0;
+    for (const p of plan) {
+        if (!p.checkable || p.keys.some((k) => !(k in before)) || !applyWrite(fake, names, p.code, p.payload)) {
+            unchecked++;
+            p.checkable = false;
+        }
+    }
+    const keys = new Set(plan.filter((p) => p.checkable).flatMap((p) => p.keys));
+    const expected = Object.fromEntries([...keys].map((k) => [k, fake.msp[k]]));
+    return { expected, unchecked, total: tab.length };
+}
+
+// Après « save » : chaque lecture attendue est refaite. Rend { checked, mismatches, unchecked } (en lectures).
+export async function checkTabReread(expected, names, read) {
+    const nameOf = (code) => Object.keys(names).find((n) => names[n] === code) ?? `MSP ${code}`;
+    const out = { checked: 0, mismatches: [], unchecked: 0 };
+    for (const [k, want] of Object.entries(expected)) {
+        const [code, param] = k.split(":");
+        let got = null;
+        try {
+            got = await read(Number(code), param);
+        } catch {
+            got = null;
+        }
+        if (typeof got !== "string" || !got.length) {
+            out.unchecked++;
+            continue;
+        }
+        out.checked++;
+        if (got !== want) {
+            const a = fromHex(want);
+            const b = fromHex(got);
+            let i = 0;
+            while (i < Math.max(a.length, b.length) && a[i] === b[i]) {
+                i++;
+            }
+            out.mismatches.push(
+                `${nameOf(Number(code))}${param ? ` (${param})` : ""} : octet ${i} envoyé ${a[i] ?? "-"}, relu ${b[i] ?? "-"}`,
+            );
+        }
+    }
+    return out;
+}
+
+// Lecture MSP sur la vraie carte, en hex (null si refusée ou vide).
+export function mspReader(MSP) {
+    return async (code, param) => {
+        const response = await MSP.promise(code, param ? fromHex(param) : undefined);
+        const view = response?.data;
+        if (!view || !view.byteLength) {
+            return null;
+        }
+        return hex(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
+    };
+}

@@ -29,6 +29,7 @@ import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
 import { forbiddenWrite } from "./safety.js";
 import { harvestedProfiles, unknownSettingWrite } from "./profiles.js";
 import { invalidSetValue } from "./board.js";
+import { checkTabReread, mspReader, prepareTabReread } from "./tab_reread.js";
 
 // TrueGlide (22/11/2026) : résultat d'un envoi réussi, avec tout le résultat de la relecture (relecture en attente,
 // réglages contrôlés, réglages relus avec une autre valeur) ; sinon l'écran disait « non relue » au lieu de « relue à
@@ -46,6 +47,22 @@ export function sentResult(count, saved, file) {
         profiles: saved.profiles,
         replaced: saved.replaced,
         file,
+    };
+}
+
+// Relecture des écritures d'onglet ajoutée à celle du CLI : contrôlées, différentes, non relues (jamais « OK » sans
+// relecture : carte pas reconnectée, configuration perdue, lecture impossible).
+async function withTabReread(saved, plan) {
+    const expected = Object.keys(plan.expected).length;
+    const t =
+        saved.verified && !saved.lost
+            ? await checkTabReread(plan.expected, MSPCodes, mspReader(MSP))
+            : { checked: 0, mismatches: [], unchecked: expected };
+    return {
+        ...saved,
+        checked: (saved.checked ?? 0) + t.checked,
+        mismatches: [...(saved.mismatches ?? []), ...t.mismatches],
+        unchecked: (saved.unchecked ?? 0) + t.unchecked + plan.unchecked,
     };
 }
 
@@ -157,6 +174,9 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
     if (risky.length && !risksOk) {
         return { ok: false, reason: "risque", risky, file: backup.file, backup };
     }
+    // TrueGlide (28/12/2026) : réponses attendues des lectures que changent les écritures d'onglet, pour les relire
+    // après l'enregistrement (lues sur la vraie carte avant toute écriture)
+    const tabPlan = await prepareTabReread(writes, MSPCodes, rec.msp, mspReader(MSP));
     for (let i = 0; i < writes.length; i++) {
         onProgress?.({ step: i + 1, total: writes.length });
         const w = writes[i];
@@ -182,7 +202,10 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
             return { ok: false, reason: "refus", index: i, write: w, reply: refused, file: backup.file };
         }
     }
-    const saved = await saveAndVerify(backup.lines, { commands: cliCommands, file: backup.file });
+    let saved = await saveAndVerify(backup.lines, { commands: cliCommands, file: backup.file });
+    if (saved.ok && tabPlan.total) {
+        saved = await withTabReread(saved, tabPlan);
+    }
     if (!saved.ok) {
         // TrueGlide (28/12/2026) : enregistrement non confirmé : la carte redémarre sans enregistrer, pour que les
         // réglages envoyés ne restent pas actifs en mémoire vive (avant : la carte gardait de quoi voler avec)
