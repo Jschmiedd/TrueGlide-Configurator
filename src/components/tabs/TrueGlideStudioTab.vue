@@ -143,7 +143,7 @@ async function sendCommands(id, texte) {
         for (const command of commands) {
             let refused;
             try {
-                refused = cliRefused(await send(command));
+                refused = cliRefused(await send(command), command);
             } catch (error) {
                 refused = String(error?.message ?? error);
             }

@@ -132,9 +132,10 @@ export function lowCurrentLimit(commands) {
 // Commandes à risque (moteurs, mélangeur, ressources, failsafe, armement, orientation) avec leur valeur avant
 // (lue dans la sauvegarde) : [{ command, before }]. Contre-audit N4.
 const RISKY_SET =
-    /^set\s+(failsafe_\w+|yaw_motors_reversed|motor_output_reordering|3d_\w+|motor_pwm_protocol|align_board_\w+|small_angle|runaway_takeoff_\w+|mixer_type|min_command|max_throttle|dshot_idle_value|gyro_\w*sensor_align\w*|ap_rx_loss_policy|\w+_uart)\s*=/i;
+    /^set\s+(failsafe_\w+|yaw_motors_reversed|motor_output_reordering|3d_\w+|motor_pwm_protocol|align_board_\w+|small_angle|runaway_takeoff_\w+|mixer_type|min_command|max_throttle|dshot_idle_value|gyro_\w*sensor_align\w*|ap_rx_loss_policy|serialrx_\w+|\w+_uart)\s*=/i;
 // TrueGlide (audit du 07/11/2026, F5) : aussi l'arrêt moteur (MOTOR_STOP) et les ports série (port du récepteur).
 // Firmware 2026.12 : les ports sont des réglages par fonction (rx_uart, msp_1_uart…), dans RISKY_SET (15/12/2026).
+// TrueGlide (28/12/2026) : aussi le protocole du récepteur (serialrx_provider, serialrx_inverted…).
 const RISKY_LINE = /^(mixer|mmix|smix|resource|timer|dma|map|aux|rxfail|serial)\b|^feature\s+-?(3D|MOTOR_STOP)\b/i;
 
 // TrueGlide (audit indépendant du 07/11/2026) : PID. La question n'est posée que pour un changement net (plus de 50 %
@@ -468,7 +469,50 @@ export const RISKY_MSP_NAMES = [
     // TrueGlide (15/12/2026) : onglet Ports (port du récepteur, MSP…)
     "MSP_SET_CF_SERIAL_CONFIG",
     "MSP2_COMMON_SET_SERIAL_CONFIG",
+    // TrueGlide (28/12/2026) : onglet Récepteur (protocole du récepteur)
+    "MSP_SET_RX_CONFIG",
 ];
+
+// TrueGlide (28/12/2026) : réglages du CLI touchés par chaque écriture d'onglet à risque, pour montrer la valeur d'avant
+// (lignes de la sauvegarde) dans la question ; avant : seulement « voir la sauvegarde ». Noms du firmware 2026.12.
+export const TAB_WRITE_SETTINGS = {
+    MSP_SET_MIXER_CONFIG: /^set\s+(mixer_type|yaw_motors_reversed)\s*=|^mixer\s/i,
+    MSP_SET_MOTOR_CONFIG: /^set\s+(min_command|max_throttle|motor_poles|motor_kv|dshot_bidir)\s*=/i,
+    MSP_SET_MOTOR_3D_CONFIG: /^set\s+3d_\w+\s*=/i,
+    MSP2_SET_MOTOR_OUTPUT_REORDERING: /^set\s+motor_output_reordering\s*=/i,
+    MSP_SET_FAILSAFE_CONFIG: /^set\s+failsafe_\w+\s*=/i,
+    MSP_SET_FEATURE_CONFIG: /^feature\s/i,
+    MSP_SET_BOARD_ALIGNMENT_CONFIG: /^set\s+align_board_\w+\s*=/i,
+    MSP_SET_MODE_RANGE: /^aux\s/i,
+    MSP_SET_ARMING_CONFIG: /^set\s+(auto_disarm_delay|small_angle|gyro_cal_on_first_arm)\s*=/i,
+    MSP_SET_RX_MAP: /^map\s/i,
+    MSP_SET_RXFAIL_CONFIG: /^rxfail\s/i,
+    MSP_SET_ADVANCED_CONFIG:
+        /^set\s+(motor_pwm_protocol|motor_pwm_rate|motor_pwm_inversion|pid_process_denom|dshot_idle_value|motor_idle|dshot_bidir|use_unsynced_pwm)\s*=/i,
+    MSP_SET_SENSOR_ALIGNMENT: /^set\s+(gyro_\w*align\w*|acc_align\w*|align_mag|mag_align_\w+)\s*=/i,
+    MSP_SET_PID_ADVANCED:
+        /^set\s+(feedforward_\w+|iterm_\w+|anti_gravity_\w+|d_max_\w+|throttle_boost\w*|acro_trainer_\w+|angle_limit|horizon_\w+|tpa_\w+|vbat_sag_compensation|thrust_linear|motor_output_limit|auto_profile_cell_count|dyn_idle_\w+|launch_\w+|pidsum_limit\w*|yaw_lowpass_hz)\s*=/i,
+    MSP_SET_ACC_TRIM: /^set\s+acc_trim_\w+\s*=/i,
+    MSP_SET_CF_SERIAL_CONFIG: /^serial\s|^set\s+\w+_uart\s*=/i,
+    MSP2_COMMON_SET_SERIAL_CONFIG: /^serial\s|^set\s+\w+_uart\s*=/i,
+    MSP_SET_RX_CONFIG:
+        /^set\s+(serialrx_\w+|rx_spi_\w+|rx_min_usec|rx_max_usec|rc_smoothing\w*|airmode_start_throttle_percent|rssi_channel|fpv_mix_degrees)\s*=/i,
+};
+const TAB_BEFORE_MAX_LINES = 6;
+
+// Valeur d'avant d'une écriture d'onglet à risque : ses lignes dans la sauvegarde (diff all), ou null (valeurs par défaut).
+export function tabWriteBefore(name, backupLines) {
+    const rule = TAB_WRITE_SETTINGS[name];
+    if (!rule) {
+        return "onglet";
+    }
+    const lines = (backupLines ?? []).map((l) => String(l).trim()).filter((l) => rule.test(l));
+    if (!lines.length) {
+        return null;
+    }
+    const shown = lines.slice(0, TAB_BEFORE_MAX_LINES).join(" ; ");
+    return lines.length > TAB_BEFORE_MAX_LINES ? `${shown} ; …` : shown;
+}
 
 // Texte de la confirmation des changements à risque (msg : (clé, [args]) -> texte).
 export function riskyQuestion(risky, msg) {

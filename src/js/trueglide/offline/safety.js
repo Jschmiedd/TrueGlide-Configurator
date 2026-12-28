@@ -13,8 +13,10 @@ import { writeCodes } from "./board.js";
 // vol, 99 armement bloqué/débloqué, 200 voies radio, 201 GPS, 205 et 206 étalonnages, 209 point de passage,
 // 210 changement de profil, 211 cap, 214 moteurs, 245 passerelle ESC, 246 horloge, 248 identité de la carte,
 // 249 signature, 250 enregistrement.
+// TrueGlide (28/12/2026, audit) : aussi 183 copie de profil, 219 remise à zéro des PID du profil, 12291 commande DShot
+// envoyée aux ESC (MSP2_SEND_DSHOT_COMMAND) ; avant, seul leur nom les arrêtait.
 export const FORBIDDEN_CODE_NUMBERS = new Set([
-    68, 72, 99, 200, 201, 205, 206, 209, 210, 211, 214, 245, 246, 248, 249, 250,
+    68, 72, 99, 183, 200, 201, 205, 206, 209, 210, 211, 214, 219, 245, 246, 248, 249, 250, 12291,
 ]);
 
 export function allowedWriteCodes(MSPCodes) {

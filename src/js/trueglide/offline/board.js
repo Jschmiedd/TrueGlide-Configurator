@@ -87,8 +87,9 @@ export const LIVE_CODE_NAMES = [
     "MSP_ACC_CALIBRATION",
     "MSP_MAG_CALIBRATION",
     "MSP_SET_PASSTHROUGH",
-    // TrueGlide (audit du 07/11/2026, F4) : nom réel du code 245 (passerelle ESC) ; « MSP_SET_PASSTHROUGH » n'existe
-    // pas dans MSPCodes. Identité de la carte (écrite pour toujours) et GPS / cap / points de passage simulés.
+    // TrueGlide (audit du 07/11/2026, F4) : autre nom possible du code 245 (passerelle ESC), absent du MSPCodes actuel ;
+    // le 245 est de toute façon refusé par son numéro (safety.js). Identité de la carte (écrite pour toujours) et
+    // GPS / cap / points de passage simulés.
     "MSP_SET_4WAY_IF",
     "MSP_SET_BOARD_INFO",
     "MSP_SET_SIGNATURE",
@@ -200,6 +201,20 @@ export class OfflineBoard {
             }
             return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
         }
+        // TrueGlide (28/12/2026) : réglage écrit par son nom (« nom = valeur », onglet DroneCAN) : mêmes contrôles et même
+        // garde pour l'envoi qu'un « set » tapé dans le CLI ; refusé sinon (avant : perdu sans message). Sans « = »,
+        // c'est une lecture : réponse récoltée, plus bas.
+        if (m.code === this.codes.names?.MSP2_CLI_SETTING) {
+            const text = new TextDecoder().decode(Uint8Array.from(m.payload ?? [])).trim();
+            const set = text.match(/^(\w+)\s*=\s*(.+)$/);
+            if (set) {
+                const before = this.rec.writes.length;
+                this.cli(`set ${set[1]} = ${set[2].trim()}`);
+                const kept = this.rec.writes.length > before;
+                const echo = new TextEncoder().encode(`${set[1]} = ${set[2].trim()}`);
+                return { reply: encodeResponse(m.version, m.code, kept ? echo : new Uint8Array(0), !kept) };
+            }
+        }
         if (this.codes.refused?.has(m.code)) {
             return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
         }
@@ -297,6 +312,12 @@ export class OfflineBoard {
         }
         if (/^(save|exit|defaults|bl|dfu|reboot|flash_erase)\b/i.test(c)) {
             return [`# ${c} : impossible hors ligne`];
+        }
+        // TrueGlide (28/12/2026) : « set nom » sans « = » est une lecture sur la vraie carte : réponse de « get nom »,
+        // rien n'est gardé pour l'envoi (avant : la ligne était gardée comme changement préparé)
+        const read = c.match(/^set\s+(\w+)$/i);
+        if (read) {
+            return this.cli(`get ${read[1]}`);
         }
         // seulement des réglages : jamais une commande qui agit tout de suite sur la carte (moteurs, passerelle…)
         if (!isSettingCommand(c)) {

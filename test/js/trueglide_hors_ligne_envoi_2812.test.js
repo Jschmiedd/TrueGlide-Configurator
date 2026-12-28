@@ -1,0 +1,174 @@
+// TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
+// Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
+// TrueGlide : envoi des changements préparés hors ligne, défauts relevés le 28/12/2026 (3, 6, 7 et 9).
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
+import { useFlightControllerStore } from "../../src/stores/fc";
+
+// réponses de la carte, par commande ; une commande absente reçoit la confirmation « nom set to valeur »
+const replies = {};
+const cliSend = vi.fn(async (command) => {
+    if (command in replies) {
+        return replies[command];
+    }
+    const m = command.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
+    return m ? [`${m[1]} set to ${m[2]}`] : [];
+});
+const backupBeforeWrite = vi.fn(async () => ({ ok: true, file: "f.txt", lines: ["set p_roll = 45"] }));
+const saveAndVerify = vi.fn();
+const reinitializeConnection = vi.fn();
+const saveBoard = vi.fn();
+let board;
+
+vi.mock("../../src/composables/useMspCliSession", () => ({
+    send: (...a) => cliSend(...a),
+    isConnectionClosedError: () => false,
+    isMspCliSupported: () => true,
+    MIN_FC_VERSION_FOR_MSP_CLI: "4.5.4",
+}));
+vi.mock("../../src/js/trueglide/write_guard.js", async (orig) => ({
+    ...(await orig()),
+    backupBeforeWrite: (...a) => backupBeforeWrite(...a),
+    saveAndVerify: (...a) => saveAndVerify(...a),
+}));
+vi.mock("../../src/js/trueglide/offline/store.js", async (orig) => ({
+    ...(await orig()),
+    findBoardIndex: () => 0,
+    setActiveBoard: () => {},
+    loadBoard: () => board,
+    saveBoard: (...a) => saveBoard(...a),
+}));
+vi.mock("../../src/js/trueglide/offline/identity.js", async (orig) => ({
+    ...(await orig()),
+    sameBoard: () => ({ ok: true }),
+}));
+vi.mock("../../src/js/serial_backend", () => ({ reinitializeConnection: (...a) => reinitializeConnection(...a) }));
+vi.mock("../../src/js/serial", () => ({ serial: { recorder: { data: { msp: {}, unsupported: {} } } } }));
+vi.mock("../../src/js/tab_switch", () => ({ switchTab: vi.fn() }));
+
+function makeBoard(writes) {
+    return {
+        carte: { uid: "u", profil: 0, profilRate: 0 },
+        writes,
+        cli: {
+            "diff all": ["set p_roll = 45"],
+            "dump all": ["set p_roll = 45", "set i_roll = 80", "set motor_poles = 14"],
+            "get p_roll": ["p_roll = 45", "Allowed range: 0 - 250"],
+        },
+    };
+}
+
+async function sendNow() {
+    const { sendPrepared } = await import("../../src/js/trueglide/offline/send.js");
+    Object.assign(useFlightControllerStore().config, { apiVersion: "1.49.0" });
+    return sendPrepared({ force: true, risksOk: true });
+}
+
+describe("envoi des changements préparés", () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        for (const k of Object.keys(replies)) {
+            delete replies[k];
+        }
+        for (const f of [cliSend, backupBeforeWrite, saveAndVerify, reinitializeConnection, saveBoard]) {
+            f.mockClear();
+        }
+    });
+
+    it("9 : refus à la 1re commande : rien d'autre n'est envoyé, pas de « save », la carte redémarre sans enregistrer", async () => {
+        board = makeBoard([{ cli: "set p_roll = 50" }, { cli: "set i_roll = 90" }]);
+        replies["set p_roll = 50"] = ["###ERROR IN set: INVALID VALUE###"];
+        const r = await sendNow();
+        expect(r).toMatchObject({ ok: false, reason: "refus", index: 0 });
+        expect(cliSend).toHaveBeenCalledTimes(1);
+        expect(saveAndVerify).not.toHaveBeenCalled();
+        expect(reinitializeConnection).toHaveBeenCalledTimes(1);
+        expect(saveBoard).not.toHaveBeenCalled();
+    });
+
+    it("9 : refus sans mot d'erreur (pas de confirmation « set to ») : même arrêt", async () => {
+        board = makeBoard([{ cli: "set p_roll = 50" }, { cli: "set i_roll = 90" }]);
+        replies["set p_roll = 50"] = [];
+        const r = await sendNow();
+        expect(r).toMatchObject({ ok: false, reason: "refus", index: 0 });
+        expect(saveAndVerify).not.toHaveBeenCalled();
+        expect(reinitializeConnection).toHaveBeenCalledTimes(1);
+    });
+
+    it("7 : « save » échoué : la carte redémarre sans enregistrer (rien ne reste actif en mémoire vive)", async () => {
+        board = makeBoard([{ cli: "set p_roll = 50" }]);
+        saveAndVerify.mockResolvedValue({ ok: false, reason: "save", error: "la carte n'a pas redémarré" });
+        const r = await sendNow();
+        expect(r).toMatchObject({ ok: false, reason: "save" });
+        expect(reinitializeConnection).toHaveBeenCalledTimes(1);
+        expect(saveBoard).not.toHaveBeenCalled();
+    });
+
+    it("6 : relecture avec un écart : les changements préparés sont gardés pour un nouvel envoi", async () => {
+        board = makeBoard([{ cli: "set p_roll = 50" }]);
+        saveAndVerify.mockResolvedValue({
+            ok: true,
+            verified: true,
+            lost: false,
+            after: ["set p_roll = 45"],
+            checked: 1,
+            mismatches: ["p_roll : 45 au lieu de 50"],
+            unchecked: 0,
+        });
+        await sendNow();
+        expect(saveBoard).toHaveBeenCalledTimes(1);
+        expect(saveBoard.mock.calls[0][0].writes).toEqual([{ cli: "set p_roll = 50" }]);
+    });
+
+    it("6 : configuration perdue à la relecture : les changements préparés sont gardés", async () => {
+        board = makeBoard([{ cli: "set p_roll = 50" }]);
+        saveAndVerify.mockResolvedValue({ ok: true, verified: true, lost: true, after: [] });
+        await sendNow();
+        expect(saveBoard.mock.calls[0][0].writes).toEqual([{ cli: "set p_roll = 50" }]);
+    });
+
+    it("6 : relecture sans écart : les changements préparés sont effacés (déjà en place)", async () => {
+        board = makeBoard([{ cli: "set p_roll = 50" }]);
+        saveAndVerify.mockResolvedValue({
+            ok: true,
+            verified: true,
+            lost: false,
+            after: ["set p_roll = 50"],
+            checked: 1,
+            mismatches: [],
+            unchecked: 0,
+        });
+        await sendNow();
+        expect(saveBoard.mock.calls[0][0].writes).toEqual([]);
+    });
+
+    it("3 : valeur hors de la plage donnée par la carte : refusée à l'envoi, avant toute sauvegarde ou commande", async () => {
+        board = makeBoard([{ cli: "set p_roll = 999" }]);
+        const r = await sendNow();
+        expect(r).toMatchObject({ ok: false, reason: "interdit" });
+        expect(backupBeforeWrite).not.toHaveBeenCalled();
+        expect(cliSend).not.toHaveBeenCalled();
+    });
+
+    it("3 : « set nom » sans « = » : refusé à l'envoi", async () => {
+        board = makeBoard([{ cli: "set p_roll" }]);
+        const r = await sendNow();
+        expect(r).toMatchObject({ ok: false, reason: "interdit" });
+        expect(cliSend).not.toHaveBeenCalled();
+    });
+    it("5 : écriture à risque d'un onglet : la question montre la valeur d'avant tirée de la sauvegarde", async () => {
+        const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
+        board = makeBoard([{ code: MSPCodes.MSP_SET_FAILSAFE_CONFIG, payload: "00" }]);
+        backupBeforeWrite.mockResolvedValueOnce({
+            ok: true,
+            file: "f.txt",
+            lines: ["set p_roll = 45", "set failsafe_procedure = DROP"],
+        });
+        const { sendPrepared } = await import("../../src/js/trueglide/offline/send.js");
+        Object.assign(useFlightControllerStore().config, { apiVersion: "1.49.0" });
+        const r = await sendPrepared({ force: true, risksOk: false });
+        expect(r).toMatchObject({ ok: false, reason: "risque" });
+        expect(r.risky).toContainEqual({ command: "MSP_SET_FAILSAFE_CONFIG", before: "set failsafe_procedure = DROP" });
+        expect(cliSend).not.toHaveBeenCalled();
+    });
+});

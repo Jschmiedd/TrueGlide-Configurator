@@ -35,8 +35,35 @@ function harvested() {
     return d ? Object.keys(d.msp).length + Object.keys(d.unsupported).length + Object.keys(d.cli).length : 0;
 }
 
+// TrueGlide (28/12/2026) : réponse de « diff all » ou « dump all » inutilisable (vide, erreur de la carte, aucune
+// ligne « set ») : texte du problème, sinon null. Avant, une telle réponse était gardée comme la vraie carte.
+export function cliHarvestProblem(command, lines) {
+    const all = (lines ?? []).map((l) => String(l).trim());
+    const error = all.find((l) => /^###ERROR/i.test(l));
+    if (error) {
+        return `« ${command} » refusé par la carte : ${error}`;
+    }
+    if (!all.some((l) => /^set\s+\w+\s*=/i.test(l))) {
+        return `« ${command} » : réponse vide ou incomplète de la carte`;
+    }
+    return null;
+}
+
+// TrueGlide (28/12/2026) : onglet non récolté (pas ouvert, ou encore en train de répondre au bout du temps) : texte du
+// problème, sinon null.
+export function tabHarvestProblem(label, { opened, quiet }) {
+    if (!opened) {
+        return `l'onglet ${label} ne s'est pas ouvert`;
+    }
+    if (!quiet) {
+        return `l'onglet ${label} n'a pas fini de répondre`;
+    }
+    return null;
+}
+
 // Attend que l'onglet soit affiché, puis qu'aucune réponse nouvelle n'arrive pendant un moment. Les demandes
 // répétées en continu (état, capteurs) ne comptent pas : seules les réponses jamais vues relancent l'attente.
+// Rend true si l'onglet s'est calmé, false au bout du temps (onglet encore en train de changer ou de répondre).
 async function settle({ quietMs = 1200, minMs = 1500, maxMs = 10000 } = {}) {
     const start = Date.now();
     let count = harvested();
@@ -48,9 +75,10 @@ async function settle({ quietMs = 1200, minMs = 1500, maxMs = 10000 } = {}) {
             count = n;
             quietSince = Date.now();
         } else if (Date.now() - start >= minMs && Date.now() - quietSince >= quietMs) {
-            return;
+            return true;
         }
     }
+    return false;
 }
 
 // Récolte de la carte branchée ; l'avancement est dans offlineState. Rend la récolte (déjà gardée dans ce navigateur).
@@ -92,11 +120,22 @@ export async function harvest() {
         for (let i = 0; i < tabs.length; i++) {
             Object.assign(offlineState, { step: i + 1, tab: tabs[i].i18n });
             switchTab(tabs[i].tab, { mode: tabs[i].mode });
-            await settle();
+            const quiet = await settle();
+            const problem = tabHarvestProblem(tabs[i].tab, { opened: navigation().activeTab === tabs[i].tab, quiet });
+            if (problem) {
+                throw new Error(`Récolte arrêtée, rien n'est gardé : ${problem}.`);
+            }
         }
         Object.assign(offlineState, { step: offlineState.total, tab: "tabCLI" });
-        await send("diff all", { timeoutMs: 20000 });
-        await send("dump all", { timeoutMs: 30000 });
+        for (const [command, timeoutMs] of [
+            ["diff all", 20000],
+            ["dump all", 30000],
+        ]) {
+            const problem = cliHarvestProblem(command, await send(command, { timeoutMs }));
+            if (problem) {
+                throw new Error(`Récolte arrêtée, rien n'est gardé : ${problem}.`);
+            }
+        }
         const recording = structuredClone(serial.recorder.data);
         recording.date = new Date().toISOString();
         recording.carte = boardIdentity(fcConfig());

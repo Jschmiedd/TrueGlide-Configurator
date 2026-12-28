@@ -16,6 +16,7 @@ import {
     riskyChanges,
     saveAndVerify,
     settingLines,
+    tabWriteBefore,
 } from "../write_guard.js";
 import { fromHex } from "./frames.js";
 import { boardIdentity, sameBoard } from "./identity.js";
@@ -27,6 +28,7 @@ import { apiTooNew } from "../api_guard";
 import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
 import { forbiddenWrite } from "./safety.js";
 import { harvestedProfiles, unknownSettingWrite } from "./profiles.js";
+import { invalidSetValue } from "./board.js";
 
 // TrueGlide (22/11/2026) : résultat d'un envoi réussi, avec tout le résultat de la relecture (relecture en attente,
 // réglages contrôlés, réglages relus avec une autre valeur) ; sinon l'écran disait « non relue » au lieu de « relue à
@@ -79,6 +81,14 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
     if (unknown) {
         return { ok: false, reason: "interdit", write: unknown };
     }
+    // TrueGlide (28/12/2026) : valeurs contrôlées à nouveau à l'envoi (fichier carte modifié, logiciel plus ancien) :
+    // « set nom » sans « = », valeur vide, ou hors de la liste ou de la plage données par la carte
+    const badValue = writes.find(
+        (w) => w.cli !== undefined && (/^set\s+\w+\s*$/i.test(w.cli.trim()) || invalidSetValue(rec, w.cli) !== null),
+    );
+    if (badValue) {
+        return { ok: false, reason: "interdit", write: badValue };
+    }
     const check = sameBoard(rec.carte, boardIdentity(useFlightControllerStore().config));
     if (!check.ok) {
         return { ok: false, reason: check.reason };
@@ -129,10 +139,10 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
         ...riskyChanges(cliCommands, backup.lines, startProfile),
         ...writes
             .filter((w) => w.cli === undefined && riskyCodes.has(Number(w.code)))
-            .map((w) => ({
-                command: Object.keys(MSPCodes).find((k) => MSPCodes[k] === Number(w.code)) ?? `MSP ${w.code}`,
-                before: "onglet",
-            })),
+            .map((w) => {
+                const name = Object.keys(MSPCodes).find((k) => MSPCodes[k] === Number(w.code));
+                return { command: name ?? `MSP ${w.code}`, before: tabWriteBefore(name, backup.lines) };
+            }),
         // PID changés fortement depuis l'onglet PID (audit du 07/11/2026)
         ...writes.flatMap((w, i) =>
             w.cli === undefined && Number(w.code) === MSPCodes.MSP_SET_PID
@@ -149,7 +159,7 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
         let refused = null;
         try {
             if (w.cli !== undefined) {
-                refused = cliRefused(await send(w.cli));
+                refused = cliRefused(await send(w.cli), w.cli);
             } else {
                 const r = await MSP.promise(w.code, fromHex(w.payload));
                 refused = r?.unsupported ? "refusé par la carte" : null;
@@ -170,7 +180,27 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
     }
     const saved = await saveAndVerify(backup.lines, { commands: cliCommands, file: backup.file });
     if (!saved.ok) {
+        // TrueGlide (28/12/2026) : enregistrement non confirmé : la carte redémarre sans enregistrer, pour que les
+        // réglages envoyés ne restent pas actifs en mémoire vive (avant : la carte gardait de quoi voler avec)
+        const { reinitializeConnection } = await import("../../serial_backend");
+        reinitializeConnection();
         return { ok: false, reason: "save", reply: String(saved.error?.message ?? saved.error), file: backup.file };
+    }
+    // TrueGlide (28/12/2026) : relecture qui trouve la configuration perdue ou un réglage différent : les changements
+    // préparés sont gardés, pour un nouvel envoi (avant : ils étaient effacés)
+    if (saved.lost || saved.mismatches?.length) {
+        rec.envoye = new Date().toISOString();
+        rec.reference = null;
+        rec.dernierEnvoi = {
+            date: rec.envoye,
+            count: writes.length,
+            verified: saved.verified,
+            lost: saved.lost,
+            file: backup.file,
+        };
+        saveBoard(rec);
+        boardChanged();
+        return sentResult(writes.length, saved, backup.file);
     }
     rec.writes = [];
     rec.notReread = [];

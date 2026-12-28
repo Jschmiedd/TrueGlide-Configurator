@@ -10220,6 +10220,9 @@
     "tfOfflineOpenFile": {
         "message": "Ouvrir un fichier carte…"
     },
+    "tfOfflineOpenDiscard": {
+        "message": "$1 changement(s) préparé(s) hors ligne pour ce drone ne sont pas encore envoyés. Ouvrir ce fichier carte remplace sa carte hors ligne : ils seront perdus.\n\nOuvrir quand même ?"
+    },
     "tfOfflineOpenFailed": {
         "message": "Fichier carte non ouvert :"
     },

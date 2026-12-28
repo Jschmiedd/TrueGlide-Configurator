@@ -69,6 +69,19 @@ export function commandsToSend(texte) {
 }
 
 // Réponse du CLI qui refuse la commande (mêmes contrôles que l'onglet Protections).
-export function cliRefused(lines) {
-    return (lines ?? []).find((l) => /^###ERROR/.test(l) || /Invalid|out of range|Unknown command/i.test(l)) ?? null;
+// TrueGlide (28/12/2026) : pour un « set nom = valeur », la carte doit aussi confirmer « nom set to … » (cliSet du
+// firmware) ; sans cette ligne, la commande compte comme refusée (avant : seuls quelques mots d'erreur étaient cherchés).
+export function cliRefused(lines, command = "") {
+    const all = lines ?? [];
+    const error = all.find((l) => /^###ERROR/.test(l) || /Invalid|out of range|Unknown command/i.test(l));
+    if (error) {
+        return error;
+    }
+    const set = String(command)
+        .trim()
+        .match(/^set\s+(\w+)\s*=/i);
+    if (set && !all.some((l) => String(l).trim().toLowerCase().startsWith(`${set[1].toLowerCase()} set to `))) {
+        return `pas de confirmation « ${set[1]} set to … » de la carte`;
+    }
+    return null;
 }

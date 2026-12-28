@@ -10251,6 +10251,9 @@
     "tfOfflineOpenFile": {
         "message": "Open a board file…"
     },
+    "tfOfflineOpenDiscard": {
+        "message": "$1 change(s) prepared offline for this drone are not sent yet. Opening this board file replaces its offline board: they will be lost.\n\nOpen anyway?"
+    },
     "tfOfflineOpenFailed": {
         "message": "Board file not opened:"
     },

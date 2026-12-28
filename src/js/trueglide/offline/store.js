@@ -100,6 +100,21 @@ export function placeFor(uid, storage = globalThis.localStorage) {
     return own >= 0 ? own : slots.findIndex((rec) => !rec);
 }
 
+/** Changements préparés pas encore envoyés d'une carte gardée : commandes de la carte simulée, sinon écritures. */
+export function pendingCount(rec) {
+    return rec?.simulee?.commandes?.length || (rec?.writes?.length ?? 0);
+}
+
+/**
+ * TrueGlide (28/12/2026) : changements préparés de la carte que addBoard(recording) remplacerait (même drone), 0 sinon.
+ * Avant, ouvrir un fichier carte du même drone les effaçait sans rien demander.
+ */
+export function pendingReplacedBy(recording, storage = globalThis.localStorage) {
+    const uid = recording?.carte?.uid;
+    const index = findBoardIndex(uid, storage);
+    return index >= 0 ? pendingCount(readAll(storage).slots[index]) : 0;
+}
+
 /** Récolte ou fichier ouvert : remplace la carte du même drone, sinon prend une place libre ; devient la carte active. */
 export function addBoard(recording, storage = globalThis.localStorage) {
     const state = readAll(storage);

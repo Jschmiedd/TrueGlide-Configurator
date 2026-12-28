@@ -138,7 +138,14 @@ import { isExpertModeEnabled } from "../../js/utils/isExpertModeEnabled";
 import { isNetworkOnlyBrowser } from "../../js/utils/checkCompatibility";
 import ConnectOptionsDialog from "./ConnectOptionsDialog.vue";
 import { useNavigationStore } from "../../stores/navigation";
-import { addBoard, boardLabel, listBoards, parseBoardFile, setActiveBoard } from "../../js/trueglide/offline/store.js";
+import {
+    addBoard,
+    boardLabel,
+    listBoards,
+    parseBoardFile,
+    pendingReplacedBy,
+    setActiveBoard,
+} from "../../js/trueglide/offline/store.js";
 import { OFFLINE_PATH } from "../../js/protocols/OfflineBoardSerial.js";
 import { boardChanged } from "../../js/trueglide/offline/harvest_state.js";
 // TrueGlide: an offline board file is decoded with the MSP code table
@@ -259,9 +266,17 @@ export default defineComponent({
                 try {
                     // replaces the offline board of the same drone, or takes a free place (at most 3)
                     // the default parameter (null) gives the JS helper a narrower inferred type than it accepts
-                    addBoard(
-                        (parseBoardFile as (text: string, codes: unknown) => unknown)(await file.text(), MSPCodes),
+                    const rec = (parseBoardFile as (text: string, codes: unknown) => unknown)(
+                        await file.text(),
+                        MSPCodes,
                     );
+                    // TrueGlide (28/12/2026) : changements préparés de la carte du même drone, pas encore envoyés : ils
+                    // seraient perdus
+                    const pending = pendingReplacedBy(rec);
+                    if (pending && !globalThis.confirm?.(i18n.getMessage("tfOfflineOpenDiscard", [pending]))) {
+                        return;
+                    }
+                    addBoard(rec);
                     // TrueGlide (11/12/2026, essai TG-2612-H7V1) : le bandeau gardait la carte hors ligne précédente (il relit
                     // la carte quand offlineState.version change) ; boardChanged() change la version et prévient les autres vues
                     boardChanged();
