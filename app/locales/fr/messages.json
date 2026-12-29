@@ -9737,6 +9737,18 @@
     "tfDocsNotFound": {
         "message": "Page introuvable."
     },
+    "tfCliUnprintable": {
+        "message": "Commande CLI refusée : seuls les caractères ASCII simples sont envoyés à la carte (un autre caractère pourrait cacher une 2e commande)."
+    },
+    "tfCliReadOnlyTooNew": {
+        "message": "« $1 » : non envoyée. Le firmware de cette carte est plus récent que ce logiciel : lecture seule (CLI compris)."
+    },
+    "tfConfirmTitle": {
+        "message": "Confirmation"
+    },
+    "tfConfirmYes": {
+        "message": "Continuer"
+    },
     "tfCameraTitle": {
         "message": "Caméra / charge utile (alimentation)"
     },
@@ -10067,6 +10079,33 @@
     "tfOfflineBackupFailed": {
         "message": "Envoi arrêté avant toute écriture : la sauvegarde de la carte (diff all) n'a pas pu être lue ($1)."
     },
+    "tfOfflineSendKept": {
+        "message": "$1 changement(s) restent préparés : la relecture ne les a pas confirmés. Vérifier la carte avant un nouvel envoi."
+    },
+    "tfOfflineSendKeptLost": {
+        "message": "$1 changement(s) restent préparés, mais la carte a perdu sa configuration : les renvoyer ne mettrait que ces changements par-dessus les réglages d'usine. D'abord coller la sauvegarde $2 dans le CLI, puis récolter la carte à nouveau."
+    },
+    "tfOfflineSendTabPreviewFailed": {
+        "message": "(des changements d'onglet n'ont pas d'avant → après : la vraie carte n'a pas pu les relire ici ; les vérifier à l'écran après l'envoi)"
+    },
+    "tfOfflineSendTabChanges": {
+        "message": "Changements faits dans les onglets, champ par champ (avant, lu sur la vraie carte → après) :"
+    },
+    "tfOfflineSendNoReread": {
+        "message": "Rien n'a été envoyé : $1 touche aux moteurs, au failsafe, aux ports, au récepteur… et la vraie carte n'a pas pu le relire. Vérifier la liaison, puis envoyer à nouveau."
+    },
+    "tfOfflineSendNoRereadProfile": {
+        "message": "Rien n'a été envoyé : $1 appartient à un profil, et cet envoi change aussi le profil actif : il ne pourrait pas être relu. Envoyez ce profil à part : sélectionnez-le sur la vraie carte, récoltez, préparez, envoyez."
+    },
+    "tfOfflineReplyUnsupported": {
+        "message": "refusé par la carte"
+    },
+    "tfOfflineReplyRiskyUnread": {
+        "message": "écriture à risque : la carte n'a pas pu la relire, rien n'est enregistré"
+    },
+    "tfOfflineReplyNotTaken": {
+        "message": "valeur pas prise telle quelle par la carte : $1"
+    },
     "tfOfflineSendCut": {
         "message": "Liaison USB coupée pendant l'envoi : rien n'a été enregistré dans la mémoire de la carte. Si la batterie est restée branchée, les changements déjà envoyés restent actifs jusqu'au prochain redémarrage : débranchez la batterie et l'USB avant de voler, puis vérifiez avec diff all. Sauvegarde : $1."
     },
@@ -10102,6 +10141,9 @@
     },
     "tfVerifyMismatch": {
         "message": "ATTENTION : après l'enregistrement, $1 réglage(s) n'ont pas la valeur envoyée : $2. Ne volez pas avant d'avoir vérifié (diff all). Sauvegarde : $3."
+    },
+    "tfTrueglideSendConfirmList": {
+        "message": "Envoyer ces $1 commande(s) à la carte, puis enregistrer ?\n\n$2\n\nHélices retirées. Une sauvegarde (diff all) a été faite. À la première commande refusée, rien n'est enregistré. La carte redémarre à la fin."
     },
     "tfStudioSendConfirmList": {
         "message": "Envoyer ces $1 commande(s) de Studio à la carte, puis enregistrer ?\n\n$2\n\nHélices retirées. Une sauvegarde (diff all) est faite avant. À la première commande refusée, rien n'est enregistré. La carte redémarre à la fin."
@@ -10219,6 +10261,9 @@
     },
     "tfOfflineOpenFile": {
         "message": "Ouvrir un fichier carte…"
+    },
+    "tfOfflineOpenDiscard": {
+        "message": "$1 changement(s) préparé(s) hors ligne pour ce drone ne sont pas encore envoyés. Ouvrir ce fichier carte remplace sa carte hors ligne : ils seront perdus.\n\nOuvrir quand même ?"
     },
     "tfOfflineOpenFailed": {
         "message": "Fichier carte non ouvert :"

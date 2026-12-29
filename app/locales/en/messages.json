@@ -9768,6 +9768,18 @@
     "tfDocsNotFound": {
         "message": "Page not found."
     },
+    "tfCliUnprintable": {
+        "message": "CLI command refused: only plain ASCII characters are sent to the board (another character could hide a second command)."
+    },
+    "tfCliReadOnlyTooNew": {
+        "message": "« $1 »: not sent. This board's firmware is newer than this app: read only (CLI included)."
+    },
+    "tfConfirmTitle": {
+        "message": "Confirm"
+    },
+    "tfConfirmYes": {
+        "message": "Continue"
+    },
     "tfCameraTitle": {
         "message": "Camera / payload (power)"
     },
@@ -10098,6 +10110,33 @@
     "tfOfflineBackupFailed": {
         "message": "Sending stopped before any write: the board backup (diff all) could not be read ($1)."
     },
+    "tfOfflineSendKept": {
+        "message": "$1 change(s) stay prepared: the read-back did not confirm them. Check the board before sending again."
+    },
+    "tfOfflineSendKeptLost": {
+        "message": "$1 change(s) stay prepared, but the board lost its configuration: sending them again would only put these changes on top of factory settings. First paste the backup $2 into the CLI, then harvest the board again."
+    },
+    "tfOfflineSendTabPreviewFailed": {
+        "message": "(some tab changes have no before → after: the real board could not read them back here; check them on screen after sending)"
+    },
+    "tfOfflineSendTabChanges": {
+        "message": "Changes made in tabs, field by field (before, read on the real board → after):"
+    },
+    "tfOfflineSendNoReread": {
+        "message": "Nothing was sent: $1 changes the motors, failsafe, ports, receiver… and the real board could not be read back for it. Check the connection and send again."
+    },
+    "tfOfflineSendNoRereadProfile": {
+        "message": "Nothing was sent: $1 belongs to a profile, and this send also changes the active profile, so it could not be read back. Send this profile on its own: select it on the real board, harvest, prepare, send."
+    },
+    "tfOfflineReplyUnsupported": {
+        "message": "refused by the board"
+    },
+    "tfOfflineReplyRiskyUnread": {
+        "message": "risky write: the board could not read it back, nothing is saved"
+    },
+    "tfOfflineReplyNotTaken": {
+        "message": "value not taken as sent by the board: $1"
+    },
     "tfOfflineSendCut": {
         "message": "USB link cut during sending: nothing was saved in the board memory. If the battery stayed connected, the changes already sent stay active until the next restart: unplug the battery and USB before flying, then check with diff all. Backup: $1."
     },
@@ -10133,6 +10172,9 @@
     },
     "tfVerifyMismatch": {
         "message": "WARNING: after saving, $1 setting(s) do not have the value sent: $2. Do not fly before checking (diff all). Backup: $3."
+    },
+    "tfTrueglideSendConfirmList": {
+        "message": "Send these $1 command(s) to the board, then save?\n\n$2\n\nPropellers removed. A backup (diff all) was made. At the first refused command nothing is saved. The board restarts at the end."
     },
     "tfStudioSendConfirmList": {
         "message": "Send these $1 Studio command(s) to the board, then save?\n\n$2\n\nProps off. A backup (diff all) is made first. At the first refused command nothing is saved. The board reboots at the end."
@@ -10250,6 +10292,9 @@
     },
     "tfOfflineOpenFile": {
         "message": "Open a board file…"
+    },
+    "tfOfflineOpenDiscard": {
+        "message": "$1 change(s) prepared offline for this drone are not sent yet. Opening this board file replaces its offline board: they will be lost.\n\nOpen anyway?"
     },
     "tfOfflineOpenFailed": {
         "message": "Board file not opened:"
