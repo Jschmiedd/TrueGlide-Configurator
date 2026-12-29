@@ -137,6 +137,18 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow();
     });
 
+    it("toutes les lectures en arrière-plan existent dans MSPCodes (aucune entrée morte)", async () => {
+        const { readFileSync } = await import("node:fs");
+        const src = readFileSync("src/js/trueglide/offline/board.js", "utf8");
+        const list = src.slice(
+            src.indexOf("const LIVE_READ_NAMES"),
+            src.indexOf("];", src.indexOf("const LIVE_READ_NAMES")),
+        );
+        const names = [...list.matchAll(/"(MSP\w+)"/g)].map((m) => m[1]);
+        expect(names.length).toBeGreaterThan(5);
+        expect(names.filter((n) => MSPCodes[n] === undefined)).toEqual([]);
+    });
+
     it("relecture de 337994c8 (2) : une lecture en arrière-plan au milieu d'un « Enregistrer » ne le coupe pas", async () => {
         const { fc, rec } = setup();
         const MSP = (await import("../../src/js/msp")).default;
@@ -154,6 +166,65 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
             expect(rec.writes).toEqual([]);
         } finally {
             vi.mocked(MSP.promise).mockImplementation(real);
+        }
+    });
+
+    it("relecture de 305daaab : mode du filtre D remis à 0 : gardé comme « set simplified_dterm_filter = OFF »", async () => {
+        const { fc, rec } = setup();
+        const readKey = key(MSPCodes.MSP_SIMPLIFIED_TUNING, "");
+        const harvested = [...Uint8Array.from(Buffer.from(rec.msp[readKey], "hex"))];
+        harvested[17] = 1;
+        rec.msp[readKey] = Buffer.from(harvested).toString("hex");
+        rec.cli["dump all"] = ["set simplified_dterm_filter = ON"];
+        rec.cli.get = ["simplified_dterm_filter = ON", "Allowed values: OFF, ON"];
+        fc.tuningSliders.slider_dterm_filter = 0;
+        await expect(usePidTuningMsp().writePidTuningConfig()).resolves.toBeUndefined();
+        expect(link.events).toEqual([]);
+        expect(rec.writes.filter((w) => w.cli !== undefined).map((w) => w.cli)).toEqual([
+            "set simplified_dterm_filter = OFF",
+        ]);
+        expect(Buffer.from(rec.msp[readKey], "hex")[17]).toBe(0);
+    });
+
+    it("relecture de 305daaab : deux écritures à plus de 2 s d'écart ne sont plus du même « Enregistrer »", async () => {
+        const { fc, rec } = setup();
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date("2026-12-29T10:00:00Z"));
+            // 1re écriture (PID), gardée
+            fc.pids[0][0] += 1;
+            link.board.msp({
+                version: 1,
+                code: MSPCodes.MSP_SET_PID,
+                payload: Uint8Array.from(mspHelper.crunch(MSPCodes.MSP_SET_PID)),
+            });
+            expect(rec.writes.map((w) => w.code)).toEqual([MSPCodes.MSP_SET_PID]);
+            // 3 s plus tard, sans lecture entre elles : curseur changé, refusé ; la 1re écriture reste
+            vi.setSystemTime(new Date("2026-12-29T10:00:03Z"));
+            fc.tuningSliders.slider_master_multiplier += 10;
+            const out = link.board.msp({
+                version: 1,
+                code: MSPCodes.MSP_SET_SIMPLIFIED_TUNING,
+                payload: Uint8Array.from(mspHelper.crunch(MSPCodes.MSP_SET_SIMPLIFIED_TUNING)),
+            });
+            expect(out.event?.refus).toMatch(/curseurs du réglage simplifié changés/);
+            expect(rec.writes.map((w) => w.code)).toEqual([MSPCodes.MSP_SET_PID]);
+            // moins de 2 s : même « Enregistrer », tout est retiré
+            vi.setSystemTime(new Date("2026-12-29T10:00:10Z"));
+            link.board.msp({
+                version: 1,
+                code: MSPCodes.MSP_SET_RC_TUNING,
+                payload: Uint8Array.from(mspHelper.crunch(MSPCodes.MSP_SET_RC_TUNING)),
+            });
+            vi.setSystemTime(new Date("2026-12-29T10:00:11Z"));
+            link.board.msp({
+                version: 1,
+                code: MSPCodes.MSP_SET_SIMPLIFIED_TUNING,
+                payload: Uint8Array.from(mspHelper.crunch(MSPCodes.MSP_SET_SIMPLIFIED_TUNING)),
+            });
+            expect(rec.writes.map((w) => w.code)).toEqual([MSPCodes.MSP_SET_PID]);
+        } finally {
+            vi.useRealTimers();
         }
     });
 

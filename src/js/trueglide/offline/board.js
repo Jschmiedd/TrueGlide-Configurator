@@ -174,7 +174,6 @@ const LIVE_READ_NAMES = [
     "MSP_ALTITUDE",
     "MSP_MOTOR",
     "MSP_RC",
-    "MSP_SENSOR_STATUS",
 ];
 // au-delà, deux écritures ne sont plus du même « Enregistrer »
 const BURST_GAP_MS = 2000;
