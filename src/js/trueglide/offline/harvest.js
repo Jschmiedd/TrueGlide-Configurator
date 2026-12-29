@@ -11,6 +11,7 @@ import { switchTab } from "../../tab_switch";
 import { sidebarItems } from "../../../components/sidebar/sidebar_items";
 import { send, isMspCliSupported, MIN_FC_VERSION_FOR_MSP_CLI } from "../../../composables/useMspCliSession";
 import { addBoard } from "./store.js";
+import { writeCodes } from "./board.js";
 import { harvestTabs } from "./harvest_tabs.js";
 import { boardIdentity } from "./identity.js";
 import { boardChanged, offlineState } from "./harvest_state.js";
@@ -88,6 +89,33 @@ export function missingHarvestReads(data, names) {
     });
 }
 
+/**
+ * TrueGlide (DÉVELOPPEMENT, relecture de ed035187, défaut 9) : lectures demandées par les onglets restées sans réponse
+ * (ni réponse gardée, ni refus de la carte) : noms, vide si toutes ont répondu. Les écritures et les commandes
+ * immédiates ne comptent pas.
+ */
+export function unansweredReads(recorder, names) {
+    const { writes, live } = writeCodes(names);
+    const byCode = new Map(Object.entries(names).map(([n, c]) => [c, n]));
+    const out = new Set();
+    for (const k of recorder?.requested ?? []) {
+        const code = Number(k.split(":")[0]);
+        if (writes.has(code) || live.has(code)) {
+            continue;
+        }
+        if (k in (recorder.data?.msp ?? {}) || k in (recorder.data?.unsupported ?? {})) {
+            continue;
+        }
+        // code jamais répondu ; ou lecture sans paramètre restée sans réponse. (Une lecture avec paramètres d'un code
+        // déjà répondu n'est pas jugée : l'enregistreur range chaque réponse sous la dernière demande de ce code, deux
+        // demandes du même code en même temps ne se distinguent pas.)
+        if (!recorder.answered?.has(code) || k === `${code}:`) {
+            out.add(byCode.get(code) ?? `MSP ${code}`);
+        }
+    }
+    return [...out];
+}
+
 // TrueGlide (28/12/2026) : onglet non récolté (pas ouvert, ou encore en train de répondre au bout du temps) : texte du
 // problème, sinon null.
 export function tabHarvestProblem(label, { opened, quiet }) {
@@ -153,6 +181,8 @@ export async function harvest() {
                 `Firmware plus récent que ce logiciel (API ${fcConfig()?.apiVersion}) : pas de carte hors ligne. Mettez à jour TrueGlide Configurator.`,
             );
         }
+        // demandes vues pendant cette récolte seulement (une demande perdue avant ne l'arrête pas)
+        serial.recorder.requested?.clear();
         const tabs = harvestTabs(sidebarItems, navigation().allowedTabs);
         offlineState.total = tabs.length + 1;
         const startTab = navigation().activeTab;
@@ -163,6 +193,13 @@ export async function harvest() {
             const problem = tabHarvestProblem(tabs[i].tab, { opened: navigation().activeTab === tabs[i].tab, quiet });
             if (problem) {
                 throw new Error(`Récolte arrêtée, rien n'est gardé : ${problem}.`);
+            }
+            // chaque lecture de l'onglet a sa réponse (ou le refus de la carte), pas seulement un onglet calme
+            const unanswered = unansweredReads(serial.recorder, MSPCodes);
+            if (unanswered.length) {
+                throw new Error(
+                    `Récolte arrêtée, rien n'est gardé : onglet ${tabs[i].tab}, lecture(s) sans réponse de la carte : ${unanswered.join(", ")}.`,
+                );
             }
         }
         const missing = missingHarvestReads(serial.recorder.data, MSPCodes);

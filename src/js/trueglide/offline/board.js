@@ -52,6 +52,11 @@ export class Recorder {
         this.requests = new FrameReader("request");
         this.responses = new FrameReader("response");
         this.lastRequest = new Map();
+        // TrueGlide (DÉVELOPPEMENT, relecture de ed035187, défaut 9) : chaque demande MSP vue (« code:paramètres »),
+        // pour contrôler à la récolte que chacune a reçu une réponse
+        this.requested = new Set();
+        // codes qui ont reçu au moins une réponse (ou un refus)
+        this.answered = new Set();
         this.cliQueue = [];
         this.data = emptyRecording();
     }
@@ -60,6 +65,7 @@ export class Recorder {
         for (const m of this.requests.feed(octets)) {
             if (m.type === "msp") {
                 this.lastRequest.set(m.code, hex(m.payload));
+                this.requested.add(key(m.code, m.payload));
             } else {
                 this.cliQueue.push(m.command);
             }
@@ -75,6 +81,7 @@ export class Recorder {
                 }
                 continue;
             }
+            this.answered.add(m.code);
             const k = key(m.code, this.lastRequest.get(m.code) ?? "");
             if (m.error) {
                 this.data.unsupported[k] = true;
@@ -118,7 +125,17 @@ export const LIVE_CODE_NAMES = [
 
 // Copie ou remise à zéro d'un profil : refusées hors ligne (le logiciel affiche l'erreur habituelle). Le changement de
 // profil (MSP_SELECT_SETTING) est accepté si la récolte a lu chaque profil (profile_harvest.js), refusé sinon.
-export const OFFLINE_REFUSED_NAMES = ["MSP_SELECT_SETTING", "MSP_COPY_PROFILE", "MSP_SET_RESET_CURR_PID"];
+// TrueGlide (DÉVELOPPEMENT, relecture de ed035187) : MSP_SET_SIMPLIFIED_TUNING aussi : le firmware recalcule alors les
+// PID (applySimplifiedTuning) ; la carte hors ligne ne peut pas les connaître, la question des risques ne pourrait pas
+// les montrer.
+export const OFFLINE_REFUSED_NAMES = [
+    "MSP_SELECT_SETTING",
+    "MSP_COPY_PROFILE",
+    "MSP_SET_RESET_CURR_PID",
+    "MSP_SET_SIMPLIFIED_TUNING",
+];
+export const SIMPLIFIED_REFUSAL =
+    "curseurs du réglage simplifié : la carte recalculerait les PID, que la carte hors ligne ne connaît pas. Changez les PID un par un.";
 
 const HASH = 0x23;
 const LF = 0x0a;
@@ -246,7 +263,11 @@ export class OfflineBoard {
             }
         }
         if (this.codes.refused?.has(m.code)) {
-            return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
+            const simplified = m.code === this.codes.names?.MSP_SET_SIMPLIFIED_TUNING;
+            return {
+                reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                ...(simplified ? { event: { refus: SIMPLIFIED_REFUSAL } } : {}),
+            };
         }
         // écriture d'une fonction que la carte récoltée n'a pas (lecture refusée à la récolte) : refusée aussi
         if (writes.has(m.code) && !live.has(m.code) && this.readRefused(m.code)) {

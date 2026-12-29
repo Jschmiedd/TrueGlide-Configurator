@@ -1554,6 +1554,31 @@ describe("serial_backend : redémarrage avant un envoi hors ligne (audit D5)", (
         disconnect();
     });
 
+    it("une coupure signalée deux fois (finishClose puis l'événement « disconnect ») ne compte qu'une fois", async () => {
+        const clean = await import("../../src/js/trueglide/clean_boot");
+        DeviceHandler.devicePicker.autoConnect = true;
+        connectDisconnect({ automatic: true });
+        serialHandlers.connect({ detail: true });
+        await answerUntilOpen();
+        expect(useConnectionStore().connectionValid).toBe(true);
+        clean.requestCleanReboot(() => {});
+        // fermeture par le logiciel : finishClose (rappel de enableArming), puis l'événement « disconnect » (onClosed)
+        mspHelperInstance.enableArming.mockClear();
+        disconnect();
+        expect(mspHelperInstance.enableArming).toHaveBeenCalledTimes(1);
+        (mspHelperInstance.enableArming.mock.calls[0][0] as () => void)();
+        expect(typeof serialHandlers.disconnect).toBe("function");
+        serialHandlers.disconnect({ detail: true });
+        resetMocks();
+        DeviceHandler.devicePicker.autoConnect = true;
+        connectDisconnect({ automatic: true });
+        serialHandlers.connect({ detail: true });
+        await answerUntilOpen();
+        expect(useConnectionStore().connectionValid).toBe(true);
+        expect(clean.isCleanBoot()).toBe(true);
+        disconnect();
+    });
+
     it("passerelle ESC marquée : la connexion redémarre la carte (MSP_REBOOT) au lieu de finir", async () => {
         sessionStorage.setItem("trueglide-passerelle-esc", "1");
         DeviceHandler.devicePicker.autoConnect = true;

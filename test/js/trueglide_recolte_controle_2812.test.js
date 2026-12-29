@@ -144,6 +144,32 @@ describe("récolte contrôlée", () => {
         expect(error).toMatch(/get/);
         expect(addBoard).not.toHaveBeenCalled();
     });
+    it("relecture de ed035187 : une lecture d'onglet restée sans réponse arrête la récolte", async () => {
+        // l'onglet demande MSP_GPS_CONFIG pendant son ouverture ; la carte ne répond jamais
+        recorder.requested = new Set();
+        recorder.answered = new Set();
+        const ask = () => recorder.requested.add(`${MSPCodes.default.MSP_GPS_CONFIG}:`);
+        useNavigationStore().activeTab = "setup";
+        const done = harvest();
+        await vi.advanceTimersByTimeAsync(50);
+        ask();
+        await vi.advanceTimersByTimeAsync(15000);
+        expect(await done).toBeNull();
+        expect(offlineState.error).toMatch(/sans réponse de la carte : MSP_GPS_CONFIG/);
+        expect(addBoard).not.toHaveBeenCalled();
+        // demande vue mais répondue cette fois : la récolte est gardée
+        const again = harvest();
+        await vi.advanceTimersByTimeAsync(50);
+        ask();
+        recorder.data.msp[`${MSPCodes.default.MSP_GPS_CONFIG}:`] = "00";
+        await vi.advanceTimersByTimeAsync(15000);
+        await again;
+        const ok = { error: offlineState.error };
+        expect(ok.error).toBe("");
+        delete recorder.requested;
+        delete recorder.answered;
+    });
+
     it("défaut 9 (29/12) : une lecture de configuration indispensable absente : récolte arrêtée", async () => {
         delete recorder.data.msp[`${MSPCodes.default.MSP_FAILSAFE_CONFIG}:`];
         const { result, error } = await run();

@@ -274,11 +274,12 @@ describe("D5 : la carte redémarre sans enregistrer avant chaque envoi", () => {
             clean.connectionClosed();
             clean.connectionOpened();
             expect(clean.isCleanBoot()).toBe(false);
+            // une même coupure signalée deux fois (finishClose puis onClosed) : comptée une fois, propre
             clean.requestCleanReboot(() => {});
             clean.connectionClosed();
             clean.connectionClosed();
             clean.connectionOpened();
-            expect(clean.isCleanBoot()).toBe(false);
+            expect(clean.isCleanBoot()).toBe(true);
         } finally {
             vi.useRealTimers();
         }

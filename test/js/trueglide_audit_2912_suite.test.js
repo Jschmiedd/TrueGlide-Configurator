@@ -252,3 +252,52 @@ describe("point 10 (D8) : changements ESC préparés d'anciennes fiches sans fcU
         expect(fr.tfOfflineEscLegacyConfirm.message).toMatch(/Envoyer quand même/);
     });
 });
+
+describe("relecture de ed035187 : curseurs du réglage simplifié", () => {
+    it("MSP_SET_SIMPLIFIED_TUNING refusé hors ligne dès la préparation, avec la raison ; jamais envoyé", async () => {
+        const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
+        const { OfflineBoard, emptyRecording, writeCodes } = await import("../../src/js/trueglide/offline/board.js");
+        const { FrameReader } = await import("../../src/js/trueglide/offline/frames.js");
+        const { forbiddenWrite } = await import("../../src/js/trueglide/offline/safety.js");
+        const rec = emptyRecording();
+        rec.msp[`${MSPCodes.MSP_SIMPLIFIED_TUNING}:`] = "00".repeat(35);
+        const b = new OfflineBoard(rec, writeCodes(MSPCodes));
+        const out = b.msp({ version: 1, code: MSPCodes.MSP_SET_SIMPLIFIED_TUNING, payload: new Uint8Array(35) });
+        const [m] = new FrameReader("response").feed(out.reply);
+        expect(m.error).toBe(true);
+        expect(out.event?.refus).toMatch(/recalculerait les PID/);
+        expect(rec.writes).toEqual([]);
+        // fichier carte qui en contiendrait une : refusé à l'envoi
+        expect(forbiddenWrite([{ code: MSPCodes.MSP_SET_SIMPLIFIED_TUNING, payload: "00" }], MSPCodes)).toBeTruthy();
+    });
+});
+
+describe("relecture de ed035187 : défaut 9, chaque lecture d'onglet a sa réponse", () => {
+    it("lecture demandée sans réponse ni refus : signalée ; réponse ou refus : non ; écritures ignorées", async () => {
+        const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
+        const { Recorder } = await import("../../src/js/trueglide/offline/board.js");
+        const { encodeResponse } = await import("../../src/js/trueglide/offline/frames.js");
+        // demande MSP v1 : « $M< », taille, code, données, somme XOR
+        const encodeRequest = (_v, code, payload) => {
+            let x = payload.length ^ code;
+            for (const o of payload) {
+                x ^= o;
+            }
+            return Uint8Array.from([0x24, 0x4d, 0x3c, payload.length, code, ...payload, x]);
+        };
+        const { unansweredReads } = await import("../../src/js/trueglide/offline/harvest.js");
+        const r = new Recorder();
+        const ask = (code, payload = []) => r.sent(encodeRequest(1, code, Uint8Array.from(payload)));
+        const answer = (code, payload = [1], error = false) =>
+            r.received(encodeResponse(1, code, Uint8Array.from(payload), error));
+        ask(MSPCodes.MSP_GPS_CONFIG);
+        ask(MSPCodes.MSP_VTX_CONFIG);
+        ask(MSPCodes.MSP_LED_COLORS);
+        ask(MSPCodes.MSP_SET_PID, [1, 2, 3]);
+        answer(MSPCodes.MSP_VTX_CONFIG);
+        answer(MSPCodes.MSP_LED_COLORS, [], true);
+        expect(unansweredReads(r, MSPCodes)).toEqual(["MSP_GPS_CONFIG"]);
+        answer(MSPCodes.MSP_GPS_CONFIG);
+        expect(unansweredReads(r, MSPCodes)).toEqual([]);
+    });
+});

@@ -16,6 +16,9 @@ let writes = 0;
 // heure de la demande de redémarrage, et coupures de liaison vues depuis
 let requestedAt: number | null = null;
 let closesSinceRequest = 0;
+// liaison ouverte (finishOpen) : une même coupure arrive deux fois (finishClose puis l'événement « disconnect », onClosed) ;
+// elle n'est comptée qu'une fois (DÉVELOPPEMENT, relecture de ed035187)
+let linkUp = false;
 // connexion « propre » : nombre d'écritures à ce moment, et heure de la demande qu'elle suit
 let cleanAt: number | null = null;
 let rebootRequestedAt: number | null = null;
@@ -58,17 +61,23 @@ export function connectionOpened(): void {
     rebootRequestedAt = fresh ? requestedAt : null;
     requestedAt = null;
     closesSinceRequest = 0;
+    linkUp = true;
 }
 
 /** Déconnexion : plus rien n'est sûr ; une 2e coupure après la demande l'annule (elle ne suit plus le redémarrage). */
 export function connectionClosed(): void {
     cleanAt = null;
     rebootRequestedAt = null;
-    if (requestedAt !== null) {
+    const counted = linkUp;
+    linkUp = false;
+    if (requestedAt !== null && counted) {
         closesSinceRequest++;
-        if (closesSinceRequest > 1 || now() - requestedAt > CLEAN_REBOOT_MAX_MS) {
+        if (closesSinceRequest > 1) {
             requestedAt = null;
         }
+    }
+    if (requestedAt !== null && now() - requestedAt > CLEAN_REBOOT_MAX_MS) {
+        requestedAt = null;
     }
 }
 
