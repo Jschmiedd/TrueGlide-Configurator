@@ -9737,6 +9737,9 @@
     "tfDocsNotFound": {
         "message": "Page introuvable."
     },
+    "tfCliUnprintable": {
+        "message": "Commande CLI refusée : seuls les caractères ASCII simples sont envoyés à la carte (un autre caractère pourrait cacher une 2e commande)."
+    },
     "tfCliReadOnlyTooNew": {
         "message": "« $1 » : non envoyée. Le firmware de cette carte est plus récent que ce logiciel : lecture seule (CLI compris)."
     },
@@ -10093,6 +10096,15 @@
     },
     "tfOfflineSendNoRereadProfile": {
         "message": "Rien n'a été envoyé : $1 appartient à un profil, et cet envoi change aussi le profil actif : il ne pourrait pas être relu. Envoyez ce profil à part : sélectionnez-le sur la vraie carte, récoltez, préparez, envoyez."
+    },
+    "tfOfflineReplyUnsupported": {
+        "message": "refusé par la carte"
+    },
+    "tfOfflineReplyRiskyUnread": {
+        "message": "écriture à risque : la carte n'a pas pu la relire, rien n'est enregistré"
+    },
+    "tfOfflineReplyNotTaken": {
+        "message": "valeur pas prise telle quelle par la carte : $1"
     },
     "tfOfflineSendCut": {
         "message": "Liaison USB coupée pendant l'envoi : rien n'a été enregistré dans la mémoire de la carte. Si la batterie est restée branchée, les changements déjà envoyés restent actifs jusqu'au prochain redémarrage : débranchez la batterie et l'USB avant de voler, puis vérifiez avec diff all. Sauvegarde : $1."

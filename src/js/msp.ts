@@ -25,7 +25,7 @@ import { MspDataView } from "./msp/mspBytes";
 import { useNavigationStore } from "../stores/navigation";
 import { useConnectionStore } from "../stores/connection";
 import { pinia } from "./pinia_instance";
-import { cliWriteRefused, type WriteGuard } from "./trueglide/api_guard";
+import { cliUnprintableMessage, cliWriteRefused, isPrintableCli, type WriteGuard } from "./trueglide/api_guard";
 
 /** A request payload: the encoders read `.length` and index it, so an array-like of bytes. */
 export type MspPayload = ArrayLike<number> | false | undefined;
@@ -323,6 +323,10 @@ const MSP = {
         return bufferOut;
     },
     encode_message_cli(str: string): ArrayBuffer {
+        // jamais tronqué : seulement de l'ASCII imprimable (contrôlé par send_cli_command)
+        if (!isPrintableCli(str)) {
+            throw new Error(cliUnprintableMessage());
+        }
         const data = Array.from(str, (c) => c.codePointAt(0)!);
         const dataLength = data ? data.length : 0;
         const bufferSize = dataLength + 3; // 3 bytes for protocol overhead
@@ -337,6 +341,14 @@ const MSP = {
         return bufferOut;
     },
     send_cli_command(str: string, callback?: CliCallback, { timeoutMs }: { timeoutMs?: number } = {}) {
+        // TrueGlide (29/12/2026, audit) : une commande par trame, en ASCII imprimable seulement. Un caractère au-delà
+        // (« Ċ », U+010A) était tronqué à 8 bits à l'envoi et devenait un saut de ligne : le firmware exécutait une 2e
+        // commande cachée (preset, panneau CLI…). Refusée, toujours (pas seulement en lecture seule).
+        if (!isPrintableCli(str)) {
+            console.warn("MSP CLI : commande refusée (caractère hors ASCII imprimable)");
+            callback?.([], new Error(cliUnprintableMessage()));
+            return;
+        }
         // TrueGlide (28/12/2026) : carte trop récente (lecture seule) : pas de commande du CLI qui écrit
         if (this.writeGuard && cliWriteRefused(str)) {
             console.warn(`MSP CLI : « ${str} » refusé (API de la carte plus récente que ce logiciel, lecture seule)`);

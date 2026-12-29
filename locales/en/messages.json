@@ -9768,6 +9768,9 @@
     "tfDocsNotFound": {
         "message": "Page not found."
     },
+    "tfCliUnprintable": {
+        "message": "CLI command refused: only plain ASCII characters are sent to the board (another character could hide a second command)."
+    },
     "tfCliReadOnlyTooNew": {
         "message": "« $1 »: not sent. This board's firmware is newer than this app: read only (CLI included)."
     },
@@ -10124,6 +10127,15 @@
     },
     "tfOfflineSendNoRereadProfile": {
         "message": "Nothing was sent: $1 belongs to a profile, and this send also changes the active profile, so it could not be read back. Send this profile on its own: select it on the real board, harvest, prepare, send."
+    },
+    "tfOfflineReplyUnsupported": {
+        "message": "refused by the board"
+    },
+    "tfOfflineReplyRiskyUnread": {
+        "message": "risky write: the board could not read it back, nothing is saved"
+    },
+    "tfOfflineReplyNotTaken": {
+        "message": "value not taken as sent by the board: $1"
     },
     "tfOfflineSendCut": {
         "message": "USB link cut during sending: nothing was saved in the board memory. If the battery stayed connected, the changes already sent stay active until the next restart: unplug the battery and USB before flying, then check with diff all. Backup: $1."

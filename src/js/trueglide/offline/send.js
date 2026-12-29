@@ -5,6 +5,7 @@
 // enregistré (la carte redémarre sans sauvegarder) ; sinon « save ».
 
 import MSP from "../../msp";
+import { i18n } from "../../localization";
 import MSPCodes from "../../msp/MSPCodes";
 import { useFlightControllerStore } from "../../../stores/fc";
 import { send, isConnectionClosedError } from "../../../composables/useMspCliSession";
@@ -38,6 +39,9 @@ import {
     readExpected,
     writeAndCheck,
 } from "./tab_reread.js";
+
+// Texte d'un refus, jamais vide : un refus reste un refus même sans traduction chargée.
+const say = (key, args) => i18n.getMessage(key, args) || key;
 
 // TrueGlide (22/11/2026) : résultat d'un envoi réussi, avec tout le résultat de la relecture (relecture en attente,
 // réglages contrôlés, réglages relus avec une autre valeur) ; sinon l'écran disait « non relue » au lieu de « relue à
@@ -247,23 +251,19 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
                 const p = plan.find((x) => x.write === w);
                 const writeNow = async () => {
                     const r = await MSP.promise(w.code, fromHex(w.payload));
-                    refused = r?.unsupported ? "refusé par la carte" : null;
+                    refused = r?.unsupported ? say("tfOfflineReplyUnsupported") : null;
                 };
                 if (p?.checkable) {
                     const c = await writeAndCheck(p, MSPCodes, read, writeNow);
                     if (!refused && c.unreadable) {
                         if (riskyCodes.has(Number(w.code))) {
-                            return await stop(
-                                i,
-                                w,
-                                "écriture à risque : la carte n'a pas pu la relire, rien n'est enregistré",
-                            );
+                            return await stop(i, w, say("tfOfflineReplyRiskyUnread"));
                         }
                         tabUnchecked++;
                         p.checkable = false;
                         await writeNow();
                     } else if (!refused && !c.ok) {
-                        refused = `valeur pas prise telle quelle par la carte : ${c.mismatches.slice(0, 3).join(" ; ")}`;
+                        refused = say("tfOfflineReplyNotTaken", [c.mismatches.slice(0, 3).join(" ; ")]);
                     }
                 } else {
                     await writeNow();

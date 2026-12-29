@@ -2,6 +2,9 @@
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
 // TrueGlide : carte au firmware plus récent que ce logiciel : le CLI aussi est en lecture seule (28/12/2026).
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+// ces tests importent useCli ou MSPHelper (gros modules) : plus de temps au premier import (audit A4)
+vi.setConfig({ testTimeout: 30000 });
 import { cliWriteRefused } from "../../src/js/trueglide/api_guard";
 
 vi.mock("../../src/js/localization", () => ({ i18n: { getMessage: (k, a) => `${k} ${a?.join(" ") ?? ""}` } }));
@@ -151,5 +154,29 @@ describe("audit 28/12 : contournements de la lecture seule", () => {
         const sent = serial.send.mock.calls.map((c) => new TextDecoder().decode(c[0]));
         expect(sent.some((t) => /save|set/.test(t))).toBe(false);
         MSP.writeGuard = null;
+    });
+});
+
+describe("audit 29/12 (A1) : un caractère hors ASCII ne cache jamais une 2e commande", () => {
+    it("« Ċ » (U+010A, tronqué en saut de ligne) : refusé, rien n'est envoyé, même hors lecture seule", async () => {
+        const MSP = (await import("../../src/js/msp")).default;
+        const { serial } = await import("../../src/js/serial");
+        serial.send.mockClear();
+        MSP.writeGuard = null;
+        // file des commandes vide (un test plus haut laisse une commande sans réponse)
+        MSP.cli_in_flight = null;
+        MSP.cli_queue.length = 0;
+        const callback = vi.fn();
+        MSP.send_cli_command("get p_roll\u010aset p_roll = 77", callback);
+        expect(callback).toHaveBeenCalledWith([], expect.any(Error));
+        expect(serial.send).not.toHaveBeenCalled();
+        expect(() => MSP.encode_message_cli("get\u010asave")).toThrow();
+        expect(cliWriteRefused("get\u010asave")).toBe(true);
+        expect(cliWriteRefused("get p_roll é")).toBe(true);
+        // ASCII imprimable : envoyé
+        MSP.send_cli_command("get p_roll", vi.fn());
+        expect(serial.send).toHaveBeenCalledTimes(1);
+        const bytes = new Uint8Array(MSP.encode_message_cli("get p_roll"));
+        expect([...bytes].filter((b) => b === 0x0a)).toHaveLength(1);
     });
 });

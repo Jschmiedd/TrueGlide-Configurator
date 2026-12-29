@@ -1,7 +1,10 @@
 // TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
 // TrueGlide : écritures d'onglet relues après l'enregistrement (audit du protocole hors ligne, 28/12/2026).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// ces tests importent useCli ou MSPHelper (gros modules) : plus de temps au premier import (audit A4)
+vi.setConfig({ testTimeout: 30000 });
 import MSPCodes from "../../src/js/msp/MSPCodes";
 import { checkTabReread, prepareTabReread, readKeysOf } from "../../src/js/trueglide/offline/tab_reread.js";
 import { hex } from "../../src/js/trueglide/offline/frames.js";

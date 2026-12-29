@@ -8,6 +8,7 @@
 // tous les codes) : un nouveau code ne passe pas sans décision.
 // TrueGlide (12/12/2026) : repris pour Betaflight App 2026.12 (API 1.49 connue : une carte en 1.50 est gardée).
 import semver from "semver";
+import { i18n } from "../localization";
 
 // écritures par leur nom : réglages (SET), enregistrement, choix ou copie de profil
 const WRITE_NAME = /^MSP2?_(COMMON_)?SET_|^MSP_EEPROM_WRITE$|^MSP_SELECT_SETTING$|^MSP_COPY_PROFILE$/;
@@ -149,13 +150,24 @@ const CLI_READ_ONLY =
     /^(|#.*|(get|diff|dump|help)(\s.*)?|status|version|tasks|exit|bl(\s+rom)?|dfu|resource|serial|feature|aux|map|rxfail|rxrange|adjrange|dma|timer|mixer|beeper|vtxtable|profile|rateprofile|battery_profile|feature\s+list|beeper\s+list|mixer\s+list|dma\s+show|timer\s+(list|show)|resource\s+show)$/i;
 // TrueGlide (28/12/2026, audit) : « show » et « list » seulement là où le firmware les connaît (src/main/cli/cli.c) :
 // ailleurs (« aux list », « profile list »…) le mot est lu comme un numéro et la commande ÉCRIT (aux 0 effacé, profil
-// 0 choisi). Caractère de contrôle dans la ligne (retour chariot, tabulation…) : refusé, le firmware y coupe aussi.
-const CONTROL_CHAR = /[\u0000-\u001f\u007f]/;
+// 0 choisi). Caractère hors ASCII imprimable (retour chariot, tabulation, « Ċ »…) : refusé.
+
+// TrueGlide (29/12/2026, audit) : une commande du CLI ne contient que de l'ASCII imprimable (0x20-0x7E) ; tout autre
+// caractère pourrait devenir un saut de ligne une fois tronqué à 8 bits.
+const PRINTABLE_CLI = /^[\x20-\x7e]*$/;
+
+export function isPrintableCli(line: string): boolean {
+    return PRINTABLE_CLI.test(String(line));
+}
+
+export function cliUnprintableMessage(): string {
+    return i18n.getMessage("tfCliUnprintable");
+}
 
 /** true si cette ligne du CLI écrit (ou peut écrire) dans la carte. */
 export function cliWriteRefused(line: string): boolean {
     const text = String(line);
-    return CONTROL_CHAR.test(text.replace(/[\r\n]+$/, "")) || !CLI_READ_ONLY.test(text.trim());
+    return !isPrintableCli(text.replace(/[\r\n]+$/, "")) || !CLI_READ_ONLY.test(text.trim());
 }
 
 export function apiTooNew(apiVersion: string, maxSupported: string): boolean {

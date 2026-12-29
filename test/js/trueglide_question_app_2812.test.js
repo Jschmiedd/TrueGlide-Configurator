@@ -1,7 +1,10 @@
 // TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
 // TrueGlide : questions dans l'application à la place de confirm() (audit du protocole hors ligne, 28/12/2026).
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// ces tests importent useCli ou MSPHelper (gros modules) : plus de temps au premier import (audit A4)
+vi.setConfig({ testTimeout: 30000 });
 import { createPinia, setActivePinia } from "pinia";
 import { useDialogStore } from "../../src/stores/dialog";
 import { askConfirm, tellUser } from "../../src/js/trueglide/ask";
@@ -144,5 +147,41 @@ describe("askConfirm : une autre fenêtre déjà ouverte (audit N4)", () => {
         expect(store.activeDialog?.type).toBe("TrueGlideConfirmDialog");
         store.activeDialog.listeners.yes();
         expect(await answer).toBe(true);
+    });
+});
+
+describe("askConfirm : audit 29/12 (A2, A3)", () => {
+    it("A2 : fenêtre fermée puis une autre ouverte dans le même geste : la question attend encore, sans la remplacer", async () => {
+        const { pinia } = await import("../../src/js/pinia_instance");
+        const store = useDialogStore(pinia);
+        store.open("InformationDialog", { title: "1" });
+        const answer = askConfirm("Envoyer ?");
+        await new Promise((r) => setTimeout(r, 0));
+        store.close();
+        store.open("InformationDialog", { title: "2" });
+        await new Promise((r) => setTimeout(r, 0));
+        expect(store.activeDialog?.props.title).toBe("2");
+        store.close();
+        await new Promise((r) => setTimeout(r, 0));
+        expect(store.activeDialog?.type).toBe("TrueGlideConfirmDialog");
+        store.activeDialog.listeners.no();
+        expect(await answer).toBe(false);
+    });
+    it("A3 : une autre fenêtre restée ouverte : au bout de 60 s, réponse « non » (l'envoi ne reste pas bloqué)", async () => {
+        vi.useFakeTimers();
+        try {
+            const { pinia } = await import("../../src/js/pinia_instance");
+            const store = useDialogStore(pinia);
+            store.open("WaitDialog", {});
+            const answer = askConfirm("Envoyer ?");
+            await vi.advanceTimersByTimeAsync(59000);
+            expect(store.activeDialog?.type).toBe("WaitDialog");
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(await answer).toBe(false);
+            expect(store.activeDialog?.type).toBe("WaitDialog");
+            store.close();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

@@ -2,6 +2,9 @@
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
 // TrueGlide : envoi des changements préparés hors ligne, défauts relevés le 28/12/2026 (3, 6, 7 et 9).
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// ces tests importent useCli ou MSPHelper (gros modules) : plus de temps au premier import (audit A4)
+vi.setConfig({ testTimeout: 30000 });
 import { createPinia, setActivePinia } from "pinia";
 import { useFlightControllerStore } from "../../src/stores/fc";
 
@@ -253,7 +256,7 @@ describe("envoi des changements préparés", () => {
         try {
             const r = await sendNow();
             expect(r).toMatchObject({ ok: false, reason: "refus" });
-            expect(r.reply).toMatch(/pas prise telle quelle/);
+            expect(r.reply).toMatch(/pas prise telle quelle|tfOfflineReplyNotTaken/);
             expect(saveAndVerify).not.toHaveBeenCalled();
             expect(reinitializeConnection).toHaveBeenCalledTimes(1);
             expect(saveBoard).not.toHaveBeenCalled();
@@ -305,7 +308,7 @@ describe("envoi des changements préparés", () => {
             board = makeBoard([{ code: MSPCodes.MSP_SET_FAILSAFE_CONFIG, payload: "1400" }]);
             const r = await sendNow();
             expect(r).toMatchObject({ ok: false, reason: "refus" });
-            expect(r.reply).toMatch(/n'a pas pu la relire/);
+            expect(r.reply).toMatch(/n'a pas pu la relire|tfOfflineReplyRiskyUnread/);
             expect(reinitializeConnection).toHaveBeenCalledTimes(1);
             expect(spy.mock.calls.some((c) => c[0] === MSPCodes.MSP_SET_FAILSAFE_CONFIG)).toBe(false);
             expect(saveAndVerify).not.toHaveBeenCalled();
