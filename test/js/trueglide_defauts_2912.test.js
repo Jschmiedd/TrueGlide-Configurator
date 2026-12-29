@@ -1,7 +1,10 @@
 // TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
 // TrueGlide : défauts relevés le 29/12/2026 sur e30f3552 (auditeur et DÉVELOPPEMENT), un bloc par défaut.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// certains tests importent write_guard (gros module) : plus de temps au premier import
+vi.setConfig({ testTimeout: 30000 });
 import MSPCodes from "../../src/js/msp/MSPCodes";
 import { forbiddenWrite } from "../../src/js/trueglide/offline/safety.js";
 import { isSettingCommand } from "../../src/js/trueglide/cli_safety.js";
