@@ -102,6 +102,61 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         expect(rec.writes.map((w) => w.code)).toContain(MSPCodes.MSP_SET_PID);
     });
 
+    it("relecture de 337994c8 (1) : mode des curseurs remis à 0 par l'onglet : gardé comme « set … = OFF », pas de refus", async () => {
+        const { fc, rec } = setup();
+        // récolte : curseurs PID et filtre gyro en marche
+        const readKey = key(MSPCodes.MSP_SIMPLIFIED_TUNING, "");
+        const harvested = [...Uint8Array.from(Buffer.from(rec.msp[readKey], "hex"))];
+        harvested[0] = 2;
+        harvested[35] = 1;
+        rec.msp[readKey] = Buffer.from(harvested).toString("hex");
+        rec.cli["dump all"] = ["set simplified_pids_mode = RPY", "set simplified_gyro_filter = ON", "set p_roll = 45"];
+        rec.cli.get = [
+            "simplified_pids_mode = RPY",
+            "Allowed values: OFF, RP, RPY",
+            "simplified_gyro_filter = ON",
+            "Allowed values: OFF, ON",
+        ];
+        // l'onglet les remet à 0 (validateTuningSliders : PID et filtres faits à la main)
+        fc.tuningSliders.slider_pids_mode = 0;
+        fc.tuningSliders.slider_gyro_filter = 0;
+        fc.pids[0][0] += 1;
+        await expect(usePidTuningMsp().writePidTuningConfig()).resolves.toBeUndefined();
+        expect(link.events).toEqual([]);
+        const clis = rec.writes.filter((w) => w.cli !== undefined).map((w) => w.cli);
+        expect(clis).toEqual(["set simplified_pids_mode = OFF", "set simplified_gyro_filter = OFF"]);
+        expect(rec.writes.map((w) => w.code)).toContain(MSPCodes.MSP_SET_PID);
+        expect(rec.writes.map((w) => w.code)).not.toContain(MSPCodes.MSP_SET_SIMPLIFIED_TUNING);
+        // 2e « Enregistrer » : rien de plus, pas de doublon
+        link.board.msp({ version: 1, code: MSPCodes.MSP_PID, payload: new Uint8Array(0) });
+        await expect(usePidTuningMsp().writePidTuningConfig()).resolves.toBeUndefined();
+        expect(rec.writes.filter((w) => w.cli !== undefined)).toHaveLength(2);
+        // un curseur remis en marche (mode non nul changé) : refusé
+        link.board.msp({ version: 1, code: MSPCodes.MSP_PID, payload: new Uint8Array(0) });
+        fc.tuningSliders.slider_pids_mode = 1;
+        await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow();
+    });
+
+    it("relecture de 337994c8 (2) : une lecture en arrière-plan au milieu d'un « Enregistrer » ne le coupe pas", async () => {
+        const { fc, rec } = setup();
+        const MSP = (await import("../../src/js/msp")).default;
+        const real = vi.mocked(MSP.promise).getMockImplementation();
+        // état de la carte lu entre chaque écriture, comme la lecture toutes les 250 ms
+        vi.mocked(MSP.promise).mockImplementation(async (code, data) => {
+            link.board.msp({ version: 1, code: MSPCodes.MSP_STATUS_EX, payload: new Uint8Array(0) });
+            link.board.msp({ version: 1, code: MSPCodes.MSP_BATTERY_STATE, payload: new Uint8Array(0) });
+            return real(code, data);
+        });
+        try {
+            fc.pids[0][0] += 3;
+            fc.tuningSliders.slider_master_multiplier += 10;
+            await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow();
+            expect(rec.writes).toEqual([]);
+        } finally {
+            vi.mocked(MSP.promise).mockImplementation(real);
+        }
+    });
+
     it("le texte de « simplified_tuning apply » ne conseille plus les curseurs", () => {
         setup();
         expect(link.board.cli("simplified_tuning apply").join(" ")).not.toMatch(/curseurs/);

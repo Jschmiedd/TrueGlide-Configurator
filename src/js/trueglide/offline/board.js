@@ -135,13 +135,49 @@ export const SIMPLIFIED_REFUSAL =
 // octets des curseurs dans MSP_SET_SIMPLIFIED_TUNING / MSP_SIMPLIFIED_TUNING (src/js/msp/MSPHelper.ts) : PID 0-8,
 // filtre D 17-18, filtre gyro 35-36 ; le reste : fréquences des filtres et octets réservés
 const SLIDER_BYTES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 17, 18, 35, 36];
-function slidersUnchanged(payload, harvestedHex) {
+// modes des curseurs (PID, filtre D, filtre gyro) : l'onglet les remet à 0 quand la carte dit qu'ils ne vont plus avec
+// ses PID ou ses filtres (useTuningSliders.ts, validateTuningSliders). À 0, le firmware ne recalcule rien : c'est
+// seulement le réglage « mode = OFF », gardé pour l'envoi par le CLI.
+const SLIDER_MODE_OFF = { 0: "simplified_pids_mode", 17: "simplified_dterm_filter", 35: "simplified_gyro_filter" };
+// Rend null (curseurs illisibles ou changés), ou la liste des réglages « mode = OFF » à garder (vide : inchangés).
+function sliderChanges(payload, harvestedHex) {
     if (typeof harvestedHex !== "string" || !harvestedHex.length) {
-        return false;
+        return null;
     }
     const before = fromHex(harvestedHex);
-    return SLIDER_BYTES.every((i) => i < before.length && i < payload.length && before[i] === payload[i]);
+    const off = [];
+    for (const i of SLIDER_BYTES) {
+        if (i >= before.length || i >= payload.length) {
+            return null;
+        }
+        if (before[i] === payload[i]) {
+            continue;
+        }
+        if (SLIDER_MODE_OFF[i] && payload[i] === 0) {
+            off.push(i);
+            continue;
+        }
+        return null;
+    }
+    return off;
 }
+// lectures répétées en arrière-plan (état, batterie, GPS…) : elles ne coupent pas un « Enregistrer » en cours
+const LIVE_READ_NAMES = [
+    "MSP_STATUS",
+    "MSP_STATUS_EX",
+    "MSP_BATTERY_STATE",
+    "MSP_ANALOG",
+    "MSP_BOXNAMES",
+    "MSP_RAW_GPS",
+    "MSP_RAW_IMU",
+    "MSP_ATTITUDE",
+    "MSP_ALTITUDE",
+    "MSP_MOTOR",
+    "MSP_RC",
+    "MSP_SENSOR_STATUS",
+];
+// au-delà, deux écritures ne sont plus du même « Enregistrer »
+const BURST_GAP_MS = 2000;
 
 const HASH = 0x23;
 const LF = 0x0a;
@@ -235,15 +271,23 @@ export class OfflineBoard {
         // L'état d'avant la première est gardé : si une écriture de la suite est refusée (curseurs changés), toute la
         // suite est retirée (rien d'un « Enregistrer » refusé ne reste préparé).
         const isWrite = writes.has(m.code) && !live.has(m.code);
-        if (!isWrite) {
+        const names = this.codes.names ?? {};
+        const liveRead = LIVE_READ_NAMES.some((n) => names[n] === m.code);
+        if (this.burst && isWrite && Date.now() - this.burstAt > BURST_GAP_MS) {
             this.burst = null;
-        } else if (!this.burst) {
+        }
+        if (!isWrite && !liveRead) {
+            this.burst = null;
+        } else if (isWrite && !this.burst) {
             this.burst = structuredClone({
                 writes: this.rec.writes,
                 msp: this.rec.msp,
                 profils: this.rec.profils ?? null,
                 notReread: this.rec.notReread ?? null,
             });
+        }
+        if (isWrite) {
+            this.burstAt = Date.now();
         }
         // changement de profil dans l'onglet « Réglages de PID » : gardé pour l'envoi comme « profile N »
         if (m.code === this.codes.names?.MSP_SELECT_SETTING) {
@@ -285,7 +329,16 @@ export class OfflineBoard {
         if (m.code === this.codes.names?.MSP_SET_SIMPLIFIED_TUNING) {
             const readKey = key(this.codes.names.MSP_SIMPLIFIED_TUNING, "");
             const harvested = profileResponse(this.rec, this.codes.names, readKey) ?? this.rec.msp[readKey];
-            if (slidersUnchanged(m.payload ?? new Uint8Array(0), harvested)) {
+            const off = sliderChanges(m.payload ?? new Uint8Array(0), harvested);
+            if (off && off.every((i) => this.keepSliderOff(SLIDER_MODE_OFF[i]))) {
+                // la lecture hors ligne suit : modes remis à 0
+                if (off.length && typeof this.rec.msp[readKey] === "string") {
+                    const b = fromHex(this.rec.msp[readKey]);
+                    for (const i of off) {
+                        b[i] = 0;
+                    }
+                    this.rec.msp[readKey] = hex(b);
+                }
                 return { reply: encodeResponse(m.version, m.code) };
             }
             const undone = this.undoBurst();
@@ -346,6 +399,17 @@ export class OfflineBoard {
             return { reply: encodeResponse(m.version, m.code, fromHex(this.rec.msp[best])) };
         }
         return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
+    }
+
+    // « set <mode> = OFF » gardé pour l'envoi (contrôles habituels du CLI hors ligne) ; true si gardé ou déjà gardé
+    keepSliderOff(name) {
+        const cmd = `set ${name} = OFF`;
+        if (this.rec.writes.some((w) => String(w.cli ?? "").toLowerCase() === cmd.toLowerCase())) {
+            return true;
+        }
+        const before = this.rec.writes.length;
+        this.cli(cmd);
+        return this.rec.writes.length > before;
     }
 
     // retire les écritures de la suite en cours (« Enregistrer » refusé) ; rend leur nombre
