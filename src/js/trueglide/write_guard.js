@@ -100,11 +100,19 @@ export async function backupBeforeWrite(label) {
     if (!isUsableDiff(lines)) {
         return { ok: false, reason: "diff all illisible" };
     }
-    const file = backupFileName(label);
+    const date = new Date();
+    const file = backupFileName(label, date);
     // aussi gardée dans le navigateur : le téléchargement peut être bloqué sans que le logiciel le sache
     keepBackup(file, lines);
     download(file, lines);
-    return { ok: true, lines, file };
+    // date et carte de la sauvegarde : pour la remettre sur la même carte seulement (défaut 12), en mémoire du logiciel
+    return {
+        ok: true,
+        lines,
+        file,
+        date: date.toISOString(),
+        identity: boardIdentity(useFlightControllerStore().config ?? {}),
+    };
 }
 
 // Sauvegardes avant envoi gardées dans le navigateur (les 10 dernières), téléchargeables depuis le Tableau de bord.
@@ -425,7 +433,7 @@ function waitFor(test, timeoutMs) {
 // « save », reconnexion, puis vérification. { ok, verified, lost, after } ou { ok: false, reason: "save", error }.
 export async function saveAndVerify(
     backupLines,
-    { timeoutMs = 45000, commands = [], file = "", tabExpected = {}, touched = [] } = {},
+    { timeoutMs = 45000, commands = [], file = "", tabExpected = {}, touched = [], pending = true } = {},
 ) {
     // carte enregistrée : la relecture se fera à sa prochaine connexion si le logiciel ne la reconnecte pas tout seul
     const uid = boardIdentity(useFlightControllerStore().config ?? {}).uid;
@@ -460,8 +468,10 @@ export async function saveAndVerify(
     if (!back) {
         // « Connexion automatique » coupée : Betaflight ne reconnecte pas après le redémarrage. La relecture attend
         // la prochaine connexion de cette carte (Tableau de bord).
-        savePendingVerification({ uid, commands, backupLines, file, tabExpected, touched });
-        return { ok: true, verified: false, lost: false, pending: Boolean(uid) };
+        if (pending) {
+            savePendingVerification({ uid, commands, backupLines, file, tabExpected, touched });
+        }
+        return { ok: true, verified: false, lost: false, pending: pending && Boolean(uid) };
     }
     // la connexion vient de se faire : laisser le logiciel finir ses lectures avant d'ouvrir le CLI
     await new Promise((r) => setTimeout(r, 2000));
@@ -469,8 +479,10 @@ export async function saveAndVerify(
     try {
         after = await send("diff all", { timeoutMs: 20000 });
     } catch {
-        savePendingVerification({ uid, commands, backupLines, file, tabExpected, touched });
-        return { ok: true, verified: false, lost: false, pending: Boolean(uid) };
+        if (pending) {
+            savePendingVerification({ uid, commands, backupLines, file, tabExpected, touched });
+        }
+        return { ok: true, verified: false, lost: false, pending: pending && Boolean(uid) };
     }
     const lost = looksLost(backupLines, after, commands, touched);
     let check = { checked: 0, mismatches: [], unchecked: 0, profiles: 0, replaced: 0 };

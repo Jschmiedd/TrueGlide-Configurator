@@ -10137,6 +10137,27 @@
     "tfOfflineReplyNotTaken": {
         "message": "value not taken as sent by the board: $1"
     },
+    "tfOfflineRestoreAsk": {
+        "message": "Put back the backup of $1 ($2)?\n\nThe board first returns to its factory settings in memory, then each line of the backup is sent and saved, then everything is read back and compared line by line. At the first line refused, nothing is saved (the board restarts).\n\nPropellers removed."
+    },
+    "tfOfflineRestoreImpossible": {
+        "message": "Automatic restore of the backup not possible: $1. The file $2 is the backup."
+    },
+    "tfOfflineRestoreDone": {
+        "message": "Backup $1 put back, read back: the same, line by line."
+    },
+    "tfOfflineRestoreRefused": {
+        "message": "Restore stopped at « $1 »: $2. Nothing is saved: the board restarts. Do not fly before checking it (backup: $3)."
+    },
+    "tfOfflineRestoreMismatch": {
+        "message": "Backup put back and saved, but the reading differs ($1 lines):\n$2\nDo not fly (backup: $3)."
+    },
+    "tfOfflineRestoreSaveFailed": {
+        "message": "Backup put back, but « save » is not confirmed: $1. Do not fly (backup: $2)."
+    },
+    "tfOfflineRestoreUnread": {
+        "message": "Backup put back and saved, but not read back. Do not fly before reading it back (backup: $1)."
+    },
     "tfOfflineSendRebootFirst": {
         "message": "The board restarts first, without saving anything (its memory is then what it has saved). When it is connected again, click Send again."
     },

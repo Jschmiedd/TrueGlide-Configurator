@@ -317,6 +317,44 @@ async function sendNow() {
         }
     }
     showResult(r);
+    // TrueGlide (29/12/2026, défaut 12) : enregistré mais pas relu comme prévu : la sauvegarde de cet envoi peut être
+    // remise, question à part
+    if (r.ok && (r.lost || r.mismatches?.length)) {
+        await offerRestore(options.backup);
+    }
+}
+
+async function offerRestore(backup) {
+    const { connectedIdentity, restoreOffer, restoreOnBoard } =
+        await import("@/js/trueglide/offline/restore_backup.js");
+    const offer = restoreOffer(backup, connectedIdentity());
+    if (!offer.ok) {
+        state.sent += ` ${msg("tfOfflineRestoreImpossible", [offer.reason, backup?.file ?? "?"])}`;
+        state.version++;
+        return;
+    }
+    if (!(await askConfirm(msg("tfOfflineRestoreAsk", [new Date(backup.date).toLocaleString(), backup.file])))) {
+        return;
+    }
+    state.sending = true;
+    state.version++;
+    const r = await restoreOnBoard(backup);
+    state.sending = false;
+    if (r.ok) {
+        state.sent = msg("tfOfflineRestoreDone", [backup.file]);
+        state.sentOk = true;
+    } else if (r.reason === "refus") {
+        state.sent = msg("tfOfflineRestoreRefused", [r.line, r.reply, backup.file]);
+    } else if (r.reason === "ecart") {
+        state.sent = msg("tfOfflineRestoreMismatch", [r.lignes.length, r.lignes.slice(0, 10).join("\n"), backup.file]);
+    } else if (r.reason === "save") {
+        state.sent = msg("tfOfflineRestoreSaveFailed", [r.error, backup.file]);
+    } else if (r.reason === "nonRelue") {
+        state.sent = msg("tfOfflineRestoreUnread", [backup.file]);
+    } else {
+        state.sent = msg("tfOfflineRestoreImpossible", [r.reply, backup.file]);
+    }
+    state.version++;
 }
 
 // résultat de l'envoi (ou de son refus) dans la boîte

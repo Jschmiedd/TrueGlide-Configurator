@@ -10106,6 +10106,27 @@
     "tfOfflineReplyNotTaken": {
         "message": "valeur pas prise telle quelle par la carte : $1"
     },
+    "tfOfflineRestoreAsk": {
+        "message": "Remettre la sauvegarde du $1 ($2) ?\n\nLa carte revient d'abord à ses réglages d'usine en mémoire, puis chaque ligne de la sauvegarde est envoyée et enregistrée, puis tout est relu et comparé ligne par ligne. À la première ligne refusée, rien n'est enregistré (la carte redémarre).\n\nHélices retirées."
+    },
+    "tfOfflineRestoreImpossible": {
+        "message": "Remise automatique de la sauvegarde impossible : $1. Le fichier $2 est la sauvegarde."
+    },
+    "tfOfflineRestoreDone": {
+        "message": "Sauvegarde $1 remise et relue : identique, ligne par ligne."
+    },
+    "tfOfflineRestoreRefused": {
+        "message": "Remise arrêtée à « $1 » : $2. Rien n'est enregistré : la carte redémarre. Ne volez pas avant de l'avoir vérifiée (sauvegarde : $3)."
+    },
+    "tfOfflineRestoreMismatch": {
+        "message": "Sauvegarde remise et enregistrée, mais la relecture diffère ($1 lignes) :\n$2\nNe volez pas (sauvegarde : $3)."
+    },
+    "tfOfflineRestoreSaveFailed": {
+        "message": "Sauvegarde remise, mais « save » n'est pas confirmé : $1. Ne volez pas (sauvegarde : $2)."
+    },
+    "tfOfflineRestoreUnread": {
+        "message": "Sauvegarde remise et enregistrée, mais pas relue. Ne volez pas avant de l'avoir relue (sauvegarde : $1)."
+    },
     "tfOfflineSendRebootFirst": {
         "message": "La carte redémarre d'abord, sans rien enregistrer (sa mémoire est alors celle qu'elle a enregistrée). Quand elle est reconnectée, cliquez de nouveau sur Envoyer."
     },
