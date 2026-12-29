@@ -43,8 +43,14 @@ export function escPassthroughPending() {
     return storage()?.getItem(PASSTHROUGH_KEY) === "1";
 }
 
+// navigateur qui refuse d'écrire (fenêtre privée, plein) : sans effet, la carte est de toute façon redémarrée avant
+// chaque envoi hors ligne (clean_boot.ts, audit D5)
 function markEscPassthrough() {
-    storage()?.setItem(PASSTHROUGH_KEY, "1");
+    try {
+        storage()?.setItem(PASSTHROUGH_KEY, "1");
+    } catch {
+        // rien
+    }
 }
 
 /**
@@ -55,7 +61,11 @@ export function rebootAfterEscPassthrough(reboot) {
     if (!escPassthroughPending()) {
         return false;
     }
-    storage()?.removeItem(PASSTHROUGH_KEY);
+    try {
+        storage()?.removeItem(PASSTHROUGH_KEY);
+    } catch {
+        // rien
+    }
     reboot();
     return true;
 }

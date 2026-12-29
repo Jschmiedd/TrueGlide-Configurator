@@ -10137,6 +10137,9 @@
     "tfOfflineReplyNotTaken": {
         "message": "value not taken as sent by the board: $1"
     },
+    "tfOfflineSendRebootFirst": {
+        "message": "The board restarts first, without saving anything (its memory is then what it has saved). When it is connected again, click Send again."
+    },
     "tfOfflineSendEscBusy": {
         "message": "Nothing was sent: the ESC tab holds the board, or the board has not restarted since the ESC passthrough. Leave the ESC tab, wait for the board to restart and be read again, then send."
     },

@@ -251,6 +251,13 @@ async function sendNow() {
     const { checkBeforeSend } = await import("@/js/trueglide/offline/send.js");
     const pre = await checkBeforeSend();
     if (!pre.ok) {
+        if (pre.reason === "redemarrage") {
+            // TrueGlide (29/12/2026, D5) : la carte redémarre sans rien enregistrer ; le pilote renvoie après la
+            // reconnexion (la carte est alors relue)
+            const { requestCleanReboot } = await import("@/js/trueglide/clean_boot");
+            const { reinitializeConnection } = await import("@/js/serial_backend");
+            requestCleanReboot(() => reinitializeConnection());
+        }
         showResult(pre);
         return;
     }
@@ -335,6 +342,8 @@ function showResult(r) {
         state.sent = msg("tfOfflineSendBadValue", [r.write?.cli ?? `MSP ${r.write?.code}`]);
     } else if (r.reason === "save") {
         state.sent = msg("tfOfflineSendSaveFailed", [r.reply]);
+    } else if (r.reason === "redemarrage") {
+        state.sent = msg("tfOfflineSendRebootFirst");
     } else if (r.reason === "esc") {
         state.sent = msg("tfOfflineSendEscBusy");
     } else if (r.reason === "escInconnus") {

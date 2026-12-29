@@ -62,6 +62,15 @@ actif), de même que les commandes immédiates (moteurs, étalonnage, passerelle
 ralenti, protection TrueGlide), relus hors ligne, envoyés au firmware, puis récoltés à nouveau : réponses identiques
 octet pour octet à celles prévues par la carte hors ligne. Pas encore essayé sur une vraie carte.
 
+Avant chaque envoi, la carte redémarre sans rien enregistrer, puis elle est relue : sa mémoire est alors celle qu'elle
+a enregistrée (rien de laissé par l'onglet ESC, le CLI ou un onglet). On clique ensuite de nouveau sur « Envoyer ».
+
+Carte et ESC du même drone : quand l'envoi change un réglage lié aux ESC (sens, 3D, protocole, DShot bidirectionnel,
+mélangeur, câblage ou ordre des sorties moteur), il faut une lecture récente des ESC de ce drone, gardée par l'onglet
+ESC. L'accord est vérifié sur la carte relue, avant `save` ; mélangeur ou firmware d'ESC inconnu : refus.
+Limite : cette lecture est dans le stockage du navigateur, partagé par tout le site. Elle protège contre les erreurs,
+pas contre une attaque : une fausse lecture écrite par un script du même site passerait ces règles.
+
 ### Carte simulée : le vrai firmware dans le navigateur (essai, SPEEDYBEE F405 MINI)
 
 Pour les cartes de `simulee/cartes.json`, la carte hors ligne n'est plus une récolte rejouée : c'est le firmware

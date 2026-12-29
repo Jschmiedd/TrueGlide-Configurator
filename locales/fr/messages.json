@@ -10106,6 +10106,9 @@
     "tfOfflineReplyNotTaken": {
         "message": "valeur pas prise telle quelle par la carte : $1"
     },
+    "tfOfflineSendRebootFirst": {
+        "message": "La carte redémarre d'abord, sans rien enregistrer (sa mémoire est alors celle qu'elle a enregistrée). Quand elle est reconnectée, cliquez de nouveau sur Envoyer."
+    },
     "tfOfflineSendEscBusy": {
         "message": "Rien n'a été envoyé : l'onglet ESC tient la carte, ou la carte n'a pas redémarré depuis la passerelle ESC. Quitter l'onglet ESC, attendre que la carte redémarre et soit relue, puis envoyer."
     },

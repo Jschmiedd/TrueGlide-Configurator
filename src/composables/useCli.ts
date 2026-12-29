@@ -41,6 +41,7 @@ import { escapeHtml } from "../js/utils/common";
 import { addTimeout, removeTimeout } from "../js/timers";
 import { useAppInfoStore } from "../stores/appInfo";
 import { useConnectionStore } from "../stores/connection";
+import { noteRawCli } from "../js/trueglide/clean_boot";
 
 const backspaceCode = 8;
 const lineFeedCode = 10;
@@ -375,6 +376,8 @@ export function useCli(): Cli {
 
     const encoder = new TextEncoder();
     const send = (line: string, callback?: SendCallback) => {
+        // TrueGlide (29/12/2026, D5) : ligne du CLI : la carte n'est plus « juste redémarrée »
+        noteRawCli();
         // serial.send never rejects: it logs a failure and reports it through the callback.
         void serial.send(encoder.encode(line), callback);
     };

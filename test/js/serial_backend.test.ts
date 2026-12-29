@@ -1492,3 +1492,74 @@ describe("serial_backend MSP unresponsive-FC teardown", () => {
         expect(serial.disconnect).not.toHaveBeenCalled();
     });
 });
+
+// TrueGlide (29/12/2026, audit du lot II) : la vraie chaîne de connexion jusqu'à finishOpen, réponse après réponse
+describe("serial_backend : redémarrage avant un envoi hors ligne (audit D5)", () => {
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        resetMocks();
+        sessionStorage.clear();
+    });
+
+    // répond à chaque demande MSP en attente jusqu'à la fin de la connexion (ou au redémarrage demandé)
+    async function answerUntilOpen() {
+        mspHelperInstance.disableArming.mockImplementation((cb: () => void) => cb());
+        const fc = useFlightControllerStore().config;
+        Object.assign(fc, {
+            apiVersion: "1.49.0",
+            flightControllerIdentifier: "BTFL",
+            flightControllerVersion: "2026.12.0",
+        });
+        const done = new Set();
+        for (let n = 0; n < 200; n++) {
+            const calls = vi.mocked(MSP.send_message).mock.calls;
+            const i = calls.findIndex((c, k) => !done.has(k) && typeof c[3] === "function");
+            if (i < 0) {
+                await new Promise((r) => setTimeout(r, 0));
+                if (
+                    !vi.mocked(MSP.send_message).mock.calls.some((c, k) => !done.has(k) && typeof c[3] === "function")
+                ) {
+                    break;
+                }
+                continue;
+            }
+            done.add(i);
+            (calls[i][3] as () => void)();
+            await new Promise((r) => setTimeout(r, 0));
+        }
+    }
+    const sentCodes = () => vi.mocked(MSP.send_message).mock.calls.map((c) => c[0]);
+
+    it("connexion ordinaire : pas « propre » ; après requestCleanReboot : « propre » ; la suivante non", async () => {
+        const clean = await import("../../src/js/trueglide/clean_boot");
+        DeviceHandler.devicePicker.autoConnect = true;
+        connectDisconnect({ automatic: true });
+        serialHandlers.connect({ detail: true });
+        await answerUntilOpen();
+        expect(useConnectionStore().connectionValid).toBe(true);
+        expect(clean.isCleanBoot()).toBe(false);
+
+        clean.requestCleanReboot(() => {});
+        vi.mocked(MSP.send_message).mockClear();
+        disconnect();
+        resetMocks();
+        DeviceHandler.devicePicker.autoConnect = true;
+        connectDisconnect({ automatic: true });
+        serialHandlers.connect({ detail: true });
+        await answerUntilOpen();
+        expect(useConnectionStore().connectionValid).toBe(true);
+        expect(clean.isCleanBoot()).toBe(true);
+        disconnect();
+    });
+
+    it("passerelle ESC marquée : la connexion redémarre la carte (MSP_REBOOT) au lieu de finir", async () => {
+        sessionStorage.setItem("trueglide-passerelle-esc", "1");
+        DeviceHandler.devicePicker.autoConnect = true;
+        connectDisconnect({ automatic: true });
+        serialHandlers.connect({ detail: true });
+        await answerUntilOpen();
+        expect(sentCodes()).toContain(MSPCodes.MSP_REBOOT);
+        expect(useConnectionStore().connectionValid).toBe(false);
+        expect(sessionStorage.getItem("trueglide-passerelle-esc")).toBeNull();
+    });
+});

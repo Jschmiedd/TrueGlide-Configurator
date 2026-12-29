@@ -26,6 +26,7 @@ import { useNavigationStore } from "../stores/navigation";
 import { useConnectionStore } from "../stores/connection";
 import { pinia } from "./pinia_instance";
 import { cliUnprintableMessage, cliWriteRefused, isPrintableCli, type WriteGuard } from "./trueglide/api_guard";
+import { noteCli, noteMsp } from "./trueglide/clean_boot";
 
 /** A request payload: the encoders read `.length` and index it, so an array-like of bytes. */
 export type MspPayload = ArrayLike<number> | false | undefined;
@@ -356,6 +357,8 @@ const MSP = {
             callback?.([], new Error(`« ${str} » : lecture seule (firmware plus récent que ce logiciel)`));
             return;
         }
+        // TrueGlide (29/12/2026, D5) : une commande qui peut écrire : la carte n'est plus « juste redémarrée »
+        noteCli(str);
         this.cli_queue.push({ command: str, callback, timeoutMs });
         this._process_cli_queue();
     },
@@ -515,6 +518,8 @@ const MSP = {
             }
             return false;
         }
+        // TrueGlide (29/12/2026, D5) : une écriture : la carte n'est plus « juste redémarrée »
+        noteMsp(code, data);
         const bufferOut = code <= 254 ? this.encode_message_v1(code, data) : this.encode_message_v2(code, data);
         const view = new Uint8Array(bufferOut);
 

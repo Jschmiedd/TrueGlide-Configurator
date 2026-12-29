@@ -49,6 +49,13 @@ vi.mock("../../src/js/serial_backend", () => ({ reinitializeConnection: (...a) =
 vi.mock("../../src/js/serial", () => ({ serial: { recorder: { data: { msp: {}, unsupported: {} } } } }));
 vi.mock("../../src/js/tab_switch", () => ({ switchTab: vi.fn() }));
 
+// carte redémarrée sans enregistrer juste avant l'envoi (audit D5), comme le fait la boîte hors ligne
+async function cleanBoot() {
+    const { connectionOpened, requestCleanReboot } = await import("../../src/js/trueglide/clean_boot");
+    requestCleanReboot(() => {});
+    connectionOpened();
+}
+
 function makeBoard(writes) {
     return {
         carte: { uid: "u", profil: 0, profilRate: 0 },
@@ -64,12 +71,14 @@ function makeBoard(writes) {
 async function sendNow() {
     const { sendPrepared } = await import("../../src/js/trueglide/offline/send.js");
     Object.assign(useFlightControllerStore().config, { apiVersion: "1.49.0" });
+    await cleanBoot();
     return sendPrepared({ force: true, risksOk: true });
 }
 
 describe("envoi des changements préparés", () => {
-    beforeEach(() => {
+    beforeEach(async () => {
         setActivePinia(createPinia());
+        await cleanBoot();
         for (const k of Object.keys(replies)) {
             delete replies[k];
         }
@@ -145,6 +154,37 @@ describe("envoi des changements préparés", () => {
         });
         await sendNow();
         expect(saveBoard.mock.calls[0][0].writes).toEqual([]);
+    });
+
+    it("D5 : sans redémarrage juste avant, refus avant toute sauvegarde ou commande ; un envoi utilise le redémarrage", async () => {
+        const { sendPrepared } = await import("../../src/js/trueglide/offline/send.js");
+        const clean = await import("../../src/js/trueglide/clean_boot");
+        Object.assign(useFlightControllerStore().config, { apiVersion: "1.49.0" });
+        board = makeBoard([{ cli: "set p_roll = 50" }]);
+        saveAndVerify.mockResolvedValue({
+            ok: true,
+            verified: true,
+            lost: false,
+            after: [],
+            checked: 1,
+            mismatches: [],
+            unchecked: 0,
+        });
+        // connexion ordinaire (sans redémarrage demandé avant l'envoi)
+        clean.connectionOpened();
+        expect(await sendPrepared({ force: true, risksOk: true })).toMatchObject({ ok: false, reason: "redemarrage" });
+        expect(backupBeforeWrite).not.toHaveBeenCalled();
+        expect(cliSend).not.toHaveBeenCalled();
+        // redémarrage demandé, puis reconnexion : l'envoi passe
+        clean.requestCleanReboot(() => {});
+        clean.connectionOpened();
+        const r = await sendPrepared({ force: true, risksOk: true });
+        expect(r.reason).not.toBe("redemarrage");
+        expect(cliSend).toHaveBeenCalledWith("set p_roll = 50");
+        // le même redémarrage ne sert pas deux fois
+        cliSend.mockClear();
+        expect(await sendPrepared({ force: true, risksOk: true })).toMatchObject({ ok: false, reason: "redemarrage" });
+        expect(cliSend).not.toHaveBeenCalled();
     });
 
     it("3 : valeur hors de la plage donnée par la carte : refusée à l'envoi, avant toute sauvegarde ou commande", async () => {
@@ -412,7 +452,7 @@ describe("envoi des changements préparés", () => {
         it("dshot_bidir à ON avec des ESC BLHeli_S d'origine : refus après relecture de la carte, rien n'est enregistré", async () => {
             const { escUidOf } = await import("../../src/js/trueglide/offline/esc_link.js");
             const uid = escUidOf(useFlightControllerStore().config.uid);
-            localStorage.setItem("trueglide-esc-drones", JSON.stringify([{ ...escDrone("BLHeli_S"), uid }]));
+            localStorage.setItem("trueglide-esc-drones", JSON.stringify([{ ...escDrone("BLHeli_S"), fcUid: uid }]));
             board = makeBoard([{ cli: "set dshot_bidir = ON" }]);
             board.cli["dump all"].push("set dshot_bidir = OFF");
             boardReplies("ON");
@@ -429,7 +469,7 @@ describe("envoi des changements préparés", () => {
         it("même envoi avec des ESC Bluejay : accord, enregistré", async () => {
             const { escUidOf } = await import("../../src/js/trueglide/offline/esc_link.js");
             const uid = escUidOf(useFlightControllerStore().config.uid);
-            localStorage.setItem("trueglide-esc-drones", JSON.stringify([{ ...escDrone("Bluejay"), uid }]));
+            localStorage.setItem("trueglide-esc-drones", JSON.stringify([{ ...escDrone("Bluejay"), fcUid: uid }]));
             board = makeBoard([{ cli: "set dshot_bidir = ON" }]);
             board.cli["dump all"].push("set dshot_bidir = OFF");
             boardReplies("ON");
@@ -445,6 +485,60 @@ describe("envoi des changements préparés", () => {
             const r = await sendNow();
             expect(r.ok).toBe(true);
             expect(saveAndVerify).toHaveBeenCalledTimes(1);
+        });
+
+        it("carte relue différente du plan : c'est la carte relue qui compte (audit du lot II)", async () => {
+            const { escUidOf } = await import("../../src/js/trueglide/offline/esc_link.js");
+            const uid = escUidOf(useFlightControllerStore().config.uid);
+            localStorage.setItem("trueglide-esc-drones", JSON.stringify([{ ...escDrone("BLHeli_S"), fcUid: uid }]));
+            saveAndVerify.mockResolvedValue({
+                ok: true,
+                verified: true,
+                lost: false,
+                after: [],
+                checked: 1,
+                mismatches: [],
+                unchecked: 0,
+            });
+            // le plan met dshot_bidir à OFF (accord avec des BLHeli_S) ; la carte relue le garde à ON
+            board = makeBoard([{ cli: "set dshot_bidir = OFF" }]);
+            board.cli["dump all"].push("set dshot_bidir = ON");
+            boardReplies("ON");
+            const r = await sendNow();
+            expect(r).toMatchObject({ ok: false, reason: "escDesaccord" });
+            expect(r.reply).toMatch(/BLHeli_S/);
+            expect(saveAndVerify).not.toHaveBeenCalled();
+            expect(reinitializeConnection).toHaveBeenCalledTimes(1);
+            // le plan ne touche pas au mélangeur (QUADX à la récolte, 4 ESC lus) ; la carte relue dit TRI
+            reinitializeConnection.mockClear();
+            localStorage.setItem("trueglide-esc-drones", JSON.stringify([{ ...escDrone("Bluejay"), fcUid: uid }]));
+            board = makeBoard([{ cli: "set dshot_bidir = OFF" }]);
+            board.cli["dump all"].push("set dshot_bidir = OFF");
+            boardReplies("OFF");
+            replies.mixer = ["Mixer: TRI"];
+            const r2 = await sendNow();
+            expect(r2).toMatchObject({ ok: false, reason: "escDesaccord" });
+            expect(r2.reply).toMatch(/TRI : 3 moteurs, mais 4 ESC/);
+            expect(reinitializeConnection).toHaveBeenCalledTimes(1);
+            expect(saveAndVerify).not.toHaveBeenCalled();
+        });
+
+        it("jamais le numéro unique, ni un morceau, dans les réponses ou les questions (audit du lot II)", async () => {
+            const { escUidOf, escSummary } = await import("../../src/js/trueglide/offline/esc_link.js");
+            const { escContext } = await import("../../src/js/trueglide/offline/send.js");
+            const uid = escUidOf(useFlightControllerStore().config.uid);
+            localStorage.setItem("trueglide-esc-drones", JSON.stringify([{ ...escDrone("BLHeli_S"), fcUid: uid }]));
+            board = makeBoard([{ cli: "set dshot_bidir = ON" }]);
+            board.cli["dump all"].push("set dshot_bidir = OFF");
+            boardReplies("ON");
+            const r = await sendNow();
+            const ctx = escContext();
+            const msg = (key, args = []) => `${key} ${args.join(" ")}`;
+            const shown = JSON.stringify([r, ctx, escSummary(ctx.escDrone, msg)]);
+            const words = useFlightControllerStore().config.uid.map((w) => w.toString(16).padStart(8, "0"));
+            for (const part of [uid, ...words, uid.slice(-12), uid.slice(0, 12)]) {
+                expect(shown).not.toContain(part);
+            }
         });
 
         it("réglage lié aux ESC sans lecture des ESC connue : refus avant la sauvegarde", async () => {

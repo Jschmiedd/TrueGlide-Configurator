@@ -31,8 +31,16 @@ import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
 import { forbiddenWrite } from "./safety.js";
 import { harvestedProfiles, unknownSettingWrite } from "./profiles.js";
 import { invalidSetValue } from "./board.js";
-import { escCoherenceProblems, escUidOf, readEscDrone, readFcMotorState, touchesEscLinked } from "./esc_link.js";
+import {
+    escCoherenceProblems,
+    escPendingCount,
+    escUidOf,
+    readEscDrone,
+    readFcMotorState,
+    touchesEscLinked,
+} from "./esc_link.js";
 import { escPassthroughPending, isEscTabHoldingPort } from "../esc_tab.js";
+import { consumeCleanBoot, isCleanBoot } from "../clean_boot";
 import {
     checkTabReread,
     describeTabChanges,
@@ -103,8 +111,9 @@ export async function previewTabChanges() {
 // TrueGlide (29/12/2026, lot II) : pour la question d'envoi : la ligne « ESC du drone » (jamais le numéro unique), et
 // le nombre de changements ESC préparés pas encore envoyés (ou envoi ESC incomplet).
 export function escContext() {
-    const escDrone = readEscDrone(escUidOf(useFlightControllerStore().config.uid));
-    return { escDrone, escPending: escDrone?.prepared ?? 0 };
+    const uid = escUidOf(useFlightControllerStore().config.uid);
+    // changements ESC en attente comptés même si leur lecture est « inconnue » (audit D4)
+    return { escDrone: readEscDrone(uid), escPending: escPendingCount(uid) };
 }
 
 // TrueGlide (29/12/2026, défaut 2) : relecture en attente faite à la connexion : tout en place (relu, rien de perdu,
@@ -146,6 +155,11 @@ export async function checkBeforeSend() {
     // redémarré après la passerelle ESC (elle est alors relue avant toute écriture)
     if (isEscTabHoldingPort() || escPassthroughPending()) {
         return { ok: false, reason: "esc" };
+    }
+    // TrueGlide (29/12/2026, audit du lot II, D5) : avant chaque envoi, la carte est redémarrée sans rien enregistrer
+    // (mémoire vive = mémoire enregistrée), puis relue ; rien d'écrit depuis
+    if (!isCleanBoot()) {
+        return { ok: false, reason: "redemarrage" };
     }
     // la carte hors ligne de ce drone (même numéro unique que la carte branchée), parmi celles gardées
     const own = findBoardIndex(boardIdentity(useFlightControllerStore().config).uid);
@@ -285,6 +299,8 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
         reinitializeConnection();
         return { ok: false, reason: "refus", index: i, write: w, reply, file: backup.file };
     };
+    // le redémarrage d'avant l'envoi est utilisé : le prochain envoi en demandera un autre
+    consumeCleanBoot();
     for (let i = 0; i < writes.length; i++) {
         onProgress?.({ step: i + 1, total: writes.length });
         const w = writes[i];

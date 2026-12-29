@@ -22,7 +22,8 @@ const esc = (index, firmwareName, settings = {}) => ({
     settings: { MOTOR_DIRECTION: 1, ...settings },
 });
 const drone = (over = {}) => ({
-    uid: "u1",
+    uid: "0ancienne-forme",
+    fcUid: "u1",
     date: "2026-12-28T10:00:00Z",
     board: "B",
     backup: { date: "2026-12-28T10:00:00Z", escs: [0, 1, 2, 3].map((i) => esc(i, "Bluejay")) },
@@ -30,10 +31,10 @@ const drone = (over = {}) => ({
     ...over,
 });
 
-describe("numéro unique au format de TrueGlide ESC Configurator", () => {
-    it("« 0 » puis chaque mot en hexadécimal, sans zéros devant (comme l'ESC le range)", async () => {
+describe("numéro unique au format de la carte (audit D8)", () => {
+    it("chaque mot sur 8 chiffres hexadécimaux (fcUid de TrueGlide ESC Configurator v45)", async () => {
         const { escUidOf } = await import("../../src/js/trueglide/offline/esc_link.js");
-        expect(escUidOf([0x0025, 0x0a00, 0x3f])).toBe("025a003f");
+        expect(escUidOf([0x0025, 0x0a00, 0x3f])).toBe("0000002500000a000000003f");
         expect(escUidOf([])).toBe("");
         expect(escUidOf(undefined)).toBe("");
     });
