@@ -43,6 +43,7 @@ import { OFFLINE_PATH } from "@/js/protocols/OfflineBoardSerial.js";
 import { useFlightControllerStore } from "@/stores/fc";
 import {
     cliRefused,
+    listingRefused,
     commandsToSend,
     configurationMessage,
     isUsableDiff,
@@ -147,6 +148,10 @@ async function sendCommands(id, texte) {
             let refused;
             try {
                 refused = cliRefused(await send(command), command);
+                // TrueGlide (29/12/2026, défaut 6) : commande sans réponse précise : relue dans sa liste
+                if (!refused) {
+                    refused = await listingRefused(command, (c) => send(c));
+                }
             } catch (error) {
                 refused = String(error?.message ?? error);
             }

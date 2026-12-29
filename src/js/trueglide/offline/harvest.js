@@ -48,11 +48,45 @@ export function cliHarvestProblem(command, lines) {
     const complete =
         command === "diff all"
             ? all.some((l) => /^(set\s+\w+\s*=|batch end$|# version\b|board_name\s)/i.test(l))
-            : all.some((l) => /^set\s+\w+\s*=/i.test(l));
+            : command === "get"
+              ? all.some((l) => /^Allowed (range|values):/i.test(l))
+              : all.some((l) => /^set\s+\w+\s*=/i.test(l));
     if (!complete) {
         return `« ${command} » : réponse vide ou incomplète de la carte`;
     }
     return null;
+}
+
+// TrueGlide (29/12/2026, défaut 9) : lectures de configuration indispensables à la carte hors ligne et à l'envoi (en
+// plus du « calme » de chaque onglet) : chacune doit avoir répondu (ou être refusée par la carte : fonction absente).
+export const REQUIRED_READS = [
+    "MSP_FEATURE_CONFIG",
+    "MSP_MIXER_CONFIG",
+    "MSP_MOTOR_CONFIG",
+    "MSP_ADVANCED_CONFIG",
+    "MSP_FAILSAFE_CONFIG",
+    "MSP_RX_CONFIG",
+    "MSP_RX_MAP",
+    "MSP_BOARD_ALIGNMENT_CONFIG",
+    "MSP_SENSOR_ALIGNMENT",
+    "MSP_ARMING_CONFIG",
+    "MSP_MODE_RANGES",
+    "MSP_PID",
+    "MSP_PID_ADVANCED",
+    "MSP_RC_TUNING",
+    "MSP_FILTER_CONFIG",
+];
+
+/** Lectures indispensables absentes de la récolte (noms), vide si toutes y sont. */
+export function missingHarvestReads(data, names) {
+    return REQUIRED_READS.filter((n) => {
+        const code = names[n];
+        if (code === undefined) {
+            return false;
+        }
+        const key = `${code}:`;
+        return !(key in (data?.msp ?? {})) && !(key in (data?.unsupported ?? {}));
+    });
 }
 
 // TrueGlide (28/12/2026) : onglet non récolté (pas ouvert, ou encore en train de répondre au bout du temps) : texte du
@@ -132,10 +166,19 @@ export async function harvest() {
                 throw new Error(`Récolte arrêtée, rien n'est gardé : ${problem}.`);
             }
         }
+        const missing = missingHarvestReads(serial.recorder.data, MSPCodes);
+        if (missing.length) {
+            throw new Error(
+                `Récolte arrêtée, rien n'est gardé : lecture(s) de la carte absente(s) : ${missing.join(", ")}.`,
+            );
+        }
         Object.assign(offlineState, { step: offlineState.total, tab: "tabCLI" });
         for (const [command, timeoutMs] of [
             ["diff all", 20000],
             ["dump all", 30000],
+            // TrueGlide (29/12/2026, défaut 5) : plages et listes de TOUS les réglages (« get » sans nom), pour contrôler
+            // chaque valeur hors ligne et à l'envoi (avant : seulement les réglages lus un par un)
+            ["get", 60000],
         ]) {
             const problem = cliHarvestProblem(command, await send(command, { timeoutMs }));
             if (problem) {

@@ -132,6 +132,9 @@ onMounted(async () => {
     if (!r) {
         return;
     }
+    // TrueGlide (29/12/2026, défaut 2) : relu et tout en place : les changements gardés en attente sont effacés
+    const { settlePendingSend } = await import("@/js/trueglide/offline/send.js");
+    settlePendingSend(uid, r);
     // TrueGlide (22/11/2026) : chaque message dit déjà « après l'enregistrement » : pas de préfixe (texte en double)
     const text = verificationMessage(r, r.file, msg);
     state.sentOk = r.verified && !r.lost && !r.mismatches?.length;
@@ -328,6 +331,10 @@ function showResult(r) {
         state.sent = msg("tfOfflineSendApiTooNew", [r.reply]);
     } else if (r.reason === "interdit") {
         state.sent = msg("tfOfflineSendForbidden", [r.write?.cli ?? `MSP ${r.write?.code}`]);
+    } else if (r.reason === "valeur") {
+        state.sent = msg("tfOfflineSendBadValue", [r.write?.cli ?? `MSP ${r.write?.code}`]);
+    } else if (r.reason === "save") {
+        state.sent = msg("tfOfflineSendSaveFailed", [r.reply]);
     } else if (r.reason === "esc") {
         state.sent = msg("tfOfflineSendEscBusy");
     } else if (r.reason === "escInconnus") {

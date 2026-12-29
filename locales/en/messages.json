@@ -9724,7 +9724,7 @@
         "message": "File refused"
     },
     "tfApiTooNew": {
-        "message": "Warning: this board uses MSP API $1 (firmware newer than Betaflight 2026.12), newer than this app knows ($2). Some pages may show wrong values (for example every port « Disabled »). To protect the board, the tabs write nothing: read only. Warning: the CLI tab stays active, a typed command (set, save) is sent at your own risk. Flashing another firmware is still possible."
+        "message": "Warning: this board uses MSP API $1 (firmware newer than Betaflight 2026.12), newer than this app knows ($2). Some pages may show wrong values (for example every port « Disabled »). To protect the board, nothing is written: read only, CLI included (only reads such as get, diff or dump are sent). Flashing another firmware is still possible."
     },
     "tfFlasherFlashNotDone": {
         "message": "Flash not done: it stopped on an error. The board may not be programmed: do not fly it. Flash again."
@@ -10160,6 +10160,15 @@
     },
     "tfEscPassthroughReboot": {
         "message": "The board went through the ESC tab: it restarts now (nothing saved), then it is read again."
+    },
+    "tfOfflineSendBadValue": {
+        "message": "Send refused: « $1 » has a value the board does not accept (outside its range or list), or it lacks « = ». Nothing was sent. Fix the value offline, then send again."
+    },
+    "tfOfflineSendSaveFailed": {
+        "message": "Nothing was saved: the save was not confirmed ($1). The board restarted without saving: it kept its previous settings. The prepared changes are kept."
+    },
+    "tfOfflineSendNoRead": {
+        "message": "Send refused: « $1 » is a tab write the board can not read back. Nothing was sent."
     },
     "tfOfflineSendCut": {
         "message": "USB link cut during sending: nothing was saved in the board memory. If the battery stayed connected, the changes already sent stay active until the next restart: unplug the battery and USB before flying, then check with diff all. Backup: $1."

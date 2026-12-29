@@ -8,6 +8,8 @@ import { useFlightControllerStore } from "../../src/stores/fc";
 // importés avant le premier test : à l'import, certains modules choisissent leur propre Pinia
 import { harvest } from "../../src/js/trueglide/offline/harvest.js";
 import { offlineState } from "../../src/js/trueglide/offline/harvest_state.js";
+import { REQUIRED_READS } from "../../src/js/trueglide/offline/harvest.js";
+import * as MSPCodes from "../../src/js/msp/MSPCodes";
 
 const cliReplies = {};
 const addBoard = vi.fn();
@@ -68,8 +70,15 @@ describe("récolte contrôlée", () => {
         opens = true;
         cliReplies["diff all"] = ["# version", "board_name X", "batch end"];
         cliReplies["dump all"] = ["set p_roll = 45"];
+        cliReplies.get = ["p_roll = 45", "Allowed range: 0 - 250", "Default value: 45"];
         addBoard.mockClear();
         statusAfter = null;
+        // lectures de configuration indispensables (défaut 9), comme après l'ouverture des onglets
+        recorder.data.msp = {};
+        recorder.data.unsupported = {};
+        for (const n of REQUIRED_READS) {
+            recorder.data.msp[`${MSPCodes.default[n]}:`] = "00";
+        }
     });
     afterEach(() => vi.useRealTimers());
 
@@ -118,5 +127,29 @@ describe("récolte contrôlée", () => {
         const { error } = await run();
         expect(error).toBe("");
         expect(addBoard).toHaveBeenCalledTimes(1);
+    });
+    it("défaut 5 (29/12) : plages de tous les réglages lues (« get ») et gardées ; absentes : récolte arrêtée", async () => {
+        const ok = await run();
+        expect(ok.error).toBe("");
+        // lue sur la carte (l'enregistreur de la récolte la garde comme « diff all » et « dump all »)
+        const { send } = await import("../../src/composables/useMspCliSession");
+        expect(send).toHaveBeenCalledWith("get", expect.objectContaining({ timeoutMs: 60000 }));
+        addBoard.mockClear();
+        cliReplies.get = ["###ERROR IN get: busy###"];
+        const { result, error } = await run();
+        expect(result).toBeNull();
+        expect(error).toMatch(/get/);
+        expect(addBoard).not.toHaveBeenCalled();
+    });
+    it("défaut 9 (29/12) : une lecture de configuration indispensable absente : récolte arrêtée", async () => {
+        delete recorder.data.msp[`${MSPCodes.default.MSP_FAILSAFE_CONFIG}:`];
+        const { result, error } = await run();
+        expect(result).toBeNull();
+        expect(error).toMatch(/MSP_FAILSAFE_CONFIG/);
+        expect(addBoard).not.toHaveBeenCalled();
+        // refusée par la carte (fonction absente) : acceptée
+        recorder.data.unsupported[`${MSPCodes.default.MSP_FAILSAFE_CONFIG}:`] = true;
+        const ok = await run();
+        expect(ok.error).toBe("");
     });
 });

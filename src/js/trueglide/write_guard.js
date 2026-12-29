@@ -38,14 +38,33 @@ export function compareDiffs(before, after) {
     return { missing: [...a].filter((l) => !b.has(l)), added: [...b].filter((l) => !a.has(l)) };
 }
 
-// Configuration perdue après l'enregistrement : la lecture n'est pas utilisable, ou la plupart des réglages de la
-// sauvegarde ont disparu (carte revenue aux réglages d'usine).
-export function looksLost(backup, after) {
+// Configuration perdue après l'enregistrement : la lecture n'est pas utilisable, ou les réglages de la sauvegarde que
+// l'envoi ne change pas ont disparu (carte revenue aux réglages d'usine). TrueGlide (29/12/2026, défaut 4) : plus de
+// seuil de 10 lignes : une seule ligne non touchée par l'envoi suffit à juger ; la plupart disparues = perdue.
+export function looksLost(backup, after, commands = [], touched = []) {
     if (!isUsableDiff(after)) {
         return true;
     }
-    const before = settingLines(backup).length;
-    return before >= 10 && settingLines(after).length < before / 2;
+    const setName = (l) => l.match(/^set\s+(\w+)\s*=/i)?.[1].toLowerCase() ?? null;
+    const head = (l) => l.split(/\s+/)[0].toLowerCase();
+    const sent = (commands ?? []).map((c) => String(c).trim());
+    const sentNames = new Set(sent.map(setName).filter(Boolean));
+    const sentHeads = new Set(sent.filter((c) => !setName(c)).map(head));
+    // touched : réglages changés par les écritures d'onglet (règles de TAB_WRITE_SETTINGS, en texte)
+    const tabRules = (touched ?? []).map((r) => new RegExp(r, "i"));
+    const kept = settingLines(backup).filter((l) => {
+        const name = setName(l);
+        if (tabRules.some((r) => r.test(l))) {
+            return false;
+        }
+        return name ? !sentNames.has(name) : !sentHeads.has(head(l));
+    });
+    if (!kept.length) {
+        return false;
+    }
+    const now = new Set(settingLines(after).map((l) => l.toLowerCase()));
+    const still = kept.filter((l) => now.has(l.toLowerCase())).length;
+    return still === 0 || still < kept.length / 2;
 }
 
 export function backupFileName(label, date = new Date()) {
@@ -293,7 +312,7 @@ export function riskyChanges(commands, backupLines, startProfile = null) {
 
 // Réglages envoyés relus après l'enregistrement : chaque « set x = v » hors changement de profil est relu par
 // « get x » ; les autres lignes sont cherchées dans le « diff all » relu. { checked, mismatches, unchecked }.
-export async function verifySent(commands, afterDiff, getFn = (c) => send(c, { timeoutMs: 5000 })) {
+export async function verifySent(commands, afterDiff, getFn = (c) => send(c, { timeoutMs: 5000 }), afterDump = null) {
     // TrueGlide (22/11/2026) : chaque ligne du diff all est rattachée à son profil (comme withContext de delta.js), pour
     // retrouver un « set » de profil dans la section de ce même profil ; trouvé dans un autre profil = non relu.
     const profileLine = /^(profile|rateprofile|battery_profile|osd_profile)\s+\d+$/i;
@@ -325,6 +344,21 @@ export async function verifySent(commands, afterDiff, getFn = (c) => send(c, { t
                 lastIndex.set(`${ctx}\n${set[1].toLowerCase()}`, i);
             }
         });
+    }
+    // « dump all » relu (s'il y en a un) : « profil\nnom » -> valeur
+    const dumped = new Map();
+    {
+        let section = "";
+        for (const l of settingLines(afterDump ?? [])) {
+            if (profileLine.test(l)) {
+                section = l.toLowerCase().replace(/\s+/g, " ");
+                continue;
+            }
+            const m = l.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
+            if (m) {
+                dumped.set(`${section}\n${m[1].toLowerCase()}`, m[2].trim());
+            }
+        }
     }
     const result = { checked: 0, mismatches: [], unchecked: 0, profiles: 0, replaced: 0 };
     let inProfile = false;
@@ -364,6 +398,14 @@ export async function verifySent(commands, afterDiff, getFn = (c) => send(c, { t
             }
         } else if (set && after.has(`${profile}\n${`set ${set[1]} = ${set[2].trim()}`.toLowerCase()}`)) {
             result.checked++;
+        } else if (set && dumped.has(`${profile}\n${set[1].toLowerCase()}`)) {
+            // TrueGlide (29/12/2026, défaut 4) : réglage de profil revenu à sa valeur d'usine (absent du diff all) : relu
+            // dans « dump all » (toutes les valeurs, profil par profil)
+            const got = dumped.get(`${profile}\n${set[1].toLowerCase()}`);
+            result.checked++;
+            if (got.toLowerCase() !== set[2].trim().toLowerCase()) {
+                result.mismatches.push(`${set[1]} (${profile}) : envoyé ${set[2].trim()}, relu ${got}`);
+            }
         } else if (!set && after.has(c.toLowerCase())) {
             result.checked++;
         } else {
@@ -390,7 +432,10 @@ function waitFor(test, timeoutMs) {
 }
 
 // « save », reconnexion, puis vérification. { ok, verified, lost, after } ou { ok: false, reason: "save", error }.
-export async function saveAndVerify(backupLines, { timeoutMs = 45000, commands = [], file = "" } = {}) {
+export async function saveAndVerify(
+    backupLines,
+    { timeoutMs = 45000, commands = [], file = "", tabExpected = {}, touched = [] } = {},
+) {
     // carte enregistrée : la relecture se fera à sa prochaine connexion si le logiciel ne la reconnecte pas tout seul
     const uid = boardIdentity(useFlightControllerStore().config ?? {}).uid;
     const saved = await saveAndReconnect();
@@ -424,7 +469,7 @@ export async function saveAndVerify(backupLines, { timeoutMs = 45000, commands =
     if (!back) {
         // « Connexion automatique » coupée : Betaflight ne reconnecte pas après le redémarrage. La relecture attend
         // la prochaine connexion de cette carte (Tableau de bord).
-        savePendingVerification({ uid, commands, backupLines, file });
+        savePendingVerification({ uid, commands, backupLines, file, tabExpected, touched });
         return { ok: true, verified: false, lost: false, pending: Boolean(uid) };
     }
     // la connexion vient de se faire : laisser le logiciel finir ses lectures avant d'ouvrir le CLI
@@ -433,14 +478,14 @@ export async function saveAndVerify(backupLines, { timeoutMs = 45000, commands =
     try {
         after = await send("diff all", { timeoutMs: 20000 });
     } catch {
-        savePendingVerification({ uid, commands, backupLines, file });
+        savePendingVerification({ uid, commands, backupLines, file, tabExpected, touched });
         return { ok: true, verified: false, lost: false, pending: Boolean(uid) };
     }
-    const lost = looksLost(backupLines, after);
+    const lost = looksLost(backupLines, after, commands, touched);
     let check = { checked: 0, mismatches: [], unchecked: 0, profiles: 0, replaced: 0 };
     if (!lost && commands.length) {
         try {
-            check = await verifySent(commands, after);
+            check = await verifySent(commands, after, undefined, await profileDump(commands, (c, o) => send(c, o)));
         } catch {
             check = { checked: 0, mismatches: [], unchecked: commands.length, profiles: 0, replaced: 0 };
         }
@@ -565,40 +610,79 @@ export function verificationMessage(saved, file, msg) {
         : msg("tfVerifyAllOk", [saved.checked, profiles]);
 }
 
-// Relecture en attente (une seule : la dernière écriture), faite à la prochaine connexion de la même carte.
-const PENDING_KEY = "trueglide-relecture-en-attente";
-
-export function savePendingVerification({ uid, commands, backupLines, file }, storage = globalThis.localStorage) {
-    if (!uid) {
-        return;
+// « dump all » relu seulement si l'envoi change un profil (sinon null) ; illisible : null (« non relu »).
+async function profileDump(commands, sendFn) {
+    if (
+        !(commands ?? []).some((c) =>
+            /^(profile|rateprofile|battery_profile|osd_profile)\s+\d+$/i.test(String(c).trim()),
+        )
+    ) {
+        return null;
     }
     try {
-        storage?.setItem(
-            PENDING_KEY,
-            JSON.stringify({ uid, commands, backupLines, file, date: new Date().toISOString() }),
-        );
-    } catch {
-        // stockage indisponible : le message demande alors de vérifier avec diff all
-    }
-}
-
-export function takePendingVerification(uid, storage = globalThis.localStorage) {
-    try {
-        const p = JSON.parse(storage?.getItem(PENDING_KEY) ?? "null");
-        if (!p || !uid || p.uid !== uid) {
-            return null;
-        }
-        storage.removeItem(PENDING_KEY);
-        return p;
+        const lines = await sendFn("dump all", { timeoutMs: 30000 });
+        return isUsableDiff(lines) ? lines : null;
     } catch {
         return null;
     }
 }
 
+// Relecture en attente (une seule : la dernière écriture), faite à la prochaine connexion de la même carte.
+const PENDING_KEY = "trueglide-relecture-en-attente";
+
+// TrueGlide (29/12/2026, défaut 3) : une relecture en attente PAR CARTE (numéro unique), plus une seule pour toutes ;
+// avec les lectures attendues des écritures d'onglet (tabExpected : { « code:paramètres » : hex }).
+function readPending(storage) {
+    try {
+        const o = JSON.parse(storage?.getItem(PENDING_KEY) ?? "null");
+        if (o && typeof o === "object" && !Array.isArray(o)) {
+            // ancien format (une seule relecture) : { uid, … }
+            return typeof o.uid === "string" ? { [o.uid]: o } : o;
+        }
+    } catch {
+        // illisible : rien en attente
+    }
+    return {};
+}
+
+function writePending(all, storage) {
+    try {
+        storage?.setItem(PENDING_KEY, JSON.stringify(all));
+    } catch {
+        // stockage indisponible : le message demande alors de vérifier avec diff all
+    }
+}
+
+export function savePendingVerification(
+    { uid, commands, backupLines, file, tabExpected = {}, touched = [] },
+    storage = globalThis.localStorage,
+) {
+    if (!uid) {
+        return;
+    }
+    const all = readPending(storage);
+    all[uid] = { uid, commands, backupLines, file, tabExpected, touched, date: new Date().toISOString() };
+    writePending(all, storage);
+}
+
+function pendingFor(uid, storage) {
+    return uid ? (readPending(storage)[uid] ?? null) : null;
+}
+
+function dropPending(uid, storage) {
+    const all = readPending(storage);
+    delete all[uid];
+    writePending(all, storage);
+}
+
 // Relecture de la carte branchée si une écriture l'attend : { verified: true, lost, checked, mismatches, unchecked,
-// file } ou null (rien en attente pour cette carte).
-export async function runPendingVerification(uid, { sendFn = (c) => send(c, { timeoutMs: 20000 }), storage } = {}) {
-    const p = takePendingVerification(uid, storage ?? globalThis.localStorage);
+// file } ou null (rien en attente pour cette carte). Gardée en attente tant que la relecture n'a pas pu se faire.
+export async function runPendingVerification(
+    uid,
+    { sendFn = (c) => send(c, { timeoutMs: 20000 }), readFn = null, storage } = {},
+) {
+    const store = storage ?? globalThis.localStorage;
+    const p = pendingFor(uid, store);
     if (!p) {
         return null;
     }
@@ -608,9 +692,27 @@ export async function runPendingVerification(uid, { sendFn = (c) => send(c, { ti
     } catch {
         return { verified: false, lost: false, file: p.file };
     }
-    const lost = looksLost(p.backupLines, after);
-    const check = lost
+    if (!isUsableDiff(after)) {
+        return { verified: false, lost: false, file: p.file };
+    }
+    dropPending(uid, store);
+    const lost = looksLost(p.backupLines, after, p.commands, p.touched);
+    let check = lost
         ? { checked: 0, mismatches: [], unchecked: 0, profiles: 0, replaced: 0 }
-        : await verifySent(p.commands, after, (c) => sendFn(c));
+        : await verifySent(p.commands, after, (c) => sendFn(c), await profileDump(p.commands, (c) => sendFn(c)));
+    // écritures d'onglet : relues par MSP, comparées octet par octet
+    const tabExpected = p.tabExpected ?? {};
+    if (!lost && Object.keys(tabExpected).length) {
+        const { checkTabReread, mspReader } = await import("./offline/tab_reread.js");
+        const MSPCodes = (await import("../msp/MSPCodes")).default;
+        const MSP = readFn ? null : (await import("../msp")).default;
+        const t = await checkTabReread(tabExpected, MSPCodes, readFn ?? mspReader(MSP));
+        check = {
+            ...check,
+            checked: check.checked + t.checked,
+            mismatches: [...check.mismatches, ...t.mismatches],
+            unchecked: check.unchecked + t.unchecked,
+        };
+    }
     return { verified: true, lost, ...check, file: p.file };
 }

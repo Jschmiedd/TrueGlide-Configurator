@@ -38,6 +38,11 @@ const SETTING_COMMANDS = new Set([
     "batch",
 ]);
 
+// TrueGlide (29/12/2026, défaut 13 de l'audit) : réglages que seule la vraie carte peut mesurer (étalonnages des
+// capteurs, compteurs de vol) : jamais gardés ni envoyés, même tapés à la main ou mis dans un fichier carte (avant :
+// refusés seulement pour la carte simulée, delta.js).
+const MEASURED_ONLY = /^set\s+(acc_calibration|mag_calibration|gyro_calibration\w*|stats_\w+)\s*=/i;
+
 // Commandes qui prennent un numéro seul (changement de profil) : seulement avec ce numéro.
 const NUMBER_ONLY = new Set(["profile", "rateprofile", "battery_profile", "osd_profile"]);
 
@@ -51,7 +56,7 @@ export function isSettingCommand(line) {
         .trim()
         .split(/\s+/);
     const first = (words[0] ?? "").toLowerCase();
-    if (!SETTING_COMMANDS.has(first)) {
+    if (!SETTING_COMMANDS.has(first) || MEASURED_ONLY.test(String(line ?? "").trim())) {
         return false;
     }
     if (NUMBER_ONLY.has(first)) {

@@ -127,3 +127,98 @@ function echoRefused(lines, command) {
     }
     return null;
 }
+
+// TrueGlide (29/12/2026, défaut 6) : commandes que le firmware ne confirme pas par une réponse précise (serial,
+// resource, rxfail, rxrange, adjrange, mmix, smix, servo, led, color, mode_color, vtx, vtxtable, timer, dma…) : après
+// l'envoi, la liste de cette commande est relue (la commande seule) et la ligne envoyée doit y être telle quelle
+// (nombres comparés en valeur : « 1.000 » = « 1 »). Beeper et beacon : le nom doit être dans « Disabled: » (-NOM) ou
+// pas (NOM). Commande sans contrôle connu : refusée. Rend le texte du problème, ou null.
+const CONFIRMED_BY_REPLY = new Set([
+    "set",
+    "profile",
+    "rateprofile",
+    "battery_profile",
+    "osd_profile",
+    "feature",
+    "aux",
+    "map",
+]);
+const LISTED = new Set([
+    "serial",
+    "resource",
+    "rxfail",
+    "rxrange",
+    "adjrange",
+    "mmix",
+    "smix",
+    "servo",
+    "led",
+    "color",
+    "mode_color",
+    "vtx",
+    "vtxtable",
+    "timer",
+    "dma",
+]);
+
+function sameTokens(a, b) {
+    const ta = a.trim().split(/\s+/);
+    const tb = b.trim().split(/\s+/);
+    if (ta.length !== tb.length) {
+        return false;
+    }
+    return ta.every((x, i) => {
+        const y = tb[i];
+        const nx = Number(x);
+        const ny = Number(y);
+        if (x !== "" && y !== "" && !Number.isNaN(nx) && !Number.isNaN(ny)) {
+            return nx === ny;
+        }
+        return x.toLowerCase() === y.toLowerCase();
+    });
+}
+
+export async function listingRefused(command, sendFn) {
+    const text = String(command).trim();
+    const head = text.split(/\s+/)[0].toLowerCase();
+    if (CONFIRMED_BY_REPLY.has(head) || /^batch\s+(start|end)$/i.test(text)) {
+        return null;
+    }
+    let lines;
+    try {
+        if (head === "beeper" || head === "beacon") {
+            lines = (await sendFn(head)).map((l) => String(l).trim());
+            const disabled = lines.find((l) => /^Disabled:/i.test(l));
+            if (!disabled) {
+                return `pas de relecture de « ${head} » sur la carte`;
+            }
+            const name = text.split(/\s+/)[1] ?? "";
+            const off = name.startsWith("-");
+            const listed = disabled
+                .replace(/^Disabled:/i, " ")
+                .split(/\s+/)
+                .some((w) => w.toLowerCase() === name.replace(/^-/, "").toLowerCase());
+            return off === listed ? null : `« ${text} » pas en place après relecture`;
+        }
+        if (head === "mixer") {
+            lines = (await sendFn("mixer")).map((l) => String(l).trim());
+            const want = (text.split(/\s+/)[1] ?? "").toLowerCase();
+            return lines.some((l) => l.toLowerCase() === `mixer: ${want}`)
+                ? null
+                : `« ${text} » pas en place après relecture`;
+        }
+        if (!LISTED.has(head)) {
+            return `« ${head} » : pas de contrôle connu de la réponse de la carte, refusé`;
+        }
+        lines = (await sendFn(head)).map((l) => String(l).trim());
+    } catch (e) {
+        return `relecture de « ${head} » impossible (${e?.message ?? e})`;
+    }
+    // « resource NOM N none » : la ressource n'est plus listée
+    const none = text.match(/^resource\s+(\w+)\s+(\d+)\s+none$/i);
+    if (none) {
+        const still = lines.some((l) => new RegExp(`^resource\\s+${none[1]}\\s+${none[2]}\\s+(?!none)`, "i").test(l));
+        return still ? `« ${text} » pas en place après relecture` : null;
+    }
+    return lines.some((l) => sameTokens(l, text)) ? null : `« ${text} » pas en place après relecture`;
+}

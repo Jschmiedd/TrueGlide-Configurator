@@ -18,13 +18,14 @@ import {
     saveAndVerify,
     settingLines,
     tabWriteBefore,
+    TAB_WRITE_SETTINGS,
 } from "../write_guard.js";
 import { fromHex } from "./frames.js";
 import { boardIdentity, sameBoard } from "./identity.js";
 import { recordingSerialProblem } from "./serial_rules.js";
 import { findBoardIndex, loadBoard, saveBoard, setActiveBoard } from "./store.js";
 import { boardChanged } from "./harvest_state.js";
-import { cliRefused } from "../studio_tab.js";
+import { cliRefused, listingRefused } from "../studio_tab.js";
 import { apiTooNew } from "../api_guard";
 import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
 import { forbiddenWrite } from "./safety.js";
@@ -106,6 +107,31 @@ export function escContext() {
     return { escDrone, escPending: escDrone?.prepared ?? 0 };
 }
 
+// TrueGlide (29/12/2026, défaut 2) : relecture en attente faite à la connexion : tout en place (relu, rien de perdu,
+// aucun écart, rien de non relu) : les changements préparés gardés pour cette relecture sont effacés. Rend true si
+// effacés.
+export function settlePendingSend(uid, result) {
+    const own = findBoardIndex(uid);
+    if (own < 0 || !result?.verified || result.lost || result.mismatches?.length || result.unchecked) {
+        return false;
+    }
+    setActiveBoard(own);
+    const rec = loadBoard();
+    if (!rec?.enAttenteRelecture) {
+        return false;
+    }
+    rec.writes = [];
+    rec.notReread = [];
+    rec.enAttenteRelecture = false;
+    if (rec.simulee?.commandes?.length) {
+        rec.simulee.base = rec.simulee.baseApres ?? rec.simulee.base;
+        rec.simulee.commandes = [];
+    }
+    saveBoard(rec);
+    boardChanged();
+    return true;
+}
+
 // Rend { ok } ou { ok: false, reason, index, write, reply }.
 // TrueGlide (28/12/2026, audit) : contrôles faits avant toute sauvegarde ou question (firmware, carte, écritures,
 // valeurs, ports). Rend { ok: true, rec, writes } ou le refus { ok: false, reason, … }.
@@ -154,7 +180,8 @@ export async function checkBeforeSend() {
                 invalidSetValue(rec, w.cli) !== null),
     );
     if (badValue) {
-        return { ok: false, reason: "interdit", write: badValue };
+        // TrueGlide (29/12/2026, défaut 5) : message à part (avant : « n'est pas un réglage »)
+        return { ok: false, reason: "valeur", write: badValue };
     }
     const check = sameBoard(rec.carte, boardIdentity(useFlightControllerStore().config));
     if (!check.ok) {
@@ -171,11 +198,10 @@ export async function checkBeforeSend() {
     if (touchesEscLinked(writes, MSPCodes) && !readEscDrone(escUidOf(useFlightControllerStore().config.uid))) {
         return { ok: false, reason: "escInconnus" };
     }
-    // TrueGlide (28/12/2026, audit) : écriture d'onglet à risque (moteurs, failsafe, ports, récepteur…) que la carte ne
-    // pourra pas relire (pas de lecture connue, ou lecture d'un profil quand l'envoi change de profil) : refusée ici,
-    // avant la sauvegarde et les questions
-    const riskyCodes = new Set(RISKY_MSP_NAMES.map((n) => MSPCodes[n]).filter((c) => c !== undefined));
-    const blind = planTabWrites(writes, MSPCodes, rec.msp).find((p) => !p.checkable && riskyCodes.has(p.code));
+    // TrueGlide (28/12/2026, audit ; 29/12, défaut 7) : écriture d'onglet que la carte ne pourra pas relire (pas de
+    // lecture connue, ou lecture d'un profil quand l'envoi change de profil), à risque ou non : refusée ici, avant la
+    // sauvegarde et les questions
+    const blind = planTabWrites(writes, MSPCodes, rec.msp).find((p) => !p.checkable);
     if (blind) {
         const profile = writes.some((w) =>
             /^(profile|rateprofile|battery_profile)\s+\d+$/i.test(String(w.cli ?? "").trim()),
@@ -253,7 +279,7 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
     // arrêt, la carte redémarre sans enregistrer
     const plan = planTabWrites(writes, MSPCodes, rec.msp);
     const read = mspReader(MSP);
-    let tabUnchecked = plan.filter((p) => !p.checkable).length;
+    const tabUnchecked = plan.filter((p) => !p.checkable).length;
     const stop = async (i, w, reply) => {
         const { reinitializeConnection } = await import("../../serial_backend");
         reinitializeConnection();
@@ -266,6 +292,10 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
         try {
             if (w.cli !== undefined) {
                 refused = cliRefused(await send(w.cli), w.cli);
+                // TrueGlide (29/12/2026, défaut 6) : commande sans réponse précise : relue dans sa liste
+                if (!refused) {
+                    refused = await listingRefused(w.cli, (c) => send(c));
+                }
             } else {
                 const p = plan.find((x) => x.write === w);
                 const writeNow = async () => {
@@ -275,12 +305,8 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
                 if (p?.checkable) {
                     const c = await writeAndCheck(p, MSPCodes, read, writeNow);
                     if (!refused && c.unreadable) {
-                        if (riskyCodes.has(Number(w.code))) {
-                            return await stop(i, w, say("tfOfflineReplyRiskyUnread"));
-                        }
-                        tabUnchecked++;
-                        p.checkable = false;
-                        await writeNow();
+                        // TrueGlide (29/12/2026, défaut 7) : lecture impossible : arrêt, à risque ou non
+                        return await stop(i, w, say("tfOfflineReplyRiskyUnread"));
                     } else if (!refused && !c.ok) {
                         refused = say("tfOfflineReplyNotTaken", [c.mismatches.slice(0, 3).join(" ; ")]);
                     }
@@ -325,7 +351,22 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
         unchecked: tabUnchecked + keys.filter((k) => !(k in expected)).length,
         total: plan.length,
     };
-    let saved = await saveAndVerify(backup.lines, { commands: cliCommands, file: backup.file });
+    // réglages changés par les écritures d'onglet : leur ligne de la sauvegarde peut disparaître sans perte (défaut 4)
+    const names = Object.fromEntries(Object.entries(MSPCodes).map(([k, v]) => [v, k]));
+    const touched = [
+        ...new Set(
+            writes
+                .filter((w) => w.cli === undefined)
+                .map((w) => TAB_WRITE_SETTINGS[names[Number(w.code)]]?.source)
+                .filter(Boolean),
+        ),
+    ];
+    let saved = await saveAndVerify(backup.lines, {
+        commands: cliCommands,
+        file: backup.file,
+        tabExpected: expected,
+        touched,
+    });
     if (saved.ok && tabPlan.total) {
         saved = await withTabReread(saved, tabPlan);
     }
@@ -338,9 +379,12 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
     }
     // TrueGlide (28/12/2026) : relecture qui trouve la configuration perdue ou un réglage différent : les changements
     // préparés sont gardés, pour un nouvel envoi (avant : ils étaient effacés)
-    if (saved.lost || saved.mismatches?.length) {
+    // TrueGlide (29/12/2026, défaut 2) : enregistré mais pas encore relu (carte pas reconnectée) : gardés aussi, jusqu'à
+    // la relecture à la prochaine connexion (avant : effacés sans relecture)
+    if (saved.lost || saved.mismatches?.length || !saved.verified) {
         rec.envoye = new Date().toISOString();
         rec.reference = null;
+        rec.enAttenteRelecture = !saved.verified && !saved.lost;
         rec.dernierEnvoi = {
             date: rec.envoye,
             count: writes.length,
@@ -355,6 +399,7 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
     }
     rec.writes = [];
     rec.notReread = [];
+    rec.enAttenteRelecture = false;
     if (rec.simulee?.commandes?.length) {
         // la vraie carte est maintenant comme la carte simulée : nouveau départ
         rec.simulee.base = rec.simulee.baseApres ?? rec.simulee.base;

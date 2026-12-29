@@ -173,6 +173,9 @@ describe("1 : récolte arrêtée si un onglet ou le CLI n'a pas répondu", () =>
         expect(cliHarvestProblem("diff all", ["# diff all", "set p_roll = 45"])).toBeNull();
         // carte aux réglages d'usine : « diff all » sans aucun « set », mais complet
         expect(cliHarvestProblem("diff all", ["# version", "board_name FOXEERF722V4", "batch end"])).toBeNull();
+        // « get » sans nom : au moins une plage ou une liste (défaut 5, 29/12)
+        expect(cliHarvestProblem("get", ["p_roll = 45"])).toMatch(/vide/);
+        expect(cliHarvestProblem("get", ["p_roll = 45", "Allowed range: 0 - 250"])).toBeNull();
     });
     it("onglet pas ouvert ou pas calmé au bout du temps : refusé", async () => {
         const { tabHarvestProblem } = await import("../../src/js/trueglide/offline/harvest.js");

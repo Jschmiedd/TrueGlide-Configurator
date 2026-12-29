@@ -150,7 +150,7 @@ describe("envoi des changements préparés", () => {
     it("3 : valeur hors de la plage donnée par la carte : refusée à l'envoi, avant toute sauvegarde ou commande", async () => {
         board = makeBoard([{ cli: "set p_roll = 999" }]);
         const r = await sendNow();
-        expect(r).toMatchObject({ ok: false, reason: "interdit" });
+        expect(r).toMatchObject({ ok: false, reason: "valeur" });
         expect(backupBeforeWrite).not.toHaveBeenCalled();
         expect(cliSend).not.toHaveBeenCalled();
     });
@@ -158,14 +158,14 @@ describe("envoi des changements préparés", () => {
     it("3 : « set nom valeur » sans « = » : refusé à l'envoi, rien n'est envoyé", async () => {
         board = makeBoard([{ cli: "set p_roll 50" }]);
         const r = await sendNow();
-        expect(r).toMatchObject({ ok: false, reason: "interdit" });
+        expect(r).toMatchObject({ ok: false, reason: "valeur" });
         expect(cliSend).not.toHaveBeenCalled();
     });
 
     it("3 : « set nom » sans « = » : refusé à l'envoi", async () => {
         board = makeBoard([{ cli: "set p_roll" }]);
         const r = await sendNow();
-        expect(r).toMatchObject({ ok: false, reason: "interdit" });
+        expect(r).toMatchObject({ ok: false, reason: "valeur" });
         expect(cliSend).not.toHaveBeenCalled();
     });
     it("5 : écriture à risque d'un onglet : la question montre la valeur d'avant tirée de la sauvegarde", async () => {
@@ -292,7 +292,7 @@ describe("envoi des changements préparés", () => {
         const { checkBeforeSend } = await import("../../src/js/trueglide/offline/send.js");
         Object.assign(useFlightControllerStore().config, { apiVersion: "1.49.0" });
         board = makeBoard([{ cli: "set p_roll = 999" }]);
-        expect(await checkBeforeSend()).toMatchObject({ ok: false, reason: "interdit" });
+        expect(await checkBeforeSend()).toMatchObject({ ok: false, reason: "valeur" });
         board = makeBoard([{ cli: "set p_roll = 50" }]);
         expect(await checkBeforeSend()).toMatchObject({ ok: true });
         expect(backupBeforeWrite).not.toHaveBeenCalled();
@@ -505,5 +505,38 @@ describe("envoi des changements préparés", () => {
             expect(r.ok).toBe(true);
             expect(backupBeforeWrite.mock.invocationCallOrder[0]).toBeLessThan(cliSend.mock.invocationCallOrder[0]);
         });
+    });
+    it("défaut 7 (29/12) : écriture d'onglet sans risque que la carte ne peut pas relire : refusée aussi, rien n'est écrit", async () => {
+        const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
+        const MSP = (await import("../../src/js/msp")).default;
+        const spy = vi.spyOn(MSP, "promise").mockImplementation(async () => ({}));
+        try {
+            board = makeBoard([{ code: MSPCodes.MSP_SET_BLACKBOX_CONFIG, payload: "02" }]);
+            board.msp = { [`${MSPCodes.MSP_BLACKBOX_CONFIG}:`]: "01010101010000" };
+            const r = await sendNow();
+            expect(r).toMatchObject({ ok: false, reason: "refus" });
+            expect(spy.mock.calls.some((c) => c[0] === MSPCodes.MSP_SET_BLACKBOX_CONFIG)).toBe(false);
+            expect(saveAndVerify).not.toHaveBeenCalled();
+        } finally {
+            spy.mockRestore();
+        }
+    });
+    it("défaut 2 (29/12) : enregistré mais pas relu : changements gardés ; relus en place plus tard : effacés", async () => {
+        board = makeBoard([{ cli: "set p_roll = 50" }]);
+        saveAndVerify.mockResolvedValue({ ok: true, verified: false, lost: false, pending: true });
+        const r = await sendNow();
+        expect(r.ok).toBe(true);
+        const kept = saveBoard.mock.calls.at(-1)[0];
+        expect(kept.writes).toEqual([{ cli: "set p_roll = 50" }]);
+        expect(kept.enAttenteRelecture).toBe(true);
+        // relecture à la connexion suivante
+        const { settlePendingSend } = await import("../../src/js/trueglide/offline/send.js");
+        board = kept;
+        expect(settlePendingSend("u", { verified: true, lost: false, mismatches: ["p_roll"], unchecked: 0 })).toBe(
+            false,
+        );
+        expect(settlePendingSend("u", { verified: true, lost: false, mismatches: [], unchecked: 1 })).toBe(false);
+        expect(settlePendingSend("u", { verified: true, lost: false, mismatches: [], unchecked: 0 })).toBe(true);
+        expect(saveBoard.mock.calls.at(-1)[0].writes).toEqual([]);
     });
 });

@@ -9693,7 +9693,7 @@
         "message": "Fichier refusé"
     },
     "tfApiTooNew": {
-        "message": "Attention : cette carte utilise l'API MSP $1 (firmware plus récent que Betaflight 2026.12), plus récente que celle que ce logiciel connaît ($2). Certaines pages peuvent s'afficher faux (par exemple tous les ports « Désactivé »). Pour protéger la carte, les onglets n'écrivent rien : lecture seule. Attention : l'onglet CLI reste actif, une commande tapée (set, save) est envoyée à vos risques. Le flash d'un autre firmware reste possible."
+        "message": "Attention : cette carte utilise l'API MSP $1 (firmware plus récent que Betaflight 2026.12), plus récente que celle que ce logiciel connaît ($2). Certaines pages peuvent s'afficher faux (par exemple tous les ports « Désactivé »). Pour protéger la carte, rien n'est écrit : lecture seule, CLI compris (seules les lectures, comme get, diff ou dump, sont envoyées). Le flash d'un autre firmware reste possible."
     },
     "tfFlasherFlashNotDone": {
         "message": "Flash non fait : il s'est arrêté sur une erreur. La carte n'a peut-être pas été programmée : ne la faites pas voler. Recommencez le flash."
@@ -10129,6 +10129,15 @@
     },
     "tfEscPassthroughReboot": {
         "message": "La carte est passée par l'onglet ESC : elle redémarre maintenant (rien n'est enregistré), puis elle est relue."
+    },
+    "tfOfflineSendBadValue": {
+        "message": "Envoi refusé : « $1 » a une valeur que la carte n'accepte pas (hors de sa plage ou de sa liste), ou il lui manque « = ». Rien n'a été envoyé. Corriger la valeur hors ligne, puis envoyer à nouveau."
+    },
+    "tfOfflineSendSaveFailed": {
+        "message": "Rien n'a été enregistré : l'enregistrement (save) n'a pas été confirmé ($1). La carte a redémarré sans enregistrer : elle a gardé ses réglages d'avant. Les changements préparés sont gardés."
+    },
+    "tfOfflineSendNoRead": {
+        "message": "Envoi refusé : « $1 » est une écriture d'onglet que la carte ne peut pas relire. Rien n'a été envoyé."
     },
     "tfOfflineSendCut": {
         "message": "Liaison USB coupée pendant l'envoi : rien n'a été enregistré dans la mémoire de la carte. Si la batterie est restée branchée, les changements déjà envoyés restent actifs jusqu'au prochain redémarrage : débranchez la batterie et l'USB avant de voler, puis vérifiez avec diff all. Sauvegarde : $1."
