@@ -86,6 +86,8 @@ describe("contre-audit N4 : changements à risque avec la valeur d'avant", () =>
             "mixer QUADX1234",
             "set yaw_motors_reversed = ON",
             "feature 3D",
+            // défaut 10 (29/12) : chaque PID changé, même un peu
+            "set p_roll = 50",
             "set align_board_yaw = 90",
         ]);
         expect(r[0].before).toBe("set failsafe_procedure = GPS-RESCUE");
@@ -94,13 +96,13 @@ describe("contre-audit N4 : changements à risque avec la valeur d'avant", () =>
         expect(r[4].before).toBeNull();
     });
     it("rien à confirmer si la valeur ne change pas ou n'est pas à risque", () => {
-        expect(riskyChanges(["set failsafe_procedure = GPS-RESCUE", "set p_roll = 60"], backup)).toEqual([]);
+        expect(riskyChanges(["set failsafe_procedure = GPS-RESCUE", "set p_roll = 45"], backup)).toEqual([]);
         // audit du 07/11/2026 (F5) : un port série changé (port du récepteur) est maintenant à risque
         expect(riskyChanges(["serial UART2 64 115200 57600 0 115200"], backup).length).toBe(1);
     });
     it("firmware 2026.12 : un port par fonction changé (port du récepteur, MSP…) est à risque", () => {
         const before = [...backup, "set rx_uart = UART1"];
-        const r = riskyChanges(["set rx_uart = UART2", "set msp_1_uart = NONE", "set p_roll = 46"], before);
+        const r = riskyChanges(["set rx_uart = UART2", "set msp_1_uart = NONE", "set p_roll = 45"], before);
         expect(r.map((x) => x.command)).toEqual(["set rx_uart = UART2", "set msp_1_uart = NONE"]);
         expect(r[0].before).toBe("set rx_uart = UART1");
         expect(riskyChanges(["set rx_uart = UART1"], before)).toEqual([]);

@@ -157,10 +157,9 @@ const RISKY_SET =
 // TrueGlide (28/12/2026) : aussi le protocole du récepteur (serialrx_provider, serialrx_inverted…).
 const RISKY_LINE = /^(mixer|mmix|smix|resource|timer|dma|map|aux|rxfail|serial)\b|^feature\s+-?(3D|MOTOR_STOP)\b/i;
 
-// TrueGlide (audit indépendant du 07/11/2026) : PID. La question n'est posée que pour un changement net (plus de 50 %
-// d'écart avec la valeur d'avant, ou une valeur d'arrivée hors de la plage habituelle), pas pour un réglage fin.
+// TrueGlide (audit indépendant du 07/11/2026 ; 29/12/2026, défaut 10) : PID. Chaque PID changé est dans la question
+// des réglages à risque, avec sa valeur d'avant (avant : seulement plus de 50 % d'écart ou au-delà de 150).
 const PID_SET = /^set\s+((?:p|i|d|f|d_max)_(?:roll|pitch|yaw)|pidsum_limit(?:_yaw)?)\s*=\s*(-?\d+)/i;
-export const PID_USUAL_MAX = 150;
 // Valeurs par défaut du firmware (src/main/flight/pid.h, Betaflight 2026.6.2 / TRUEGLIDE) : un PID resté à sa valeur
 // par défaut n'apparaît pas dans le diff all ; il est alors comparé à cette valeur (audit du 07/11/2026).
 export const PID_DEFAULTS = {
@@ -226,21 +225,13 @@ function pidBefore(name, before, profile = null) {
         ? { line: null, value: NaN }
         : { line: `set ${name} = ${def} (valeur par défaut)`, value: def };
 }
-export function pidChangeIsLarge(before, after) {
-    if (!Number.isFinite(after)) {
-        return false;
-    }
-    if (!Number.isFinite(before)) {
-        return after > PID_USUAL_MAX;
-    }
-    if (before === 0) {
-        return after > 0 && after > PID_USUAL_MAX / 3;
-    }
-    return Math.abs(after - before) / Math.abs(before) > 0.5 || (after > PID_USUAL_MAX && after !== before);
+// valeur d'avant inconnue : changé (la question le montre)
+export function pidChanged(before, after) {
+    return Number.isFinite(after) && after !== before;
 }
 
 // MSP_SET_PID (onglet PID, carte hors ligne) : 3 octets P, I, D par axe (roulis, tangage, lacet). Comparé aux
-// « set p_/i_/d_<axe> » de la sauvegarde ; même seuil que les commandes CLI.
+// « set p_/i_/d_<axe> » de la sauvegarde ; même règle que les commandes CLI.
 export function pidMspRisky(bytes, backupLines, profile = null) {
     const before = settingLines(backupLines);
     const inProfile = Number.isInteger(profile) ? profile : activePidProfile(before);
@@ -255,7 +246,7 @@ export function pidMspRisky(bytes, backupLines, profile = null) {
             }
             const name = `${t}_${axis}`;
             const b = pidBefore(name, before, inProfile);
-            if (pidChangeIsLarge(b.value, value)) {
+            if (pidChanged(b.value, value)) {
                 out.push({ command: `set ${name} = ${value} (onglet PID)`, before: b.line });
             }
         });
@@ -281,7 +272,7 @@ export function riskyChanges(commands, backupLines, startProfile = null) {
         if (pid) {
             const b = pidBefore(pid[1].toLowerCase(), before, profile);
             previous = b.line;
-            if (!pidChangeIsLarge(b.value, Number(pid[2]))) {
+            if (!pidChanged(b.value, Number(pid[2]))) {
                 continue;
             }
         } else if (set && (RISKY_SET.test(c) || lowCurrentLimit([c]) !== null)) {
@@ -510,6 +501,8 @@ export const RISKY_MSP_NAMES = [
     "MSP_SET_ADVANCED_CONFIG",
     "MSP_SET_SENSOR_ALIGNMENT",
     "MSP_SET_PID_ADVANCED",
+    // TrueGlide (29/12/2026, défaut 10) : curseurs de réglage simplifié (ils changent les PID)
+    "MSP_SET_SIMPLIFIED_TUNING",
     "MSP_SET_ACC_TRIM",
     // TrueGlide (15/12/2026) : onglet Ports (port du récepteur, MSP…)
     "MSP_SET_CF_SERIAL_CONFIG",
@@ -537,6 +530,7 @@ export const TAB_WRITE_SETTINGS = {
     MSP_SET_SENSOR_ALIGNMENT: /^set\s+(gyro_\w*align\w*|acc_align\w*|align_mag|mag_align_\w+)\s*=/i,
     MSP_SET_PID_ADVANCED:
         /^set\s+(feedforward_\w+|iterm_\w+|anti_gravity_\w+|d_max_\w+|throttle_boost\w*|acro_trainer_\w+|angle_limit|horizon_\w+|tpa_\w+|vbat_sag_compensation|thrust_linear|motor_output_limit|auto_profile_cell_count|dyn_idle_\w+|launch_\w+|pidsum_limit\w*|yaw_lowpass_hz)\s*=/i,
+    MSP_SET_SIMPLIFIED_TUNING: /^set\s+simplified_\w+\s*=/i,
     MSP_SET_ACC_TRIM: /^set\s+acc_trim_\w+\s*=/i,
     MSP_SET_CF_SERIAL_CONFIG: /^serial\s|^set\s+\w+_uart\s*=/i,
     MSP2_COMMON_SET_SERIAL_CONFIG: /^serial\s|^set\s+\w+_uart\s*=/i,

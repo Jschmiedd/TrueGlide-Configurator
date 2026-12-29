@@ -119,20 +119,25 @@ describe("Audit 3989d1b : PID forts par profil, filtres communs à tous les prof
         "profile 0",
     ];
 
-    it("CLI : après « profile 2 », P = 110 est comparé au P du profil 2 (pas d'alerte), P = 200 alerte", () => {
-        expect(riskyChanges(["profile 2", "set p_roll = 110"], backup, 0)).toEqual([]);
-        expect(riskyChanges(["profile 2", "set p_roll = 200"], backup, 0)).toHaveLength(1);
-        // sur le profil actif (45), 110 est un grand écart : alerte
-        expect(riskyChanges(["set p_roll = 110"], backup, 0)).toHaveLength(1);
+    it("CLI : après « profile 2 », P est comparé au P du profil 2 (100) ; tout changement est dans la question (défaut 10)", () => {
+        expect(riskyChanges(["profile 2", "set p_roll = 100"], backup, 0)).toEqual([]);
+        expect(riskyChanges(["profile 2", "set p_roll = 110"], backup, 0)).toEqual([
+            { command: "set p_roll = 110", before: "set p_roll = 100" },
+        ]);
+        // sur le profil actif, P est à sa valeur par défaut (45)
+        expect(riskyChanges(["set p_roll = 100"], backup, 0)).toEqual([
+            { command: "set p_roll = 100", before: "set p_roll = 45 (valeur par défaut)" },
+        ]);
         // profil actif lu dans la sauvegarde quand il n'est pas donné
-        expect(riskyChanges(["profile 2", "set p_roll = 110"], backup)).toEqual([]);
+        expect(riskyChanges(["profile 2", "set p_roll = 100"], backup)).toEqual([]);
     });
 
     it("onglet PID (MSP_SET_PID) : comparé au profil de l'écriture", () => {
         const pid = (p) => [p, 80, 30, 47, 84, 34, 45, 80, 0];
-        expect(pidMspRisky(pid(110), backup, 2)).toEqual([]);
-        expect(pidMspRisky(pid(200), backup, 2)).toHaveLength(1);
-        expect(pidMspRisky(pid(110), backup, 0)).toHaveLength(1);
+        expect(pidMspRisky(pid(100), backup, 2)).toEqual([]);
+        expect(pidMspRisky(pid(110), backup, 2)).toHaveLength(1);
+        expect(pidMspRisky(pid(100), backup, 0)).toHaveLength(1);
+        expect(pidMspRisky(pid(45), backup, 0)).toEqual([]);
     });
 
     it("filtre gyro changé sur le profil 2 : vu aussi sur le profil actif ; le filtre D-term reste propre au profil", () => {
