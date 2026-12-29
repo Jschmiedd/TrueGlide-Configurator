@@ -81,6 +81,27 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         expect(rec.writes.map((w) => w.code)).not.toContain(MSPCodes.MSP_SET_SIMPLIFIED_TUNING);
     });
 
+    it("audit de e3b6e37d : curseur changé : rien de cet « Enregistrer » n'est gardé (PID, avancés, rates, filtres retirés)", async () => {
+        const { fc, rec } = setup();
+        const pidBefore = rec.msp[key(MSPCodes.MSP_PID, "")];
+        // un « Enregistrer » accepté avant, pour vérifier qu'il reste
+        rec.writes.push({ cli: "set p_roll = 46" });
+        fc.pids[0][0] += 3;
+        fc.tuningSliders.slider_master_multiplier += 10;
+        await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow();
+        expect(rec.writes).toEqual([{ cli: "set p_roll = 46" }]);
+        // la carte hors ligne relit les PID d'avant
+        expect(rec.msp[key(MSPCodes.MSP_PID, "")]).toBe(pidBefore);
+        expect(link.events.map((e) => e.refus).join(" ")).toMatch(
+            /Rien de cet « Enregistrer » n'est gardé \(4 écriture/,
+        );
+        // un « Enregistrer » suivant sans changement de curseur passe
+        fc.tuningSliders.slider_master_multiplier -= 10;
+        link.board.msp({ version: 1, code: MSPCodes.MSP_PID, payload: new Uint8Array(0) });
+        await expect(usePidTuningMsp().writePidTuningConfig()).resolves.toBeUndefined();
+        expect(rec.writes.map((w) => w.code)).toContain(MSPCodes.MSP_SET_PID);
+    });
+
     it("le texte de « simplified_tuning apply » ne conseille plus les curseurs", () => {
         setup();
         expect(link.board.cli("simplified_tuning apply").join(" ")).not.toMatch(/curseurs/);

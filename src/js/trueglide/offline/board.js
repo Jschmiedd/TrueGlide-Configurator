@@ -231,6 +231,20 @@ export class OfflineBoard {
     msp(m) {
         const k = key(m.code, m.payload);
         const { writes, live, eepromWrite, reboot } = this.codes;
+        // TrueGlide (audit de e3b6e37d) : un « Enregistrer » d'onglet est une suite d'écritures sans lecture entre elles.
+        // L'état d'avant la première est gardé : si une écriture de la suite est refusée (curseurs changés), toute la
+        // suite est retirée (rien d'un « Enregistrer » refusé ne reste préparé).
+        const isWrite = writes.has(m.code) && !live.has(m.code);
+        if (!isWrite) {
+            this.burst = null;
+        } else if (!this.burst) {
+            this.burst = structuredClone({
+                writes: this.rec.writes,
+                msp: this.rec.msp,
+                profils: this.rec.profils ?? null,
+                notReread: this.rec.notReread ?? null,
+            });
+        }
         // changement de profil dans l'onglet « Réglages de PID » : gardé pour l'envoi comme « profile N »
         if (m.code === this.codes.names?.MSP_SELECT_SETTING) {
             const sel = selectProfile(this.rec, m.payload?.[0] ?? 0);
@@ -274,9 +288,14 @@ export class OfflineBoard {
             if (slidersUnchanged(m.payload ?? new Uint8Array(0), harvested)) {
                 return { reply: encodeResponse(m.version, m.code) };
             }
+            const undone = this.undoBurst();
             return {
                 reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                event: { refus: SIMPLIFIED_REFUSAL },
+                event: {
+                    refus: undone
+                        ? `${SIMPLIFIED_REFUSAL} Rien de cet « Enregistrer » n'est gardé (${undone} écriture(s) retirée(s)).`
+                        : SIMPLIFIED_REFUSAL,
+                },
             };
         }
         if (this.codes.refused?.has(m.code)) {
@@ -327,6 +346,26 @@ export class OfflineBoard {
             return { reply: encodeResponse(m.version, m.code, fromHex(this.rec.msp[best])) };
         }
         return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
+    }
+
+    // retire les écritures de la suite en cours (« Enregistrer » refusé) ; rend leur nombre
+    undoBurst() {
+        if (!this.burst) {
+            return 0;
+        }
+        const undone = this.rec.writes.length - this.burst.writes.length;
+        this.rec.writes = this.burst.writes;
+        this.rec.msp = this.burst.msp;
+        if (this.burst.profils) {
+            this.rec.profils = this.burst.profils;
+        }
+        if (this.burst.notReread) {
+            this.rec.notReread = this.burst.notReread;
+        } else {
+            delete this.rec.notReread;
+        }
+        this.burst = null;
+        return Math.max(0, undone);
     }
 
     readRefused(code) {
