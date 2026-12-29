@@ -260,9 +260,12 @@ describe("relecture de ed035187 : curseurs du réglage simplifié", () => {
         const { FrameReader } = await import("../../src/js/trueglide/offline/frames.js");
         const { forbiddenWrite } = await import("../../src/js/trueglide/offline/safety.js");
         const rec = emptyRecording();
-        rec.msp[`${MSPCodes.MSP_SIMPLIFIED_TUNING}:`] = "00".repeat(35);
+        rec.msp[`${MSPCodes.MSP_SIMPLIFIED_TUNING}:`] = "00".repeat(53);
         const b = new OfflineBoard(rec, writeCodes(MSPCodes));
-        const out = b.msp({ version: 1, code: MSPCodes.MSP_SET_SIMPLIFIED_TUNING, payload: new Uint8Array(35) });
+        // un curseur changé (multiplicateur général, octet 1)
+        const changed = new Uint8Array(53);
+        changed[1] = 120;
+        const out = b.msp({ version: 1, code: MSPCodes.MSP_SET_SIMPLIFIED_TUNING, payload: changed });
         const [m] = new FrameReader("response").feed(out.reply);
         expect(m.error).toBe(true);
         expect(out.event?.refus).toMatch(/recalculerait les PID/);

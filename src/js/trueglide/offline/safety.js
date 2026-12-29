@@ -38,6 +38,8 @@ export function forbiddenWrite(writes, MSPCodes) {
                 return w;
             }
         } else if (
+            // jamais envoyé depuis une carte hors ligne (le firmware recalculerait les PID), même dans un fichier carte
+            Number(w?.code) === MSPCodes.MSP_SET_SIMPLIFIED_TUNING ||
             !allowed.has(Number(w?.code)) ||
             typeof w?.payload !== "string" ||
             !/^([0-9a-f]{2})*$/i.test(w.payload)

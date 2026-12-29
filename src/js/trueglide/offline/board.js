@@ -125,17 +125,23 @@ export const LIVE_CODE_NAMES = [
 
 // Copie ou remise à zéro d'un profil : refusées hors ligne (le logiciel affiche l'erreur habituelle). Le changement de
 // profil (MSP_SELECT_SETTING) est accepté si la récolte a lu chaque profil (profile_harvest.js), refusé sinon.
-// TrueGlide (DÉVELOPPEMENT, relecture de ed035187) : MSP_SET_SIMPLIFIED_TUNING aussi : le firmware recalcule alors les
-// PID (applySimplifiedTuning) ; la carte hors ligne ne peut pas les connaître, la question des risques ne pourrait pas
-// les montrer.
-export const OFFLINE_REFUSED_NAMES = [
-    "MSP_SELECT_SETTING",
-    "MSP_COPY_PROFILE",
-    "MSP_SET_RESET_CURR_PID",
-    "MSP_SET_SIMPLIFIED_TUNING",
-];
+export const OFFLINE_REFUSED_NAMES = ["MSP_SELECT_SETTING", "MSP_COPY_PROFILE", "MSP_SET_RESET_CURR_PID"];
+// TrueGlide (relecture de ed035187 puis de 1057299f) : MSP_SET_SIMPLIFIED_TUNING : le firmware recalcule alors les PID et
+// les filtres (applySimplifiedTuning), que la carte hors ligne ne connaît pas. L'onglet Réglages de PID l'envoie à
+// chaque « Enregistrer » : curseurs inchangés (octets des curseurs égaux à la lecture récoltée) = accepté, rien n'est
+// gardé (les filtres partent par MSP_SET_FILTER_CONFIG) ; curseurs changés = refusé.
 export const SIMPLIFIED_REFUSAL =
-    "curseurs du réglage simplifié : la carte recalculerait les PID, que la carte hors ligne ne connaît pas. Changez les PID un par un.";
+    "curseurs du réglage simplifié changés : la carte recalculerait les PID, que la carte hors ligne ne connaît pas. Remettez les curseurs, et changez les PID un par un.";
+// octets des curseurs dans MSP_SET_SIMPLIFIED_TUNING / MSP_SIMPLIFIED_TUNING (src/js/msp/MSPHelper.ts) : PID 0-8,
+// filtre D 17-18, filtre gyro 35-36 ; le reste : fréquences des filtres et octets réservés
+const SLIDER_BYTES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 17, 18, 35, 36];
+function slidersUnchanged(payload, harvestedHex) {
+    if (typeof harvestedHex !== "string" || !harvestedHex.length) {
+        return false;
+    }
+    const before = fromHex(harvestedHex);
+    return SLIDER_BYTES.every((i) => i < before.length && i < payload.length && before[i] === payload[i]);
+}
 
 const HASH = 0x23;
 const LF = 0x0a;
@@ -262,12 +268,19 @@ export class OfflineBoard {
                 return { reply: encodeResponse(m.version, m.code, echo) };
             }
         }
-        if (this.codes.refused?.has(m.code)) {
-            const simplified = m.code === this.codes.names?.MSP_SET_SIMPLIFIED_TUNING;
+        if (m.code === this.codes.names?.MSP_SET_SIMPLIFIED_TUNING) {
+            const readKey = key(this.codes.names.MSP_SIMPLIFIED_TUNING, "");
+            const harvested = profileResponse(this.rec, this.codes.names, readKey) ?? this.rec.msp[readKey];
+            if (slidersUnchanged(m.payload ?? new Uint8Array(0), harvested)) {
+                return { reply: encodeResponse(m.version, m.code) };
+            }
             return {
                 reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                ...(simplified ? { event: { refus: SIMPLIFIED_REFUSAL } } : {}),
+                event: { refus: SIMPLIFIED_REFUSAL },
             };
+        }
+        if (this.codes.refused?.has(m.code)) {
+            return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
         }
         // écriture d'une fonction que la carte récoltée n'a pas (lecture refusée à la récolte) : refusée aussi
         if (writes.has(m.code) && !live.has(m.code) && this.readRefused(m.code)) {
@@ -384,7 +397,7 @@ export class OfflineBoard {
         // TrueGlide (audit du 29/12, point 3) : « simplified_tuning apply » recalcule des PID que l'envoi ne pourrait pas
         // montrer un par un dans la question des risques : refusé hors ligne
         if (/^simplified_tuning\b/i.test(c)) {
-            return [`# ${c} : refusée hors ligne (changez les PID un par un, ou les curseurs de l'onglet PID)`];
+            return [`# ${c} : refusée hors ligne (changez les PID un par un)`];
         }
         // seulement des réglages : jamais une commande qui agit tout de suite sur la carte (moteurs, passerelle…)
         if (!isSettingCommand(c)) {
