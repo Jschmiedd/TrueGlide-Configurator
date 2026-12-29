@@ -119,6 +119,14 @@ const readFromBoard = new WeakSet();
 export function isBoardBackup(backup) {
     return Boolean(backup) && typeof backup === "object" && readFromBoard.has(backup);
 }
+// dernière sauvegarde lue sur chaque carte (numéro unique), en mémoire du logiciel seulement : pour proposer la remise
+// aussi après une relecture faite à une connexion suivante (audit du protocole ed035187) ; perdue si la page est
+// rechargée (la remise n'est alors pas proposée, le fichier reste la sauvegarde)
+const lastBackupByUid = new Map();
+export function boardBackupFor(uid, file) {
+    const b = uid ? lastBackupByUid.get(uid) : null;
+    return b && b.file === file ? b : null;
+}
 
 // « diff all » de la carte branchée, enregistré sur l'ordinateur. { ok, lines, file } ou { ok: false, reason }.
 export async function backupBeforeWrite(label) {
@@ -151,6 +159,9 @@ export async function backupBeforeWrite(label) {
         identity: boardIdentity(useFlightControllerStore().config ?? {}),
     };
     readFromBoard.add(backup);
+    if (backup.identity.uid) {
+        lastBackupByUid.set(backup.identity.uid, backup);
+    }
     return backup;
 }
 

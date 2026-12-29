@@ -150,6 +150,12 @@ onMounted(async () => {
     if (!state.sentOk && sameBoardStill) {
         dialog.openInfo(i18n.getMessage("tfOfflineTitle"), escapeHtml(text).replace(/\n/g, "<br>"));
     }
+    // TrueGlide (audit du protocole ed035187) : relue plus tard, perdue ou avec écarts : la remise de la sauvegarde est
+    // proposée aussi (seulement si la sauvegarde de cet envoi est encore en mémoire du logiciel)
+    if (sameBoardStill) {
+        const { boardBackupFor } = await import("@/js/trueglide/write_guard.js");
+        await proposeRestore({ ...r, ok: r.verified }, boardBackupFor(uid, r.file));
+    }
 });
 
 const backups = computed(() => {
@@ -341,7 +347,7 @@ async function proposeRestore(sendResult, backup) {
         },
     });
     if (done.impossible) {
-        state.sent += ` ${msg("tfOfflineRestoreImpossible", [done.impossible, backup?.file ?? "?"])}`;
+        state.sent += ` ${msg("tfOfflineRestoreImpossible", [done.impossible, backup?.file ?? sendResult?.file ?? "?"])}`;
         state.version++;
         return;
     }

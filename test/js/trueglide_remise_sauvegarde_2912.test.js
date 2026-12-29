@@ -17,7 +17,7 @@ import { forbiddenWrite } from "../../src/js/trueglide/offline/safety.js";
 import MSPCodes from "../../src/js/msp/MSPCodes";
 import { createPinia, setActivePinia } from "pinia";
 import { useFlightControllerStore } from "../../src/stores/fc";
-import { backupBeforeWrite, keptBackups } from "../../src/js/trueglide/write_guard.js";
+import { backupBeforeWrite, boardBackupFor, keptBackups } from "../../src/js/trueglide/write_guard.js";
 
 // la sauvegarde est lue sur la carte (« diff all ») par backupBeforeWrite, comme à l'envoi
 const board = vi.hoisted(() => ({ diff: [] }));
@@ -374,5 +374,35 @@ describe("écran de remise (audit du 29/12)", () => {
         expect(box).toMatch(/offerRestore\(sendResult, backup, \{\s*ask: askConfirm/);
         const dialog = readFileSync("src/components/dialogs/TrueGlideConfirmDialog.vue", "utf8");
         expect(dialog).toMatch(/autofocus|focus/);
+    });
+});
+
+describe("audit du protocole ed035187 : relecture faite à une connexion suivante", () => {
+    it("la sauvegarde de l'envoi, gardée en mémoire du logiciel, est retrouvée par carte et fichier ; la remise est proposée", async () => {
+        const b = await backup();
+        expect(boardBackupFor(ID.uid, b.file)).toBe(b);
+        expect(boardBackupFor(ID.uid, "autre.txt")).toBeNull();
+        expect(boardBackupFor("ffffffff00000a000000003f", b.file)).toBeNull();
+        // résultat d'une relecture en attente (runPendingVerification) : perdue ou écarts
+        const later = { verified: true, lost: false, mismatches: ["p_roll : envoyé 50, relu 45"], file: b.file };
+        const ask = vi.fn(async () => false);
+        const r = await offerRestore({ ...later, ok: later.verified }, boardBackupFor(ID.uid, later.file), {
+            ask,
+            msg: (k) => k,
+            connected: () => ID,
+            restore: vi.fn(),
+        });
+        expect(r).toEqual({ offered: true, accepted: false });
+        expect(ask).toHaveBeenCalledTimes(1);
+        // page rechargée : plus de sauvegarde en mémoire : pas de remise, la raison est dite
+        const none = await offerRestore({ ...later, ok: true }, null, { ask, msg: (k) => k, connected: () => ID });
+        expect(none.offered).toBe(false);
+        expect(none.impossible).toBeTruthy();
+    });
+    it("la boîte propose aussi la remise après la relecture faite à la connexion", async () => {
+        const { readFileSync } = await import("node:fs");
+        const box = readFileSync("src/components/trueglide/TrueGlideOfflineBox.vue", "utf8");
+        const mounted = box.slice(box.indexOf("onMounted(async () => {"), box.indexOf("const backups = computed"));
+        expect(mounted).toMatch(/proposeRestore\(\{ \.\.\.r, ok: r\.verified \}, boardBackupFor\(uid, r\.file\)\)/);
     });
 });

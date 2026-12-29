@@ -1579,6 +1579,69 @@ describe("serial_backend : redémarrage avant un envoi hors ligne (audit D5)", (
         disconnect();
     });
 
+    // USB natif (VCP) : au redémarrage, WebSerial donne « removedDevice » (le port disparaît : connectDisconnect →
+    // finishClose) PUIS « disconnect » (onClosed) : une seule vraie coupure
+    async function openLink() {
+        DeviceHandler.devicePicker.autoConnect = true;
+        connectDisconnect({ automatic: true });
+        serialHandlers.connect({ detail: true });
+        await answerUntilOpen();
+        expect(useConnectionStore().connectionValid).toBe(true);
+        useConnectionStore().connectedTo = "serial_1";
+    }
+    function vcpDrop() {
+        mspHelperInstance.enableArming.mockClear();
+        serialHandlers.removedDevice({ detail: { path: "serial_1" } });
+        (mspHelperInstance.enableArming.mock.calls.at(-1)?.[0] as (() => void) | undefined)?.();
+        serialHandlers.disconnect({ detail: true });
+    }
+    async function reopen() {
+        resetMocks();
+        initializeSerialBackend();
+        await openLink();
+    }
+
+    it("VCP : « removedDevice » puis « disconnect » = une coupure : propre après le redémarrage", async () => {
+        initializeSerialBackend();
+        const clean = await import("../../src/js/trueglide/clean_boot");
+        await openLink();
+        clean.requestCleanReboot(() => {});
+        vcpDrop();
+        await reopen();
+        expect(clean.isCleanBoot()).toBe(true);
+        disconnect();
+    });
+
+    it("VCP, puis une vraie 2e coupure (débranché, rebranché) : plus propre", async () => {
+        initializeSerialBackend();
+        const clean = await import("../../src/js/trueglide/clean_boot");
+        await openLink();
+        clean.requestCleanReboot(() => {});
+        vcpDrop();
+        await reopen();
+        expect(clean.isCleanBoot()).toBe(true);
+        // débranché puis rebranché sans nouvelle demande
+        vcpDrop();
+        await reopen();
+        expect(clean.isCleanBoot()).toBe(false);
+        disconnect();
+    });
+
+    it("pont qui survit au redémarrage (aucune coupure, nouvelle poignée de main) : propre", async () => {
+        initializeSerialBackend();
+        const clean = await import("../../src/js/trueglide/clean_boot");
+        await openLink();
+        clean.requestCleanReboot(() => {});
+        vcpDrop();
+        await reopen();
+        expect(clean.isCleanBoot()).toBe(true);
+        // 2e demande : la liaison ne se coupe pas, la carte refait la poignée de main
+        clean.requestCleanReboot(() => {});
+        clean.connectionOpened();
+        expect(clean.isCleanBoot()).toBe(true);
+        disconnect();
+    });
+
     it("passerelle ESC marquée : la connexion redémarre la carte (MSP_REBOOT) au lieu de finir", async () => {
         sessionStorage.setItem("trueglide-passerelle-esc", "1");
         DeviceHandler.devicePicker.autoConnect = true;
