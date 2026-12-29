@@ -27,12 +27,15 @@ vi.mock("../../src/js/msp", () => ({
 
 import MSPCodes from "../../src/js/msp/MSPCodes";
 import { useFlightControllerStore } from "../../src/stores/fc";
+import { useConnectionStore } from "../../src/stores/connection";
 import { OfflineBoard, emptyRecording, key, writeCodes } from "../../src/js/trueglide/offline/board.js";
 import { hex } from "../../src/js/trueglide/offline/frames.js";
 import { mspHelper } from "../../src/js/msp/MSPHelper";
 import { usePidTuningMsp } from "../../src/composables/pidTuning/usePidTuningMsp";
 
 function setup() {
+    // connecté à la carte hors ligne (la règle stricte ne vaut que là)
+    useConnectionStore().connectedTo = "offline";
     const fc = useFlightControllerStore();
     Object.assign(fc.config, {
         apiVersion: "1.49.0",
@@ -74,7 +77,7 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
     it("curseur changé : refusé, avec la raison ; jamais gardé", async () => {
         const { fc, rec } = setup();
         fc.tuningSliders.slider_master_multiplier += 10;
-        await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow(/refusée par la carte/);
+        await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow(/refusée par la carte hors ligne/);
         expect(link.events.map((e) => e.refus).join(" ")).toMatch(/curseurs du réglage simplifié changés/);
         expect(rec.writes.map((w) => w.code)).not.toContain(MSPCodes.MSP_SET_SIMPLIFIED_TUNING);
     });
@@ -86,7 +89,7 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         rec.writes.push({ cli: "set p_roll = 46" });
         fc.pids[0][0] += 3;
         fc.tuningSliders.slider_master_multiplier += 10;
-        await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow(/refusée par la carte/);
+        await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow(/refusée par la carte hors ligne/);
         expect(rec.writes).toEqual([{ cli: "set p_roll = 46" }]);
         // la carte hors ligne relit les PID d'avant
         expect(rec.msp[key(MSPCodes.MSP_PID, "")]).toBe(pidBefore);
@@ -132,7 +135,7 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         // un curseur remis en marche (mode non nul changé) : refusé
         link.board.msp({ version: 1, code: MSPCodes.MSP_PID, payload: new Uint8Array(0) });
         fc.tuningSliders.slider_pids_mode = 1;
-        await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow(/refusée par la carte/);
+        await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow(/refusée par la carte hors ligne/);
     });
 
     it("toutes les lectures en arrière-plan existent dans MSPCodes (aucune entrée morte)", async () => {
@@ -160,7 +163,7 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         try {
             fc.pids[0][0] += 3;
             fc.tuningSliders.slider_master_multiplier += 10;
-            await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow(/refusée par la carte/);
+            await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow(/refusée par la carte hors ligne/);
             expect(rec.writes).toEqual([]);
         } finally {
             vi.mocked(MSP.promise).mockImplementation(real);
@@ -230,7 +233,7 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         const { fc, rec } = setup();
         rec.writes.push({ cli: "set p_roll = 46" });
         fc.tuningSliders.slider_master_multiplier += 10;
-        await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow(/refusée par la carte/);
+        await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow(/refusée par la carte hors ligne/);
         // l'onglet s'arrête au refus ; un onglet qui continuerait (écriture suivante du même « Enregistrer ») est
         // refusé par la carte hors ligne
         const more = link.board.msp({ version: 2, code: MSPCodes.MSP2_SET_TEXT, payload: Uint8Array.from([3, 1, 65]) });
@@ -273,6 +276,14 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         // remis en marche ensuite : changement, refusé (avant : jugé inchangé, la ligne « = OFF » restait)
         link.board.msp({ version: 1, code: MSPCodes.MSP_PID, payload: new Uint8Array(0) });
         expect(send(shown).event?.refus).toMatch(/curseurs du réglage simplifié changés/);
+    });
+
+    it("audit de e7fd3009 (E1) : sur une vraie carte, une écriture « non gérée » (fonction absente du firmware) ne fait pas échouer l'« Enregistrer »", async () => {
+        const { fc } = setup();
+        useConnectionStore().connectedTo = "/dev/ttyACM0";
+        // firmware sans les curseurs : MSP_SET_SIMPLIFIED_TUNING répond « non gérée »
+        fc.tuningSliders.slider_master_multiplier += 10;
+        await expect(usePidTuningMsp().writePidTuningConfig()).resolves.toBeUndefined();
     });
 
     it("le texte de « simplified_tuning apply » ne conseille plus les curseurs", () => {

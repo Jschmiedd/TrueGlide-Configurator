@@ -29,6 +29,8 @@ import MSPCodes from "../js/msp/MSPCodes";
 import { OSD_CONSTANTS } from "../components/tabs/osd/osd_constants";
 import semver from "semver";
 import { useFlightControllerStore } from "./fc";
+import { gui_log } from "../js/gui_log";
+import { i18n } from "../js/localization";
 import { API_VERSION_1_45, API_VERSION_1_46, API_VERSION_1_47 } from "../js/data_storage";
 import { bit_set } from "../js/bit";
 import { useDirtyState } from "../composables/useDirtyState";
@@ -545,7 +547,8 @@ export const useOsdStore = defineStore("osd", () => {
         const persisted = await MSP.promise(MSPCodes.MSP_EEPROM_WRITE);
         // TrueGlide (audit de 1aec7018) : enregistrement refusé par la carte : rien n'est marqué enregistré
         if (persisted?.unsupported) {
-            throw new Error("enregistrement refusé par la carte");
+            gui_log(i18n.getMessage("tfEepromRefused"));
+            throw new Error(i18n.getMessage("tfEepromRefused"));
         }
         captureSnapshot(savedSnapshot);
     };

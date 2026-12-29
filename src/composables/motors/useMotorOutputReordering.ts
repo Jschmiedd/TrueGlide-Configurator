@@ -59,7 +59,12 @@ export function useMotorOutputReordering() {
             MSPCodes.MSP2_SET_MOTOR_OUTPUT_REORDERING,
             mspHelper.crunch(MSPCodes.MSP2_SET_MOTOR_OUTPUT_REORDERING),
             false,
-            () => saveAndReboot(),
+            // TrueGlide (audit de e7fd3009) : enregistrement refusé : le message est déjà dans le journal
+            // (tfEepromRefused) ; la promesse rejetée n'est pas perdue
+            () =>
+                Promise.resolve(saveAndReboot()).catch((e) => {
+                    console.warn("[motors] ordre des moteurs non enregistré :", e);
+                }),
         );
     };
 

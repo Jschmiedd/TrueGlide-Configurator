@@ -830,7 +830,7 @@ class MspHelper {
         MSP.send_message(mspCode, mspHelper.crunch(mspCode), false, callback);
     }
 
-    writeConfiguration(reboot: boolean, callback?: () => void) {
+    writeConfiguration(reboot: boolean, callback?: () => void, onRefused?: () => void) {
         const fcStore = useFlightControllerStore();
         // We need some protection when testing motors on motors tab
         if (!fcStore.config.armingDisabled) {
@@ -838,7 +838,14 @@ class MspHelper {
         }
 
         setTimeout(function () {
-            MSP.send_message(MSPCodes.MSP_EEPROM_WRITE, false, false, function () {
+            MSP.send_message(MSPCodes.MSP_EEPROM_WRITE, false, false, function (response: MspResponse | null) {
+                // TrueGlide (audit de 1aec7018) : enregistrement refusé par la carte (armée, ou carte hors ligne après
+                // une écriture refusée) : dit au pilote, pas de « enregistré », pas de redémarrage
+                if (response?.unsupported) {
+                    gui_log(i18n.getMessage("tfEepromRefused"));
+                    onRefused?.();
+                    return;
+                }
                 gui_log(i18n.getMessage("configurationEepromSaved"));
                 console.log("Configuration saved to EEPROM");
                 if (reboot) {

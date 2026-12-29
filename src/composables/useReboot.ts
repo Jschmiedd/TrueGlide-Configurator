@@ -50,7 +50,8 @@ async function saveToEeprom(): Promise<void> {
     // TrueGlide (audit de 1aec7018) : enregistrement refusé par la carte (armée, ou carte hors ligne après une écriture
     // refusée) : échec, l'onglet ne marque rien comme enregistré
     if (response?.unsupported) {
-        throw new Error("enregistrement refusé par la carte");
+        gui_log(i18n.getMessage("tfEepromRefused"));
+        throw new Error(i18n.getMessage("tfEepromRefused"));
     }
     gui_log(i18n.getMessage("configurationEepromSaved"));
 }
@@ -75,13 +76,17 @@ export function useReboot() {
      * settling the connection state via the shared reboot flow.
      * @returns {Promise<void>} resolves once the reboot sequence has started
      */
-    // TrueGlide (audit de 1aec7018) : l'enregistrement est attendu et contrôlé (saveToEeprom rejette s'il est refusé) :
-    // pas de redémarrage ni de « enregistré » après un refus (avant : writeConfiguration ne regardait pas la réponse).
-    // Même délai de 100 ms avant MSP_EEPROM_WRITE que writeConfiguration.
-    async function saveAndReboot(): Promise<void> {
-        await new Promise((r) => setTimeout(r, 100));
-        await saveToEeprom();
-        await new Promise<void>((resolve) => cleanupAndReboot(resolve));
+    // TrueGlide (audit de 1aec7018 puis de e7fd3009) : toujours writeConfiguration (send_message, sans délai d'attente
+    // qui rejette, comme avant) ; seul changement : enregistrement refusé par la carte = message clair, pas de
+    // redémarrage, et la promesse rejette (l'onglet ne marque rien comme enregistré).
+    function saveAndReboot(): Promise<void> {
+        return new Promise<void>((resolve, reject) => {
+            mspHelper.writeConfiguration(
+                false,
+                () => cleanupAndReboot(resolve),
+                () => reject(new Error(i18n.getMessage("tfEepromRefused"))),
+            );
+        });
     }
 
     return {

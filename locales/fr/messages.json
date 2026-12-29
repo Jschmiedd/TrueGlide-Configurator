@@ -10142,6 +10142,9 @@
     "tfOfflineEscLegacyConfirm": {
         "message": "$1 changements d'ESC préparés hors ligne sont dans un drone gardé par un ancien ESC Configurator : sa carte n'est pas connue, ils sont peut-être de ce drone. Les ESC ne sont peut-être pas dans l'état attendu.\n\nEnvoyer quand même les changements de la carte ?"
     },
+    "tfEepromRefused": {
+        "message": "Enregistrement refusé par la carte : rien n'est enregistré, la carte ne redémarre pas. Vérifiez qu'elle est désarmée, et lisez le journal au-dessus."
+    },
     "tfOfflineSendRebootFirst": {
         "message": "La carte redémarre d'abord, sans rien enregistrer (sa mémoire est alors celle qu'elle a enregistrée). Quand elle est reconnectée, cliquez de nouveau sur Envoyer."
     },
