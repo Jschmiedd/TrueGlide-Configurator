@@ -1,9 +1,9 @@
 // TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
 // TrueGlide (29/11/2026) : profils PID et rates dans l'onglet « Réglages de PID » de la carte hors ligne.
-// Récolte : chaque profil est choisi tour à tour (MSP_SELECT_SETTING : mémoire vive seulement, rien n'est enregistré
-// dans la carte), ses lectures sont gardées, puis les profils actifs sont remis. Hors ligne : changer de profil dans
-// l'onglet affiche ce profil ; le changement est gardé pour l'envoi comme « profile N » / « rateprofile N ».
+// TrueGlide (29/12/2026, défaut 8) : la récolte ne change plus de profil sur la carte. Seules les cartes récoltées
+// avant gardent les réponses des autres profils (rec.profils) : changer de profil dans l'onglet affiche alors ce
+// profil, gardé pour l'envoi comme « profile N » / « rateprofile N ». Sans rec.profils, le changement est refusé.
 
 import { currentProfiles, harvestedProfiles } from "./profiles.js";
 
@@ -47,75 +47,6 @@ export function profileKeys(msp, names, kind) {
         const [code, param] = k.split(":");
         return codes.includes(Number(code)) || (Number(code) === text && param === textParam);
     });
-}
-
-function selectValue(kind, n) {
-    return kind === "pid" ? n : n | (kind === "rate" ? RATE_FLAG : BATTERY_FLAG);
-}
-
-// Récolte des profils non actifs. io : { select(value), read(code, paramHex) -> hex | null }. counts : { pid, rate,
-// battery } ; profils batterie seulement si le firmware en a (counts.battery > 0 et active.battery connu).
-// Rend { nb: { pid, rate, battery }, pid: { n: { clé: hex } }, rate: {…}, battery: {…} } ; les profils actifs sont
-// remis même en cas d'erreur.
-export async function harvestProfiles({ msp, names, active, counts, io }) {
-    const withBattery = Number.isInteger(active.battery) && counts.battery > 0;
-    const kinds = withBattery ? KINDS : ["pid", "rate"];
-    const out = {
-        nb: { pid: counts.pid, rate: counts.rate, battery: withBattery ? counts.battery : 0 },
-        pid: {},
-        rate: {},
-        battery: {},
-    };
-    try {
-        for (const kind of kinds) {
-            const keys = profileKeys(msp, names, kind);
-            for (let n = 0; n < counts[kind]; n++) {
-                if (n === active[kind]) {
-                    continue;
-                }
-                await io.select(selectValue(kind, n));
-                const values = {};
-                for (const k of keys) {
-                    const [code, param] = k.split(":");
-                    const v = await io.read(Number(code), param);
-                    if (v !== null && v !== undefined) {
-                        values[k] = v;
-                    }
-                }
-                out[kind][n] = values;
-            }
-            await io.select(selectValue(kind, active[kind]));
-        }
-    } finally {
-        for (const kind of kinds) {
-            await io.select(selectValue(kind, active[kind]));
-        }
-    }
-    return out;
-}
-
-// TrueGlide (28/12/2026, audit du protocole hors ligne) : après la récolte des profils, les profils actifs de la
-// carte sont relus (MSP_STATUS_EX). Profil remis différent de l'actif, ou relecture impossible : texte du problème,
-// sinon null. La récolte s'arrête alors (rien n'est gardé) et le message dit de vérifier les profils.
-export function restoredProfilesProblem(statusHex, active) {
-    if (typeof statusHex !== "string" || !statusHex.length) {
-        return "profils actifs de la carte non relus après la récolte des profils";
-    }
-    const b = statusHex.match(/../g).map((x) => parseInt(x, 16));
-    const found = {
-        pid: b.length > STATUS_PID_BYTE ? b[STATUS_PID_BYTE] : null,
-        rate: b.length > STATUS_RATE_BYTE ? b[STATUS_RATE_BYTE] : null,
-        battery: Number.isInteger(active.battery) && statusBatteryByte(b) !== null ? b[statusBatteryByte(b)] : null,
-    };
-    for (const kind of KINDS) {
-        if (!Number.isInteger(active[kind]) || (kind === "battery" && found.battery === null)) {
-            continue;
-        }
-        if (found[kind] !== active[kind]) {
-            return `profil ${CLI_NAME[kind]} de la carte : ${found[kind] ?? "?"} au lieu de ${active[kind]} après la récolte des profils`;
-        }
-    }
-    return null;
 }
 
 // Profils affichés hors ligne : { pid, rate, battery } (actifs récoltés, puis les changements gardés pour l'envoi).

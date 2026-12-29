@@ -9,7 +9,7 @@ import { useFlightControllerStore } from "../../src/stores/fc";
 import MSPCodes from "../../src/js/msp/MSPCodes";
 import { OfflineBoard, emptyRecording, key, writeCodes } from "../../src/js/trueglide/offline/board.js";
 import { FrameReader, hex } from "../../src/js/trueglide/offline/frames.js";
-import { harvestProfiles, profileKeys } from "../../src/js/trueglide/offline/profile_harvest.js";
+import { profileKeys } from "../../src/js/trueglide/offline/profile_harvest.js";
 import { finalProfiles } from "../../src/js/trueglide/offline/profiles.js";
 import { forbiddenWrite } from "../../src/js/trueglide/offline/safety.js";
 import { boardIdentity, sameBoard } from "../../src/js/trueglide/offline/identity.js";
@@ -183,32 +183,6 @@ describe("Carte hors ligne : profils batterie", () => {
 });
 
 describe("Récolte et envoi : profils batterie", () => {
-    it("récolte : chaque profil batterie lu, puis tous les profils actifs remis", async () => {
-        const rec = recording();
-        const selected = [];
-        const out = await harvestProfiles({
-            msp: rec.msp,
-            names: MSPCodes,
-            active: { pid: 0, rate: 0, battery: 1 },
-            counts: { pid: 1, rate: 1, battery: 3 },
-            io: { select: async (v) => selected.push(v), read: async () => `b${selected.at(-1)}` },
-        });
-        expect(Object.keys(out.battery)).toEqual(["0", "2"]);
-        expect(out.battery[2][key(C.MSP_BATTERY_CONFIG, "")]).toBe(`b${2 | 0x40}`);
-        expect(out.nb.battery).toBe(3);
-        expect(selected.slice(-3)).toEqual([0, 0x80, 1 | 0x40]);
-        // sans profil batterie actif connu : pas de récolte batterie
-        const none = await harvestProfiles({
-            msp: rec.msp,
-            names: MSPCodes,
-            active: { pid: 0, rate: 0, battery: null },
-            counts: { pid: 1, rate: 1, battery: 3 },
-            io: { select: async () => {}, read: async () => "00" },
-        });
-        expect(none.nb.battery).toBe(0);
-        expect(none.battery).toEqual({});
-    });
-
     it("lectures relues pour un profil batterie", () => {
         const rec = recording();
         rec.msp[key(C.MSP2_GET_TEXT, "0b")] = "0b00";

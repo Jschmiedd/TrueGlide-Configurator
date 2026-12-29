@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import MSPCodes from "../../src/js/msp/MSPCodes";
 import { OfflineBoard, emptyRecording, key, writeCodes } from "../../src/js/trueglide/offline/board.js";
 import { FrameReader, hex } from "../../src/js/trueglide/offline/frames.js";
-import { harvestProfiles, profileKeys } from "../../src/js/trueglide/offline/profile_harvest.js";
+import { profileKeys } from "../../src/js/trueglide/offline/profile_harvest.js";
 import { finalProfiles } from "../../src/js/trueglide/offline/profiles.js";
 import { forbiddenWrite } from "../../src/js/trueglide/offline/safety.js";
 
@@ -94,44 +94,6 @@ describe("Carte hors ligne : profils dans l'onglet Réglages de PID", () => {
 });
 
 describe("Récolte des profils non actifs", () => {
-    it("lit chaque profil puis remet les profils actifs, même après une erreur", async () => {
-        const rec = recording();
-        const selected = [];
-        const io = {
-            select: async (v) => selected.push(v),
-            read: async (code) => (code === C.MSP_PID ? `pid${selected.at(-1)}` : `rc${selected.at(-1)}`),
-        };
-        const out = await harvestProfiles({
-            msp: rec.msp,
-            names: MSPCodes,
-            active: { pid: 1, rate: 0 },
-            counts: { pid: 3, rate: 2 },
-            io,
-        });
-        expect(Object.keys(out.pid)).toEqual(["0", "2"]);
-        expect(out.pid[2][key(C.MSP_PID, "")]).toBe("pid2");
-        expect(out.rate[1][key(C.MSP_RC_TUNING, "")]).toBe(`rc${1 | 128}`);
-        expect(selected.slice(-2)).toEqual([1, 0 | 128]);
-
-        const after = [];
-        const failing = {
-            select: async (v) => after.push(v),
-            read: async () => {
-                throw new Error("coupure");
-            },
-        };
-        await expect(
-            harvestProfiles({
-                msp: rec.msp,
-                names: MSPCodes,
-                active: { pid: 1, rate: 2 },
-                counts: { pid: 3, rate: 3 },
-                io: failing,
-            }),
-        ).rejects.toThrow("coupure");
-        expect(after.slice(-2)).toEqual([1, 2 | 128]);
-    });
-
     it("seules les lectures qui dépendent du profil sont relues", () => {
         const rec = recording();
         rec.msp[key(C.MSP2_GET_TEXT, "03")] = "00";

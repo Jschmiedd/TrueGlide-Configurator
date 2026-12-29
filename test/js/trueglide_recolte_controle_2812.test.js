@@ -21,19 +21,11 @@ vi.mock("../../src/composables/useMspCliSession", () => ({
     MIN_FC_VERSION_FOR_MSP_CLI: "4.5.4",
 }));
 const recorder = vi.hoisted(() => ({ data: { msp: {}, unsupported: {}, cli: {} } }));
-// réponse de MSP_STATUS_EX après la récolte des profils (hex), ou null : pas de réponse
-let statusAfter = null;
 vi.mock("../../src/js/serial", () => ({ serial: { recorder } }));
 vi.mock("../../src/js/msp", async () => {
-    const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
     return {
         default: {
-            promise: vi.fn(async (code) => {
-                if (code === MSPCodes.MSP_STATUS_EX && statusAfter !== null) {
-                    recorder.data.msp[`${code}:`] = statusAfter;
-                }
-                return {};
-            }),
+            promise: vi.fn(async () => ({})),
         },
     };
 });
@@ -63,7 +55,6 @@ describe("récolte contrôlée", () => {
     beforeEach(() => {
         vi.useFakeTimers();
         setActivePinia(createPinia());
-        // profils inconnus : pas de lecture des autres profils (MSP), hors du sujet de ce test
         Object.assign(useFlightControllerStore().config, { apiVersion: "1.49.0", profile: null });
         useNavigationStore().allowedTabs = ["ports"];
         useNavigationStore().activeTab = "setup";
@@ -72,7 +63,6 @@ describe("récolte contrôlée", () => {
         cliReplies["dump all"] = ["set p_roll = 45"];
         cliReplies.get = ["p_roll = 45", "Allowed range: 0 - 250", "Default value: 45"];
         addBoard.mockClear();
-        statusAfter = null;
         // lectures de configuration indispensables (défaut 9), comme après l'ouverture des onglets
         recorder.data.msp = {};
         recorder.data.unsupported = {};
@@ -103,31 +93,31 @@ describe("récolte contrôlée", () => {
         expect(error).toBe("");
         expect(addBoard).toHaveBeenCalledTimes(1);
     });
-    it("profils actifs pas remis après la récolte des profils : arrêt, rien n'est gardé, le message le dit", async () => {
-        Object.assign(useFlightControllerStore().config, { profile: 0, rateProfile: 0, numProfiles: 2 });
-        // profil PID 1 au lieu de 0 (octet 10)
-        statusAfter = "00000000000000000000" + "01" + "00000000";
+    it("défaut 8 (29/12) : aucun changement de profil sur la carte pendant la récolte", async () => {
+        Object.assign(useFlightControllerStore().config, {
+            profile: 1,
+            rateProfile: 2,
+            numProfiles: 4,
+            numberOfBatteryProfiles: 3,
+            batteryProfile: 1,
+        });
+        cliReplies["dump all"] = ["profile 0", "set p_roll = 45", "profile 1", "set p_roll = 50", "rateprofile 0"];
+        const { send } = await import("../../src/composables/useMspCliSession");
+        const MSP = (await import("../../src/js/msp")).default;
+        vi.mocked(send).mockClear();
+        vi.mocked(MSP.promise).mockClear();
         const { result, error } = await run();
-        expect(result).toBeNull();
-        expect(error).toMatch(/profile.*1 au lieu de 0/);
-        expect(error).toMatch(/Vérifier les profils/);
-        expect(addBoard).not.toHaveBeenCalled();
-    });
-
-    it("profils actifs non relus : arrêt aussi", async () => {
-        Object.assign(useFlightControllerStore().config, { profile: 0, rateProfile: 0, numProfiles: 2 });
-        const { error } = await run();
-        expect(error).toMatch(/non relus/);
-        expect(addBoard).not.toHaveBeenCalled();
-    });
-
-    it("profils actifs remis : la récolte est gardée", async () => {
-        Object.assign(useFlightControllerStore().config, { profile: 0, rateProfile: 0, numProfiles: 2 });
-        statusAfter = "00".repeat(15);
-        const { error } = await run();
         expect(error).toBe("");
         expect(addBoard).toHaveBeenCalledTimes(1);
+        const codes = vi.mocked(MSP.promise).mock.calls.map((c) => c[0]);
+        expect(codes).not.toContain(MSPCodes.default.MSP_SELECT_SETTING);
+        expect(codes).not.toContain(MSPCodes.default.MSP_COPY_PROFILE);
+        const commands = vi.mocked(send).mock.calls.map((c) => String(c[0]).trim());
+        expect(commands.filter((c) => /^(profile|rateprofile|battery_profile)\b/i.test(c))).toEqual([]);
+        // les réglages de tous les profils sont dans le « dump all » gardé ; pas de réponses d'autres profils
+        expect(result.profils).toBeUndefined();
     });
+
     it("défaut 5 (29/12) : plages de tous les réglages lues (« get ») et gardées ; absentes : récolte arrêtée", async () => {
         const ok = await run();
         expect(ok.error).toBe("");

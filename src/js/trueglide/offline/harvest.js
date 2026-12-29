@@ -14,13 +14,9 @@ import { addBoard } from "./store.js";
 import { harvestTabs } from "./harvest_tabs.js";
 import { boardIdentity } from "./identity.js";
 import { boardChanged, offlineState } from "./harvest_state.js";
-import MSP from "../../msp";
 import MSPCodes from "../../msp/MSPCodes";
-import { fromHex } from "./frames.js";
-import { profileCount } from "./profiles.js";
 import { apiTooNew } from "../api_guard";
 import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
-import { harvestProfiles, restoredProfilesProblem } from "./profile_harvest.js";
 
 const fcConfig = () => useFlightControllerStore().config;
 const navigation = () => useNavigationStore();
@@ -189,57 +185,9 @@ export async function harvest() {
         recording.date = new Date().toISOString();
         recording.carte = boardIdentity(fcConfig());
         recording.writes = [];
-        // profils PID, rates et batterie non actifs, pour les onglets hors ligne (mémoire vive seulement)
-        const active = {
-            pid: recording.carte.profil,
-            rate: recording.carte.profilRate,
-            battery: recording.carte.profilBatterie,
-        };
-        if (Number.isInteger(active.pid) && Number.isInteger(active.rate)) {
-            const profilesProblem = (why) =>
-                new Error(
-                    `Récolte arrêtée, rien n'est gardé : ${why}. Vérifier les profils PID, rates et batterie de la carte (onglet Réglages de PID) avant de voler ; débrancher puis rebrancher la carte les remet comme enregistrés.`,
-                );
-            recording.profils = await harvestProfiles({
-                msp: recording.msp,
-                names: MSPCodes,
-                active,
-                counts: {
-                    pid: fcConfig().numProfiles || profileCount(recording, "profile"),
-                    rate: profileCount(recording, "rateprofile"),
-                    battery: fcConfig().numberOfBatteryProfiles || profileCount(recording, "battery_profile"),
-                },
-                io: {
-                    select: (value) => MSP.promise(MSPCodes.MSP_SELECT_SETTING, [value]),
-                    read: async (code, param) => {
-                        await MSP.promise(code, param ? fromHex(param) : undefined);
-                        const k = `${code}:${param}`;
-                        return serial.recorder.data.unsupported[k] ? null : (serial.recorder.data.msp[k] ?? null);
-                    },
-                },
-            }).catch((e) => {
-                throw profilesProblem(String(e?.message ?? e));
-            });
-            // TrueGlide (28/12/2026) : profils actifs relus sur la carte (pas une ancienne réponse gardée)
-            const statusKey = `${MSPCodes.MSP_STATUS_EX}:`;
-            delete serial.recorder.data.msp[statusKey];
-            await MSP.promise(MSPCodes.MSP_STATUS_EX).catch(() => null);
-            const restored = restoredProfilesProblem(serial.recorder.data.msp[statusKey], active);
-            if (restored) {
-                throw profilesProblem(restored);
-            }
-            // les lectures du profil actif reviennent dans l'enregistreur (pour une prochaine récolte)
-            for (const k of Object.keys(recording.msp)) {
-                if (
-                    ["pid", "rate", "battery"].some((kind) =>
-                        Object.values(recording.profils[kind] ?? {}).some((v) => k in v),
-                    )
-                ) {
-                    const [code, param] = k.split(":");
-                    await MSP.promise(Number(code), param ? fromHex(param) : undefined);
-                }
-            }
-        }
+        // TrueGlide (29/12/2026, défaut 8) : aucun changement de profil sur la carte pendant la récolte (avant : chaque
+        // profil était choisi un moment en mémoire vive). Les réglages de tous les profils sont dans le « dump all »
+        // récolté ; hors ligne, l'onglet ne montre que les profils actifs (changer de profil y est refusé).
         // la récolte remplace la carte du même drone (même numéro unique), sinon prend une place libre
         addBoard(recording);
         offlineState.done = recording.carte.drone || recording.carte.nom || "?";
