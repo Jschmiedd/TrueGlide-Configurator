@@ -272,11 +272,13 @@ export class OfflineBoard {
         const isWrite = writes.has(m.code) && !live.has(m.code);
         const names = this.codes.names ?? {};
         const liveRead = LIVE_READ_NAMES.some((n) => names[n] === m.code);
-        if (this.burst && isWrite && Date.now() - this.burstAt > BURST_GAP_MS) {
+        if ((this.burst || this.burstRefused) && isWrite && Date.now() - this.burstAt > BURST_GAP_MS) {
             this.burst = null;
+            this.burstRefused = false;
         }
         if (!isWrite && !liveRead) {
             this.burst = null;
+            this.burstRefused = false;
         } else if (isWrite && !this.burst) {
             this.burst = structuredClone({
                 writes: this.rec.writes,
@@ -287,6 +289,15 @@ export class OfflineBoard {
         }
         if (isWrite) {
             this.burstAt = Date.now();
+        }
+        // TrueGlide (audit de 5266f631) : MSP.promise ne rejette pas une réponse en erreur (elle revient « non
+        // gérée ») : l'onglet continue sa suite d'écritures après le refus. Les écritures suivantes du même
+        // « Enregistrer » sont refusées aussi : rien ne reste préparé.
+        if (isWrite && this.burstRefused) {
+            return {
+                reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                event: { refus: "écriture refusée : elle suit, dans le même « Enregistrer », une écriture refusée." },
+            };
         }
         // changement de profil dans l'onglet « Réglages de PID » : gardé pour l'envoi comme « profile N »
         if (m.code === this.codes.names?.MSP_SELECT_SETTING) {
@@ -330,17 +341,28 @@ export class OfflineBoard {
             const harvested = profileResponse(this.rec, this.codes.names, readKey) ?? this.rec.msp[readKey];
             const off = sliderChanges(m.payload ?? new Uint8Array(0), harvested);
             if (off && off.every((i) => this.keepSliderOff(SLIDER_MODE_OFF[i]))) {
-                // la lecture hors ligne suit : modes remis à 0
-                if (off.length && typeof this.rec.msp[readKey] === "string") {
-                    const b = fromHex(this.rec.msp[readKey]);
-                    for (const i of off) {
-                        b[i] = 0;
+                // la lecture hors ligne suit : modes remis à 0, dans la réponse du profil affiché (carte récoltée avec
+                // ses profils) ou dans celle du profil actif
+                if (off.length) {
+                    const patch = (r) => {
+                        if (typeof r.msp[readKey] !== "string") {
+                            return false;
+                        }
+                        const b = fromHex(r.msp[readKey]);
+                        for (const i of off) {
+                            b[i] = 0;
+                        }
+                        r.msp[readKey] = hex(b);
+                        return true;
+                    };
+                    if (applyToViewedProfile(this.rec, this.codes.names, patch) === null) {
+                        patch(this.rec);
                     }
-                    this.rec.msp[readKey] = hex(b);
                 }
                 return { reply: encodeResponse(m.version, m.code) };
             }
             const undone = this.undoBurst();
+            this.burstRefused = true;
             return {
                 reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
                 event: {

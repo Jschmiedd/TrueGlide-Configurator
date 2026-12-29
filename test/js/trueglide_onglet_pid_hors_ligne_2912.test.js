@@ -10,7 +10,8 @@ import { createPinia, setActivePinia } from "pinia";
 const link = vi.hoisted(() => ({ board: null, events: [] }));
 vi.mock("../../src/js/msp", () => ({
     default: {
-        // chaque demande va à la carte hors ligne ; une réponse en erreur rejette, comme MSP.promise
+        // chaque demande va à la carte hors ligne. Comme le vrai MSP.promise (msp.ts, MSPHelper deliverResponse), une
+        // réponse en erreur ne rejette pas : elle revient marquée « non gérée » (unsupported), et l'onglet continue.
         promise: vi.fn(async (code, data) => {
             const payload = data === undefined ? new Uint8Array(0) : Uint8Array.from(data);
             const out = link.board.msp({ version: code > 254 ? 2 : 1, code, payload });
@@ -19,10 +20,7 @@ vi.mock("../../src/js/msp", () => ({
             }
             const { FrameReader } = await import("../../src/js/trueglide/offline/frames.js");
             const [m] = new FrameReader("response").feed(out.reply);
-            if (m.error) {
-                throw new Error(`refusé : ${code}`);
-            }
-            return { data: m.payload };
+            return { command: code, data: m.payload, unsupported: m.error ? 1 : 0 };
         }),
     },
 }));
@@ -76,7 +74,7 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
     it("curseur changé : refusé, avec la raison ; jamais gardé", async () => {
         const { fc, rec } = setup();
         fc.tuningSliders.slider_master_multiplier += 10;
-        await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow();
+        await expect(usePidTuningMsp().writePidTuningConfig()).resolves.toBeUndefined();
         expect(link.events.map((e) => e.refus).join(" ")).toMatch(/curseurs du réglage simplifié changés/);
         expect(rec.writes.map((w) => w.code)).not.toContain(MSPCodes.MSP_SET_SIMPLIFIED_TUNING);
     });
@@ -88,7 +86,7 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         rec.writes.push({ cli: "set p_roll = 46" });
         fc.pids[0][0] += 3;
         fc.tuningSliders.slider_master_multiplier += 10;
-        await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow();
+        await expect(usePidTuningMsp().writePidTuningConfig()).resolves.toBeUndefined();
         expect(rec.writes).toEqual([{ cli: "set p_roll = 46" }]);
         // la carte hors ligne relit les PID d'avant
         expect(rec.msp[key(MSPCodes.MSP_PID, "")]).toBe(pidBefore);
@@ -134,7 +132,7 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         // un curseur remis en marche (mode non nul changé) : refusé
         link.board.msp({ version: 1, code: MSPCodes.MSP_PID, payload: new Uint8Array(0) });
         fc.tuningSliders.slider_pids_mode = 1;
-        await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow();
+        await expect(usePidTuningMsp().writePidTuningConfig()).resolves.toBeUndefined();
     });
 
     it("toutes les lectures en arrière-plan existent dans MSPCodes (aucune entrée morte)", async () => {
@@ -162,7 +160,7 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         try {
             fc.pids[0][0] += 3;
             fc.tuningSliders.slider_master_multiplier += 10;
-            await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow();
+            await expect(usePidTuningMsp().writePidTuningConfig()).resolves.toBeUndefined();
             expect(rec.writes).toEqual([]);
         } finally {
             vi.mocked(MSP.promise).mockImplementation(real);
@@ -226,6 +224,52 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it("audit de 5266f631 (D1) : après le refus des curseurs, les écritures suivantes du même « Enregistrer » sont refusées aussi", async () => {
+        const { fc, rec } = setup();
+        rec.writes.push({ cli: "set p_roll = 46" });
+        fc.tuningSliders.slider_master_multiplier += 10;
+        await expect(usePidTuningMsp().writePidTuningConfig()).resolves.toBeUndefined();
+        // noms des profils (MSP2_SET_TEXT), écrits après les curseurs : pas gardés
+        expect(rec.writes).toEqual([{ cli: "set p_roll = 46" }]);
+        expect(link.events.map((e) => e.refus).join(" ")).toMatch(
+            /suit, dans le même « Enregistrer », une écriture refusée/,
+        );
+        // un « Enregistrer » suivant (après une lecture), curseurs remis : gardé normalement
+        fc.tuningSliders.slider_master_multiplier -= 10;
+        link.board.msp({ version: 1, code: MSPCodes.MSP_PID, payload: new Uint8Array(0) });
+        link.events = [];
+        await expect(usePidTuningMsp().writePidTuningConfig()).resolves.toBeUndefined();
+        expect(link.events).toEqual([]);
+        expect(rec.writes.filter((w) => w.code === MSPCodes.MSP2_SET_TEXT)).toHaveLength(2);
+    });
+
+    it("audit de 5266f631 (D2) : carte récoltée avec ses profils : le mode remis à 0 change la lecture du profil affiché", async () => {
+        const { rec } = setup();
+        const { profileResponse } = await import("../../src/js/trueglide/offline/profile_harvest.js");
+        const readKey = key(MSPCodes.MSP_SIMPLIFIED_TUNING, "");
+        const shown = [...Uint8Array.from(Buffer.from(rec.msp[readKey], "hex"))];
+        shown[0] = 2;
+        // profil PID 1 affiché (récolte ancienne : réponses par profil)
+        rec.profils = {
+            nb: { pid: 3, rate: 1 },
+            pid: { 1: { [readKey]: Buffer.from(shown).toString("hex") }, 2: {} },
+            rate: {},
+        };
+        rec.writes.push({ cli: "profile 1" });
+        rec.cli["dump all"] = ["profile 1", "set simplified_pids_mode = RPY"];
+        rec.cli.get = ["simplified_pids_mode = RPY", "Allowed values: OFF, RP, RPY"];
+        const send = (bytes) =>
+            link.board.msp({ version: 1, code: MSPCodes.MSP_SET_SIMPLIFIED_TUNING, payload: Uint8Array.from(bytes) });
+        const off = [...shown];
+        off[0] = 0;
+        expect(send(off).event).toBeUndefined();
+        expect(rec.writes.map((w) => w.cli)).toContain("set simplified_pids_mode = OFF");
+        expect(Buffer.from(profileResponse(rec, MSPCodes, readKey), "hex")[0]).toBe(0);
+        // remis en marche ensuite : changement, refusé (avant : jugé inchangé, la ligne « = OFF » restait)
+        link.board.msp({ version: 1, code: MSPCodes.MSP_PID, payload: new Uint8Array(0) });
+        expect(send(shown).event?.refus).toMatch(/curseurs du réglage simplifié changés/);
     });
 
     it("le texte de « simplified_tuning apply » ne conseille plus les curseurs", () => {
