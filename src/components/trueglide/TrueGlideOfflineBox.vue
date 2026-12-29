@@ -76,6 +76,7 @@
 
 <script setup>
 import { askConfirm, tellUser } from "@/js/trueglide/ask";
+import { escSummary } from "@/js/trueglide/offline/esc_link.js";
 import {
     backupBeforeWrite,
     downloadKeptBackup,
@@ -264,7 +265,17 @@ async function sendNow() {
     // aperçu impossible (lecture de la vraie carte refusée…) : la question le dit
     const preview = await previewTabChanges().catch(() => Object.assign([], { incomplete: true }));
     const tabLines = preview.incomplete ? [...preview, msg("tfOfflineSendTabPreviewFailed")] : [...preview];
-    if (!(await askConfirm(sendQuestion(tabLines)))) {
+    // TrueGlide (29/12/2026, lot II) : l'état des ESC du drone, rappelé dans la question ; des changements ESC
+    // préparés pas encore envoyés (ou un envoi ESC incomplet) : accord à part, « Annuler » par défaut
+    const { escContext } = await import("@/js/trueglide/offline/send.js");
+    const esc = escContext();
+    if (esc.escPending && !(await askConfirm(msg("tfOfflineEscPendingConfirm", [esc.escPending])))) {
+        state.sending = false;
+        state.sent = msg("tfOfflineSendCancelledBackup", [backup.file]);
+        state.version++;
+        return;
+    }
+    if (!(await askConfirm(`${sendQuestion(tabLines)}\n\n${escSummary(esc.escDrone, msg)}`))) {
         state.sending = false;
         state.sent = msg("tfOfflineSendCancelledBackup", [backup.file]);
         state.version++;
@@ -317,6 +328,12 @@ function showResult(r) {
         state.sent = msg("tfOfflineSendApiTooNew", [r.reply]);
     } else if (r.reason === "interdit") {
         state.sent = msg("tfOfflineSendForbidden", [r.write?.cli ?? `MSP ${r.write?.code}`]);
+    } else if (r.reason === "esc") {
+        state.sent = msg("tfOfflineSendEscBusy");
+    } else if (r.reason === "escInconnus") {
+        state.sent = msg("tfOfflineSendEscUnknown");
+    } else if (r.reason === "escDesaccord") {
+        state.sent = msg("tfOfflineSendEscMismatch", [r.reply]);
     } else if (r.reason === "nonRelisible") {
         const name = Object.keys(MSPCodes).find((k) => MSPCodes[k] === Number(r.write?.code)) ?? `MSP ${r.write?.code}`;
         state.sent = msg(r.profile ? "tfOfflineSendNoRereadProfile" : "tfOfflineSendNoReread", [name]);

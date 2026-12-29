@@ -25,6 +25,41 @@ export function readEscMessage(event, origin = ESC_TAB_ORIGIN) {
     return known.includes(event.data.event) ? event.data.event : null;
 }
 
+// TrueGlide (29/12/2026, lot II) : l'onglet ESC a pris la carte (passerelle vers les ESC, ou essai des moteurs). En
+// sortant de la passerelle, le firmware remet les sorties moteur au niveau bas mais ne redémarre pas
+// (src/main/io/serial_4way.c, esc4wayRelease) : à la reconnexion, la carte est redémarrée (sans rien enregistrer) et
+// relue avant toute écriture. Gardé pour la session du navigateur (un rechargement de la page ne l'efface pas).
+const PASSTHROUGH_KEY = "trueglide-passerelle-esc";
+
+function storage() {
+    try {
+        return globalThis.sessionStorage ?? null;
+    } catch {
+        return null;
+    }
+}
+
+export function escPassthroughPending() {
+    return storage()?.getItem(PASSTHROUGH_KEY) === "1";
+}
+
+function markEscPassthrough() {
+    storage()?.setItem(PASSTHROUGH_KEY, "1");
+}
+
+/**
+ * À la connexion de la carte : si l'onglet ESC l'a utilisée depuis son dernier redémarrage, la redémarre (reboot :
+ * rien n'est enregistré) et rend true ; la connexion qui suit relit la carte. Sinon false.
+ */
+export function rebootAfterEscPassthrough(reboot) {
+    if (!escPassthroughPending()) {
+        return false;
+    }
+    storage()?.removeItem(PASSTHROUGH_KEY);
+    reboot();
+    return true;
+}
+
 function onMessage(event) {
     const what = readEscMessage(event);
     if (!what) {
@@ -32,6 +67,7 @@ function onMessage(event) {
     }
     if (what === "connected") {
         state.connected = true;
+        markEscPassthrough();
     } else if (what === "disconnected") {
         state.connected = false;
     }

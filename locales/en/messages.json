@@ -10137,6 +10137,30 @@
     "tfOfflineReplyNotTaken": {
         "message": "value not taken as sent by the board: $1"
     },
+    "tfOfflineSendEscBusy": {
+        "message": "Nothing was sent: the ESC tab holds the board, or the board has not restarted since the ESC passthrough. Leave the ESC tab, wait for the board to restart and be read again, then send."
+    },
+    "tfOfflineSendEscUnknown": {
+        "message": "Nothing was sent: these changes must go with the ESCs (3D, motor protocol, bidirectional DShot, mixer, motor direction), and no recent reading of this drone's ESCs is known. Read the ESCs in the ESC tab first (not flashed or written since)."
+    },
+    "tfOfflineSendEscMismatch": {
+        "message": "Nothing was saved: the board and the ESCs would not go together ($1). The board restarts without saving. Change the ESCs first (ESC tab, propellers removed), read them, then send again."
+    },
+    "tfOfflineEscNotChecked": {
+        "message": "the board and ESC match could not be read back"
+    },
+    "tfOfflineEscUnknown": {
+        "message": "ESCs of this drone: unknown (no recent reading in the ESC tab)."
+    },
+    "tfOfflineEscSummary": {
+        "message": "ESCs of this drone (read on $1): $2 ESC(s), $3."
+    },
+    "tfOfflineEscPendingConfirm": {
+        "message": "$1 ESC(s) still have changes prepared offline, not sent (or the last ESC send was not complete). The ESCs may not be in the expected state.\n\nSend the board changes anyway?"
+    },
+    "tfEscPassthroughReboot": {
+        "message": "The board went through the ESC tab: it restarts now (nothing saved), then it is read again."
+    },
     "tfOfflineSendCut": {
         "message": "USB link cut during sending: nothing was saved in the board memory. If the battery stayed connected, the changes already sent stay active until the next restart: unplug the battery and USB before flying, then check with diff all. Backup: $1."
     },

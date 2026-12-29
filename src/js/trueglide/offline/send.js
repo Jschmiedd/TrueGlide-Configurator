@@ -30,6 +30,8 @@ import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
 import { forbiddenWrite } from "./safety.js";
 import { harvestedProfiles, unknownSettingWrite } from "./profiles.js";
 import { invalidSetValue } from "./board.js";
+import { escCoherenceProblems, escUidOf, readEscDrone, readFcMotorState, touchesEscLinked } from "./esc_link.js";
+import { escPassthroughPending, isEscTabHoldingPort } from "../esc_tab.js";
 import {
     checkTabReread,
     describeTabChanges,
@@ -97,6 +99,13 @@ export async function previewTabChanges() {
     return Object.assign(lines, { incomplete: plan.unchecked > 0 });
 }
 
+// TrueGlide (29/12/2026, lot II) : pour la question d'envoi : la ligne « ESC du drone » (jamais le numéro unique), et
+// le nombre de changements ESC préparés pas encore envoyés (ou envoi ESC incomplet).
+export function escContext() {
+    const escDrone = readEscDrone(escUidOf(useFlightControllerStore().config.uid));
+    return { escDrone, escPending: escDrone?.prepared ?? 0 };
+}
+
 // Rend { ok } ou { ok: false, reason, index, write, reply }.
 // TrueGlide (28/12/2026, audit) : contrôles faits avant toute sauvegarde ou question (firmware, carte, écritures,
 // valeurs, ports). Rend { ok: true, rec, writes } ou le refus { ok: false, reason, … }.
@@ -106,6 +115,11 @@ export async function checkBeforeSend() {
     const api = useFlightControllerStore().config?.apiVersion;
     if (apiTooNew(api, API_VERSION_MAX_SUPPORTED)) {
         return { ok: false, reason: "api", reply: api };
+    }
+    // TrueGlide (29/12/2026, lot II) : jamais pendant que l'onglet ESC tient la carte, ni avant que la carte ait
+    // redémarré après la passerelle ESC (elle est alors relue avant toute écriture)
+    if (isEscTabHoldingPort() || escPassthroughPending()) {
+        return { ok: false, reason: "esc" };
     }
     // la carte hors ligne de ce drone (même numéro unique que la carte branchée), parmi celles gardées
     const own = findBoardIndex(boardIdentity(useFlightControllerStore().config).uid);
@@ -151,6 +165,11 @@ export async function checkBeforeSend() {
     const ports = rec.simulee?.commandes?.length ? null : recordingSerialProblem(rec, MSPCodes);
     if (ports) {
         return { ok: false, reason: "ports", reply: ports };
+    }
+    // TrueGlide (29/12/2026, lot II) : l'envoi change un réglage qui doit aller avec les ESC (sens, 3D, protocole,
+    // DShot bidirectionnel, mélangeur) : il faut une lecture des ESC de ce drone (onglet ESC) pour vérifier l'accord
+    if (touchesEscLinked(writes, MSPCodes) && !readEscDrone(escUidOf(useFlightControllerStore().config.uid))) {
+        return { ok: false, reason: "escInconnus" };
     }
     // TrueGlide (28/12/2026, audit) : écriture d'onglet à risque (moteurs, failsafe, ports, récepteur…) que la carte ne
     // pourra pas relire (pas de lecture connue, ou lecture d'un profil quand l'envoi change de profil) : refusée ici,
@@ -279,6 +298,23 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
         if (refused) {
             // rien n'est enregistré : la carte redémarre sans sauvegarder
             return await stop(i, w, refused);
+        }
+    }
+    // TrueGlide (29/12/2026, lot II) : accord carte / ESC vérifié sur la carte elle-même, en mémoire vive, après toutes
+    // les écritures et avant « save » ; désaccord ou lecture impossible : la carte redémarre sans enregistrer
+    if (touchesEscLinked(writes, MSPCodes)) {
+        const escDrone = readEscDrone(escUidOf(useFlightControllerStore().config.uid));
+        let fc = null;
+        try {
+            fc = await readFcMotorState((c) => send(c), backup.lines);
+        } catch {
+            fc = null;
+        }
+        const problems = !escDrone || !fc ? [say("tfOfflineEscNotChecked")] : escCoherenceProblems(fc, escDrone);
+        if (problems.length) {
+            const { reinitializeConnection } = await import("../../serial_backend");
+            reinitializeConnection();
+            return { ok: false, reason: "escDesaccord", reply: problems.join(" ; "), file: backup.file };
         }
     }
     // réponse attendue après « save » : l'état en mémoire vive après toutes les écritures (CLI compris)

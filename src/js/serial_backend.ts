@@ -52,7 +52,7 @@ import BuildApi from "./BuildApi";
 
 import { serial } from "./serial";
 import { OFFLINE_PATH } from "./protocols/OfflineBoardSerial.js";
-import { isEscTabHoldingPort, requestEscRelease } from "./trueglide/esc_tab.js";
+import { isEscTabHoldingPort, rebootAfterEscPassthrough, requestEscRelease } from "./trueglide/esc_tab.js";
 import { getConnectionState, State as ConnPhase } from "./connection_state";
 import { EventBus } from "../components/eventBus";
 import { ispConnected } from "./utils/connection";
@@ -1301,6 +1301,12 @@ function setRtc() {
 function finishOpen() {
     const connectionStore = useConnectionStore();
     const fcStore = useFlightControllerStore();
+    // TrueGlide (29/12/2026, lot II) : carte passée par l'onglet ESC depuis son dernier redémarrage : redémarrée d'abord
+    // (rien n'est enregistré), puis relue à la connexion suivante, avant toute écriture
+    if (rebootAfterEscPassthrough(() => reinitializeConnection())) {
+        gui_log(i18n.getMessage("tfEscPassthroughReboot"));
+        return;
+    }
     connectionStore.connectionValid = true;
 
     if (isCliOnlyMode()) {

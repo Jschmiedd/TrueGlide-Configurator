@@ -386,4 +386,124 @@ describe("envoi des changements préparés", () => {
             spy.mockRestore();
         }
     });
+    describe("lot II (29/12) : carte et ESC du même drone", () => {
+        const escDrone = (fw) => ({
+            uid: "u",
+            date: new Date().toISOString(),
+            board: "B",
+            backup: {
+                date: new Date().toISOString(),
+                escs: [0, 1, 2, 3].map((index) => ({ index, firmwareName: fw, settings: { MOTOR_DIRECTION: 1 } })),
+            },
+        });
+        const boardReplies = (bidir) => {
+            replies["get yaw_motors_reversed"] = ["yaw_motors_reversed = OFF"];
+            replies["get dshot_bidir"] = [`dshot_bidir = ${bidir}`];
+            replies["get motor_pwm_protocol"] = ["motor_pwm_protocol = DSHOT600"];
+            replies.feature = ["Enabled: RX_SERIAL"];
+            replies.mixer = ["Mixer: QUADX"];
+        };
+        beforeEach(() => {
+            localStorage.clear();
+            sessionStorage.clear();
+            Object.assign(useFlightControllerStore().config, { uid: [0x0025, 0x0a00, 0x3f] });
+        });
+
+        it("dshot_bidir à ON avec des ESC BLHeli_S d'origine : refus après relecture de la carte, rien n'est enregistré", async () => {
+            const { escUidOf } = await import("../../src/js/trueglide/offline/esc_link.js");
+            const uid = escUidOf(useFlightControllerStore().config.uid);
+            localStorage.setItem("trueglide-esc-drones", JSON.stringify([{ ...escDrone("BLHeli_S"), uid }]));
+            board = makeBoard([{ cli: "set dshot_bidir = ON" }]);
+            board.cli["dump all"].push("set dshot_bidir = OFF");
+            boardReplies("ON");
+            const r = await sendNow();
+            expect(r).toMatchObject({ ok: false, reason: "escDesaccord" });
+            expect(r.reply).toMatch(/BLHeli_S/);
+            // relu sur la carte elle-même
+            expect(cliSend).toHaveBeenCalledWith("get dshot_bidir");
+            expect(saveAndVerify).not.toHaveBeenCalled();
+            expect(reinitializeConnection).toHaveBeenCalledTimes(1);
+            expect(saveBoard).not.toHaveBeenCalled();
+        });
+
+        it("même envoi avec des ESC Bluejay : accord, enregistré", async () => {
+            const { escUidOf } = await import("../../src/js/trueglide/offline/esc_link.js");
+            const uid = escUidOf(useFlightControllerStore().config.uid);
+            localStorage.setItem("trueglide-esc-drones", JSON.stringify([{ ...escDrone("Bluejay"), uid }]));
+            board = makeBoard([{ cli: "set dshot_bidir = ON" }]);
+            board.cli["dump all"].push("set dshot_bidir = OFF");
+            boardReplies("ON");
+            saveAndVerify.mockResolvedValue({
+                ok: true,
+                verified: true,
+                lost: false,
+                after: [],
+                checked: 1,
+                mismatches: [],
+                unchecked: 0,
+            });
+            const r = await sendNow();
+            expect(r.ok).toBe(true);
+            expect(saveAndVerify).toHaveBeenCalledTimes(1);
+        });
+
+        it("réglage lié aux ESC sans lecture des ESC connue : refus avant la sauvegarde", async () => {
+            board = makeBoard([{ cli: "set dshot_bidir = ON" }]);
+            board.cli["dump all"].push("set dshot_bidir = OFF");
+            const r = await sendNow();
+            expect(r).toMatchObject({ ok: false, reason: "escInconnus" });
+            expect(backupBeforeWrite).not.toHaveBeenCalled();
+        });
+
+        it("réglage sans lien avec les ESC : aucun contrôle ESC", async () => {
+            board = makeBoard([{ cli: "set p_roll = 50" }]);
+            saveAndVerify.mockResolvedValue({
+                ok: true,
+                verified: true,
+                lost: false,
+                after: [],
+                checked: 1,
+                mismatches: [],
+                unchecked: 0,
+            });
+            const r = await sendNow();
+            expect(r.ok).toBe(true);
+            expect(cliSend).not.toHaveBeenCalledWith("get dshot_bidir");
+        });
+
+        it("C4 : passerelle ESC utilisée et carte pas encore redémarrée : refus ; au redémarrage, la carte redémarre puis est relue", async () => {
+            const escTab = await import("../../src/js/trueglide/esc_tab.js");
+            const frame = { contentWindow: { postMessage: vi.fn() } };
+            escTab.attachEscFrame(frame);
+            globalThis.dispatchEvent(
+                new MessageEvent("message", {
+                    origin: escTab.ESC_TAB_ORIGIN,
+                    data: { source: "trueglide-esc", event: "connected" },
+                }),
+            );
+            expect(escTab.escPassthroughPending()).toBe(true);
+            board = makeBoard([{ cli: "set p_roll = 50" }]);
+            expect(await sendNow()).toMatchObject({ ok: false, reason: "esc" });
+            escTab.detachEscFrame();
+            expect(await sendNow()).toMatchObject({ ok: false, reason: "esc" });
+            // connexion suivante : la carte redémarre (sans enregistrer), une seule fois
+            const reboot = vi.fn();
+            expect(escTab.rebootAfterEscPassthrough(reboot)).toBe(true);
+            expect(reboot).toHaveBeenCalledTimes(1);
+            expect(escTab.rebootAfterEscPassthrough(reboot)).toBe(false);
+            // relue (sauvegarde diff all) avant toute écriture
+            saveAndVerify.mockResolvedValue({
+                ok: true,
+                verified: true,
+                lost: false,
+                after: [],
+                checked: 1,
+                mismatches: [],
+                unchecked: 0,
+            });
+            const r = await sendNow();
+            expect(r.ok).toBe(true);
+            expect(backupBeforeWrite.mock.invocationCallOrder[0]).toBeLessThan(cliSend.mock.invocationCallOrder[0]);
+        });
+    });
 });

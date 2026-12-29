@@ -56,3 +56,12 @@ describe("réponses du CLI : le même contrôle partout (cliRefused)", () => {
         expect(text).not.toMatch(/\.find\(\(l(ine)?\) => l(ine)?\.startsWith\("###ERROR"\)/);
     });
 });
+
+describe("lot II (29/12) : retour de la passerelle ESC", () => {
+    it("à la connexion, la carte passée par l'onglet ESC redémarre avant d'être marquée connectée", () => {
+        const b = body(source("src/js/serial_backend.ts"), "finishOpen");
+        const reboot = b.indexOf("rebootAfterEscPassthrough(() => reinitializeConnection())");
+        expect(reboot).toBeGreaterThan(-1);
+        expect(reboot).toBeLessThan(b.indexOf("connectionValid = true"));
+    });
+});

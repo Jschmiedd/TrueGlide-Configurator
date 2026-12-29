@@ -10106,6 +10106,30 @@
     "tfOfflineReplyNotTaken": {
         "message": "valeur pas prise telle quelle par la carte : $1"
     },
+    "tfOfflineSendEscBusy": {
+        "message": "Rien n'a été envoyé : l'onglet ESC tient la carte, ou la carte n'a pas redémarré depuis la passerelle ESC. Quitter l'onglet ESC, attendre que la carte redémarre et soit relue, puis envoyer."
+    },
+    "tfOfflineSendEscUnknown": {
+        "message": "Rien n'a été envoyé : ces changements doivent aller avec les ESC (3D, protocole moteur, DShot bidirectionnel, mélangeur, sens des moteurs), et aucune lecture récente des ESC de ce drone n'est connue. Lire d'abord les ESC dans l'onglet ESC (sans les flasher ni les écrire ensuite)."
+    },
+    "tfOfflineSendEscMismatch": {
+        "message": "Rien n'a été enregistré : la carte et les ESC n'iraient pas ensemble ($1). La carte redémarre sans enregistrer. Changer d'abord les ESC (onglet ESC, hélices retirées), les relire, puis envoyer à nouveau."
+    },
+    "tfOfflineEscNotChecked": {
+        "message": "l'accord entre la carte et les ESC n'a pas pu être relu"
+    },
+    "tfOfflineEscUnknown": {
+        "message": "ESC de ce drone : inconnus (pas de lecture récente dans l'onglet ESC)."
+    },
+    "tfOfflineEscSummary": {
+        "message": "ESC de ce drone (lus le $1) : $2 ESC, $3."
+    },
+    "tfOfflineEscPendingConfirm": {
+        "message": "$1 ESC ont encore des changements préparés hors ligne, pas envoyés (ou le dernier envoi aux ESC n'est pas allé au bout). Les ESC ne sont peut-être pas dans l'état attendu.\n\nEnvoyer quand même les changements de la carte ?"
+    },
+    "tfEscPassthroughReboot": {
+        "message": "La carte est passée par l'onglet ESC : elle redémarre maintenant (rien n'est enregistré), puis elle est relue."
+    },
     "tfOfflineSendCut": {
         "message": "Liaison USB coupée pendant l'envoi : rien n'a été enregistré dans la mémoire de la carte. Si la batterie est restée branchée, les changements déjà envoyés restent actifs jusqu'au prochain redémarrage : débranchez la batterie et l'USB avant de voler, puis vérifiez avec diff all. Sauvegarde : $1."
     },
