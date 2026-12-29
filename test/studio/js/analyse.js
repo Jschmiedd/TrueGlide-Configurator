@@ -88,8 +88,8 @@
     var carte = cartes && cfg.carte ? cartes[String(cfg.carte).toUpperCase()] : null;
     var mcu = (carte && carte.mcu) || cfg.mcu || null;
     if (tg && cfg.carte && cartes && !carte) {
-      a('conseil', tr('Carte ' + cfg.carte + ' inconnue de TrueGlide 2026.6 : vérifier qu\'un firmware existe pour elle.',
-        'Board ' + cfg.carte + ' unknown to TrueGlide 2026.6: check that a firmware exists for it.'));
+      a('conseil', tr('Carte ' + cfg.carte + ' inconnue de TrueGlide 2026.12 : vérifier qu\'un firmware existe pour elle.',
+        'Board ' + cfg.carte + ' unknown to TrueGlide 2026.12: check that a firmware exists for it.'));
     }
     if (bidir === 'ON' && proto === 'DSHOT600' && mcu && MCU_LIMITE.some(function (m) { return mcu.indexOf(m.replace('STM32', '')) >= 0; })) {
       a('conseil', tr('DShot600 avec DShot bidirectionnel sur ' + mcu + ' : le firmware le remplace lui-même par DShot300 et limite la ' +
@@ -100,10 +100,10 @@
 
     if (tg && cfg.version) {
       var maj = String(cfg.version).split('.').slice(0, 2).join('.');
-      if (maj !== '2026.6') {
-        a('conseil', tr('Configuration issue de la version ' + cfg.version + ' : après le flash de TrueGlide (base 2026.6.2), ' +
+      if (maj !== '2026.12') {
+        a('conseil', tr('Configuration issue de la version ' + cfg.version + ' : après le flash de TrueGlide (base 2026.12.1), ' +
           'refaire la configuration plutôt que coller tout le diff ; recoller seulement ports, modes, OSD et réglages connus.',
-          'Configuration from version ' + cfg.version + ': after flashing TrueGlide (2026.6.2 base), ' +
+          'Configuration from version ' + cfg.version + ': after flashing TrueGlide (2026.12.1 base), ' +
           'redo the setup rather than pasting the whole diff; only paste back ports, modes, OSD and known settings.'));
       }
     }
@@ -188,7 +188,7 @@
   }
 
   // ---------------------------------------------------------------------------------------------------------------
-  // Conversion d'un diff de Betaflight plus ancien (4.4, 4.5, 2025.12) vers TrueGlide (base 2026.6.2).
+  // Conversion d'un diff de Betaflight plus ancien (4.4, 4.5, 2025.12) vers TrueGlide (base 2026.12.1).
   // Correspondances vérifiées dans le code de chaque version (src/main/cli/settings.c, fc/parameter_names.h, pid.h).
   // ---------------------------------------------------------------------------------------------------------------
   var RENOMMES = {
@@ -265,7 +265,7 @@
         if (b && Number(valeur) > b[1]) { note += tr(' : ', ': ') + valeur + tr(' ramené à ', ' clamped to ') + b[1]; valeur = String(b[1]); }
         if (b && Number(valeur) < b[0]) { note += tr(' : ', ': ') + valeur + tr(' ramené à ', ' clamped to ') + b[0]; valeur = String(b[0]); }
       } else if (!db[nom]) {
-        var raison = tr('n\'existe plus dans TrueGlide 2026.6', 'no longer exists in TrueGlide 2026.6');
+        var raison = tr('n\'existe plus dans TrueGlide 2026.12', 'no longer exists in TrueGlide 2026.12');
         SUPPRIMES.some(function (s) { if (s[0].test(nom)) { raison = tr(s[1], s[2]); return true; } return false; });
         retires.push({ nom: nom, valeur: valeur, raison: raison });
         return;

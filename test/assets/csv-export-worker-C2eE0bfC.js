@@ -1,0 +1,3 @@
+(function(){let e=self;function t(e){return e||``}e.onmessage=function(n){function r(e){return e.map(e=>typeof e==`number`?e:`${o}${t(e)}${o}`).join(a.columnDelimiter)}function i(e){return e.map(e=>typeof e==`number`||e?e:`NaN`).join(a.columnDelimiter)}let a=n.data.opts,o=a.quoteStrings?a.stringDelimiter:``,s=[r(n.data.fieldNames)].concat(n.data.frames.flat().map(e=>i(e))).join(`
+`),c=`${Object.entries(n.data.sysConfig).map(([e,t])=>r([e,t])).join(`
+`)}\n${s}`;e.postMessage(c)}})();

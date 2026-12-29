@@ -77,7 +77,7 @@
   <div class="titre">
   <img class="logo" src="logo_talktruefpv_128.png" alt="Talk True FPV">
   <div class="nom"><h1>TrueGlide Studio</h1>
-  <p>par Talk True FPV · Réglage de départ selon ton drone, analyse de configuration et missions GPS pour le firmware TrueGlide (base Betaflight 2026.6.2).</p></div>
+  <p>par Talk True FPV · Réglage de départ selon ton drone, analyse de configuration et missions GPS pour le firmware TrueGlide (base Betaflight 2026.12.1).</p></div>
   <div class="connexion usb-seul" hidden>
     <button id="connecter" type="button">Connecter</button>
     <span id="etat-usb">Carte non connectée (USB)</span>
@@ -526,7 +526,7 @@
       'alors que « Firmware de la carte » est sur Betaflight : vérifier ce choix (onglet « Réglage du drone »).'], 'alerte') + '</div>';
     if (mig.traduits.length || mig.retires.length || mig.invalides.length || mig.inversionD) {
       conversion += '<div class="carte"><h2>Conversion pour TrueGlide</h2>' +
-        (mig.version ? '<p class="petit">Configuration de Betaflight ' + echap(mig.version) + ' convertie pour TrueGlide (base Betaflight 2026.6.2). ' +
+        (mig.version ? '<p class="petit">Configuration de Betaflight ' + echap(mig.version) + ' convertie pour TrueGlide (base Betaflight 2026.12.1). ' +
           'Après le flash, coller ces commandes à la place de l\'ancien diff.</p>' :
           '<p class="petit">Version inconnue (pas de ligne « # Betaflight / … ») : les réglages D sont gardés tels quels. Coller la sortie complète de « diff all » pour une conversion sûre.</p>') +
         (mig.inversionD ? '<div class="msg conseil">Avant 2025.12, d_roll était le D maximum et d_min_roll le D de base ; depuis, d_roll est le D de base et d_max_roll le maximum. Les valeurs ont été remises dans le bon ordre.</div>' : '') +

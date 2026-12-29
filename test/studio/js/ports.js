@@ -46,9 +46,16 @@
     var c = composant(id); return c ? c.masque : 0;
   }
 
-  // Lignes « serial » et serialrx_provider d'un diff all ou d'un dump.
+  // Betaflight 2026.12 : un port par fonction (set <fonction>_uart = UARTn), sans masque. Masque équivalent de chaque
+  // réglage (src/main/io/serial_feature_map.c, serialApplyFunctionMask) ; le VTX dépend de vtx_type.
+  var REGLAGES_PORT = { rx_uart: 64, gps_uart: 2, msp_1_uart: 1, msp_2_uart: 1, msp_3_uart: 1, esc_sensor_uart: 1024,
+    gimbal_uart: 262144, blackbox_uart: 128, rcdevice_uart: 16384 };
+  var MASQUE_VTX = { SMARTAUDIO: 2048, TRAMP: 8192, MSP: 131072 };
+
+  // Lignes « serial » (firmware jusqu'à 2026.6) ou « set <fonction>_uart » (2026.12), et serialrx_provider, d'un diff
+  // all ou d'un dump.
   function lireSerial(texte) {
-    var ports = {}, fournisseur = null;
+    var ports = {}, fournisseur = null, parReglage = {}, vtxType = null, bauds = {};
     String(texte || '').split(/\r?\n/).forEach(function (l) {
       var m = l.trim().match(/^serial\s+(\S+)\s+(\d+)(?:\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+))?/i);
       if (m) {
@@ -58,6 +65,24 @@
       }
       var p = l.trim().match(/^set\s+serialrx_provider\s*=\s*(\S+)/i);
       if (p) fournisseur = p[1].toUpperCase();
+      var u = l.trim().match(/^set\s+([a-z0-9_]+_uart)\s*=\s*(\S+)/i);
+      if (u) parReglage[u[1].toLowerCase()] = u[2].toUpperCase();
+      var v = l.trim().match(/^set\s+vtx_type\s*=\s*(\S+)/i);
+      if (v) vtxType = v[1].toUpperCase();
+      var b = l.trim().match(/^set\s+(msp_[123]|gps|blackbox)_baud\s*=\s*(\d+)/i);
+      if (b) bauds[b[1].toLowerCase()] = Number(b[2]);
+    });
+    var masques = {};
+    function ajoute(port, masque) { if (port && port !== 'NONE') masques[port] = (masques[port] || 0) | masque; }
+    Object.keys(parReglage).forEach(function (r) {
+      if (REGLAGES_PORT[r]) ajoute(parReglage[r], REGLAGES_PORT[r]);
+      else if (r === 'vtx_uart' && MASQUE_VTX[vtxType]) ajoute(parReglage[r], MASQUE_VTX[vtxType]);
+    });
+    Object.keys(masques).forEach(function (port) {
+      if (ports[port]) return;   // une ligne « serial » explicite reste la référence
+      var msp = ['msp_1', 'msp_2', 'msp_3'].filter(function (k) { return parReglage[k + '_uart'] === port; })[0];
+      ports[port] = { masque: masques[port], bauds: [msp && bauds[msp] || BAUDS_DEFAUT[0], bauds.gps || BAUDS_DEFAUT[1],
+        BAUDS_DEFAUT[2], bauds.blackbox || BAUDS_DEFAUT[3]] };
     });
     return { ports: ports, fournisseurRx: fournisseur };
   }
@@ -243,7 +268,7 @@
     return JSON.stringify({ format: FORMAT, version: 1, date: o.date || new Date().toISOString(), carte: o.carte || '',
       drone: o.drone || {}, ports: o.ports || {}, configuration: o.configuration || '' }, null, 2);
   }
-  // Format du calculateur TALKTRUE FPV XRIG pour Studio (format propre à TrueGlide, séparé de celui de XPro).
+  // Format du calculateur TALKTRUE FPV XRIG pour Studio (format propre à TrueGlide).
   // Une donnée inconnue vaut null : le champ de Studio est alors laissé tel quel.
   var FORMAT_CALCULATEUR = 'talktrue-trueglide-studio';
   var CHAMPS_CALCULATEUR = [
