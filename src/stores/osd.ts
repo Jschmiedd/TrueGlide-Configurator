@@ -542,7 +542,11 @@ export const useOsdStore = defineStore("osd", () => {
 
         await beforePersist?.();
 
-        await MSP.promise(MSPCodes.MSP_EEPROM_WRITE);
+        const persisted = await MSP.promise(MSPCodes.MSP_EEPROM_WRITE);
+        // TrueGlide (audit de 1aec7018) : enregistrement refusé par la carte : rien n'est marqué enregistré
+        if (persisted?.unsupported) {
+            throw new Error("enregistrement refusé par la carte");
+        }
         captureSnapshot(savedSnapshot);
     };
 

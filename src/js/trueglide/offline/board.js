@@ -263,7 +263,30 @@ export class OfflineBoard {
         }
     }
 
+    // TrueGlide (audit de 1aec7018) : une écriture refusée depuis le dernier enregistrement : l'enregistrement de l'onglet
+    // (MSP_EEPROM_WRITE) est refusé aussi, pour que l'onglet ne marque pas comme enregistrées des valeurs refusées
     msp(m) {
+        const { writes, live, eepromWrite } = this.codes;
+        if (m.code === eepromWrite && this.refusedSinceSave) {
+            this.refusedSinceSave = false;
+            return {
+                reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                event: {
+                    refus: "enregistrement refusé : une écriture de cet enregistrement a été refusée (voir plus haut) ; relisez l'onglet.",
+                },
+            };
+        }
+        const out = this.mspInner(m);
+        if (m.code === eepromWrite) {
+            this.refusedSinceSave = false;
+        } else if (writes.has(m.code) && !live.has(m.code) && out.reply?.[2] === 0x21) {
+            // réponse en erreur (« ! ») à une écriture
+            this.refusedSinceSave = true;
+        }
+        return out;
+    }
+
+    mspInner(m) {
         const k = key(m.code, m.payload);
         const { writes, live, eepromWrite, reboot } = this.codes;
         // TrueGlide (audit de e3b6e37d) : un « Enregistrer » d'onglet est une suite d'écritures sans lecture entre elles.
