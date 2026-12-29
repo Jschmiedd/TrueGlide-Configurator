@@ -11,6 +11,7 @@ import { useFlightControllerStore } from "../../../stores/fc";
 import { send, isConnectionClosedError } from "../../../composables/useMspCliSession";
 import {
     RISKY_MSP_NAMES,
+    pidAdvancedMspRisky,
     pidMspRisky,
     backupBeforeWrite,
     compareDiffs,
@@ -33,6 +34,7 @@ import { harvestedProfiles, unknownSettingWrite } from "./profiles.js";
 import { invalidSetValue } from "./board.js";
 import {
     escCoherenceProblems,
+    escLegacyPendingCount,
     escPendingCount,
     escUidOf,
     readEscDrone,
@@ -40,7 +42,7 @@ import {
     touchesEscLinked,
 } from "./esc_link.js";
 import { escPassthroughPending, isEscTabHoldingPort } from "../esc_tab.js";
-import { consumeCleanBoot, isCleanBoot } from "../clean_boot";
+import { consumeCleanBoot, proveCleanBoot } from "../clean_boot";
 import {
     checkTabReread,
     describeTabChanges,
@@ -113,7 +115,7 @@ export async function previewTabChanges() {
 export function escContext() {
     const uid = escUidOf(useFlightControllerStore().config.uid);
     // changements ESC en attente comptés même si leur lecture est « inconnue » (audit D4)
-    return { escDrone: readEscDrone(uid), escPending: escPendingCount(uid) };
+    return { escDrone: readEscDrone(uid), escPending: escPendingCount(uid), escLegacy: escLegacyPendingCount() };
 }
 
 // TrueGlide (29/12/2026, défaut 2) : relecture en attente faite à la connexion : tout en place (relu, rien de perdu,
@@ -158,7 +160,8 @@ export async function checkBeforeSend() {
     }
     // TrueGlide (29/12/2026, audit du lot II, D5) : avant chaque envoi, la carte est redémarrée sans rien enregistrer
     // (mémoire vive = mémoire enregistrée), puis relue ; rien d'écrit depuis
-    if (!isCleanBoot()) {
+    // (preuve : temps de fonctionnement de la carte lu dans « status », audit du 29/12)
+    if (!(await proveCleanBoot((c) => send(c, { timeoutMs: 5000 })))) {
         return { ok: false, reason: "redemarrage" };
     }
     // la carte hors ligne de ce drone (même numéro unique que la carte branchée), parmi celles gardées
@@ -267,8 +270,10 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
         return running;
     });
     const riskyCodes = new Set(RISKY_MSP_NAMES.map((n) => MSPCodes[n]).filter((c) => c !== undefined));
+    // PID absents de la sauvegarde (valeur par défaut) : valeur du « dump all » récolté sur cette carte
+    const dump = rec.cli?.["dump all"] ?? null;
     const risky = [
-        ...riskyChanges(cliCommands, backup.lines, startProfile),
+        ...riskyChanges(cliCommands, backup.lines, startProfile, dump),
         ...writes
             .filter((w) => w.cli === undefined && riskyCodes.has(Number(w.code)))
             .map((w) => {
@@ -276,12 +281,20 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
                 const profile = profileOf[writes.indexOf(w)];
                 return { command: name ?? `MSP ${w.code}`, before: tabWriteBefore(name, backup.lines, profile) };
             }),
-        // PID changés fortement depuis l'onglet PID (audit du 07/11/2026)
-        ...writes.flatMap((w, i) =>
-            w.cli === undefined && Number(w.code) === MSPCodes.MSP_SET_PID
-                ? pidMspRisky([...fromHex(w.payload)], backup.lines, profileOf[i])
-                : [],
-        ),
+        // chaque PID changé depuis l'onglet PID (défaut 10), F et D max compris (audit du 29/12, point 3)
+        ...writes.flatMap((w, i) => {
+            if (w.cli !== undefined) {
+                return [];
+            }
+            const code = Number(w.code);
+            if (code === MSPCodes.MSP_SET_PID) {
+                return pidMspRisky([...fromHex(w.payload)], backup.lines, profileOf[i], dump);
+            }
+            if (code === MSPCodes.MSP_SET_PID_ADVANCED) {
+                return pidAdvancedMspRisky([...fromHex(w.payload)], backup.lines, profileOf[i], dump);
+            }
+            return [];
+        }),
     ];
     if (risky.length && !risksOk) {
         return { ok: false, reason: "risque", risky, file: backup.file, backup };
@@ -391,7 +404,22 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
         // réglages envoyés ne restent pas actifs en mémoire vive (avant : la carte gardait de quoi voler avec)
         const { reinitializeConnection } = await import("../../serial_backend");
         reinitializeConnection();
-        return { ok: false, reason: "save", reply: String(saved.error?.message ?? saved.error), file: backup.file };
+        const reply = String(saved.error?.message ?? saved.error);
+        if (saved.uncertain) {
+            // la carte a peut-être enregistré : changements préparés gardés, relecture à la prochaine connexion
+            rec.enAttenteRelecture = true;
+            rec.dernierEnvoi = {
+                date: new Date().toISOString(),
+                count: writes.length,
+                verified: false,
+                lost: false,
+                file: backup.file,
+            };
+            saveBoard(rec);
+            boardChanged();
+            return { ok: false, reason: "saveIncertain", reply, file: backup.file };
+        }
+        return { ok: false, reason: "save", reply, file: backup.file };
     }
     // TrueGlide (28/12/2026) : relecture qui trouve la configuration perdue ou un réglage différent : les changements
     // préparés sont gardés, pour un nouvel envoi (avant : ils étaient effacés)

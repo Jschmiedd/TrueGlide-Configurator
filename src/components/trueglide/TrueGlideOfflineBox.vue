@@ -285,6 +285,13 @@ async function sendNow() {
         state.version++;
         return;
     }
+    // TrueGlide (audit du 29/12, point 10) : changements ESC préparés d'un drone gardé avant la v45 (carte inconnue)
+    if (esc.escLegacy && !(await askConfirm(msg("tfOfflineEscLegacyConfirm", [esc.escLegacy])))) {
+        state.sending = false;
+        state.sent = msg("tfOfflineSendCancelledBackup", [backup.file]);
+        state.version++;
+        return;
+    }
     if (!(await askConfirm(`${sendQuestion(tabLines)}\n\n${escSummary(esc.escDrone, msg)}`))) {
         state.sending = false;
         state.sent = msg("tfOfflineSendCancelledBackup", [backup.file]);
@@ -319,26 +326,29 @@ async function sendNow() {
     showResult(r);
     // TrueGlide (29/12/2026, défaut 12) : enregistré mais pas relu comme prévu : la sauvegarde de cet envoi peut être
     // remise, question à part
-    if (r.ok && (r.lost || r.mismatches?.length)) {
-        await offerRestore(options.backup);
-    }
+    await proposeRestore(r, options.backup);
 }
 
-async function offerRestore(backup) {
-    const { connectedIdentity, restoreOffer, restoreOnBoard } =
-        await import("@/js/trueglide/offline/restore_backup.js");
-    const offer = restoreOffer(backup, connectedIdentity());
-    if (!offer.ok) {
-        state.sent += ` ${msg("tfOfflineRestoreImpossible", [offer.reason, backup?.file ?? "?"])}`;
+async function proposeRestore(sendResult, backup) {
+    const { offerRestore, restoreOnBoard } = await import("@/js/trueglide/offline/restore_backup.js");
+    const done = await offerRestore(sendResult, backup, {
+        ask: askConfirm,
+        msg,
+        restore: async (b) => {
+            state.sending = true;
+            state.version++;
+            return restoreOnBoard(b);
+        },
+    });
+    if (done.impossible) {
+        state.sent += ` ${msg("tfOfflineRestoreImpossible", [done.impossible, backup?.file ?? "?"])}`;
         state.version++;
         return;
     }
-    if (!(await askConfirm(msg("tfOfflineRestoreAsk", [new Date(backup.date).toLocaleString(), backup.file])))) {
+    if (!done.accepted) {
         return;
     }
-    state.sending = true;
-    state.version++;
-    const r = await restoreOnBoard(backup);
+    const r = done.result;
     state.sending = false;
     if (r.ok) {
         state.sent = msg("tfOfflineRestoreDone", [backup.file]);
@@ -347,8 +357,13 @@ async function offerRestore(backup) {
         state.sent = msg("tfOfflineRestoreRefused", [r.line, r.reply, backup.file]);
     } else if (r.reason === "ecart") {
         state.sent = msg("tfOfflineRestoreMismatch", [r.lignes.length, r.lignes.slice(0, 10).join("\n"), backup.file]);
+    } else if (r.reason === "coupure") {
+        state.sent = msg("tfOfflineRestoreCut", [r.line, r.reply, backup.file]);
     } else if (r.reason === "save") {
-        state.sent = msg("tfOfflineRestoreSaveFailed", [r.error, backup.file]);
+        state.sent = msg(r.uncertain ? "tfOfflineRestoreSaveUncertain" : "tfOfflineRestoreSaveFailed", [
+            r.error,
+            backup.file,
+        ]);
     } else if (r.reason === "nonRelue") {
         state.sent = msg("tfOfflineRestoreUnread", [backup.file]);
     } else {
@@ -380,6 +395,8 @@ function showResult(r) {
         state.sent = msg("tfOfflineSendBadValue", [r.write?.cli ?? `MSP ${r.write?.code}`]);
     } else if (r.reason === "save") {
         state.sent = msg("tfOfflineSendSaveFailed", [r.reply]);
+    } else if (r.reason === "saveIncertain") {
+        state.sent = msg("tfOfflineSendSaveUncertain", [r.reply, r.file]);
     } else if (r.reason === "redemarrage") {
         state.sent = msg("tfOfflineSendRebootFirst");
     } else if (r.reason === "esc") {

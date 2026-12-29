@@ -68,6 +68,13 @@ a enregistrée (rien de laissé par l'onglet ESC, le CLI ou un onglet). On cliqu
 Carte et ESC du même drone : quand l'envoi change un réglage lié aux ESC (sens, 3D, protocole, DShot bidirectionnel,
 mélangeur, câblage ou ordre des sorties moteur), il faut une lecture récente des ESC de ce drone, gardée par l'onglet
 ESC. L'accord est vérifié sur la carte relue, avant `save` ; mélangeur ou firmware d'ESC inconnu : refus.
+Remise de la sauvegarde : après un envoi enregistré qui ne se relit pas comme prévu, la sauvegarde faite juste avant
+l'envoi peut être remise (question à part, « Hélices retirées »). Seulement celle lue sur la carte par cet envoi, sur
+la même carte ; arrêt à la première ligne refusée ; relue et comparée profil par profil après `save`.
+« defaults nosave » n'est envoyé par le mode hors ligne que pour cette remise. Il reste aussi, comme dans Betaflight,
+dans les onglets Sauvegardes (restauration d'un fichier) et Flasher (après un flash) : code d'origine, pas une voie
+hors ligne.
+
 Limite : cette lecture est dans le stockage du navigateur, partagé par tout le site. Elle protège contre les erreurs,
 pas contre une attaque : une fausse lecture écrite par un script du même site passerait ces règles.
 

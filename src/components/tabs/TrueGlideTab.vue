@@ -264,7 +264,10 @@ async function save() {
     // "save" reboots the flight controller; the app reconnects like after a preset. "Saved" only once it succeeded.
     const saved = await saveAndVerify(backup.lines, { commands, file: backup.file });
     if (!saved.ok) {
-        errorText.value = String(saved.error?.message ?? saved.error);
+        // TrueGlide (audit du 29/12, défaut 11) : pas de réponse à « save » : peut-être enregistré
+        errorText.value = saved.uncertain
+            ? i18n.getMessage("tfSaveUncertain", [String(saved.error?.message ?? saved.error)])
+            : String(saved.error?.message ?? saved.error);
         state.value = "error";
         // TrueGlide (28/12/2026) : enregistrement non confirmé : redémarrage sans enregistrer (rien ne reste en mémoire vive)
         await discardAndReconnect();
@@ -338,7 +341,10 @@ async function applyCameraPower() {
     }
     const saved = await saveAndVerify(backup.lines, { commands: [command], file: backup.file });
     if (!saved.ok) {
-        errorText.value = String(saved.error?.message ?? saved.error);
+        // TrueGlide (audit du 29/12, défaut 11) : pas de réponse à « save » : peut-être enregistré
+        errorText.value = saved.uncertain
+            ? i18n.getMessage("tfSaveUncertain", [String(saved.error?.message ?? saved.error)])
+            : String(saved.error?.message ?? saved.error);
         state.value = "error";
         // TrueGlide (28/12/2026) : enregistrement non confirmé : redémarrage sans enregistrer (rien ne reste en mémoire vive)
         await discardAndReconnect();

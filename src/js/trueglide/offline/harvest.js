@@ -73,7 +73,10 @@ export const REQUIRED_READS = [
     "MSP_FILTER_CONFIG",
 ];
 
-/** Lectures indispensables absentes de la récolte (noms), vide si toutes y sont. */
+/**
+ * Lectures indispensables absentes de la récolte (noms), vide si toutes y sont. TrueGlide (audit du 29/12, point 6) :
+ * une lecture refusée par la carte (« non gérée ») ne compte pas comme lue : la récolte s'arrête aussi.
+ */
 export function missingHarvestReads(data, names) {
     return REQUIRED_READS.filter((n) => {
         const code = names[n];
@@ -81,7 +84,7 @@ export function missingHarvestReads(data, names) {
             return false;
         }
         const key = `${code}:`;
-        return !(key in (data?.msp ?? {})) && !(key in (data?.unsupported ?? {}));
+        return !(key in (data?.msp ?? {})) || key in (data?.unsupported ?? {});
     });
 }
 

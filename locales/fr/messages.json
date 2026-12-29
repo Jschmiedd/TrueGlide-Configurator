@@ -10122,10 +10122,25 @@
         "message": "Sauvegarde remise et enregistrée, mais la relecture diffère ($1 lignes) :\n$2\nNe volez pas (sauvegarde : $3)."
     },
     "tfOfflineRestoreSaveFailed": {
-        "message": "Sauvegarde remise, mais « save » n'est pas confirmé : $1. Ne volez pas (sauvegarde : $2)."
+        "message": "Remise : la carte a refusé « save » ($1). Rien de la remise n'est enregistré : la carte redémarre avec ses réglages d'avant la remise. Ne volez pas avant de l'avoir vérifiée (sauvegarde : $2)."
     },
     "tfOfflineRestoreUnread": {
         "message": "Sauvegarde remise et enregistrée, mais pas relue. Ne volez pas avant de l'avoir relue (sauvegarde : $1)."
+    },
+    "tfOfflineSendSaveUncertain": {
+        "message": "Enregistrement incertain ($1) : la carte a peut-être enregistré les changements, ou non. Ne volez pas. Reconnectez la carte pour la relire. Les changements préparés sont gardés (sauvegarde : $2)."
+    },
+    "tfSaveUncertain": {
+        "message": "Enregistrement incertain ($1) : la carte a peut-être enregistré, ou non. Ne volez pas. Reconnectez la carte pour la relire."
+    },
+    "tfOfflineRestoreCut": {
+        "message": "Liaison perdue pendant la remise, à « $1 » ($2). La carte est peut-être aux réglages d'usine en mémoire (rien n'est enregistré). Débranchez la batterie et l'USB avant de la reconnecter, puis vérifiez-la. Ne volez pas avant (sauvegarde : $3)."
+    },
+    "tfOfflineRestoreSaveUncertain": {
+        "message": "Remise : enregistrement incertain ($1). La carte redémarre ; elle a peut-être enregistré la remise, ou non. Ne volez pas : reconnectez-la pour la relire (sauvegarde : $2)."
+    },
+    "tfOfflineEscLegacyConfirm": {
+        "message": "$1 changements d'ESC préparés hors ligne sont dans un drone gardé par un ancien ESC Configurator : sa carte n'est pas connue, ils sont peut-être de ce drone. Les ESC ne sont peut-être pas dans l'état attendu.\n\nEnvoyer quand même les changements de la carte ?"
     },
     "tfOfflineSendRebootFirst": {
         "message": "La carte redémarre d'abord, sans rien enregistrer (sa mémoire est alors celle qu'elle a enregistrée). Quand elle est reconnectée, cliquez de nouveau sur Envoyer."

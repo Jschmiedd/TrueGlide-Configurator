@@ -63,17 +63,16 @@ describe("Carte hors ligne : profils dans l'onglet Réglages de PID", () => {
         expect(rec.writes).toEqual([{ cli: "rateprofile 3" }]);
     });
 
-    it("une écriture sur le profil 2 change le profil 2, pas le profil actif", () => {
+    it("audit du 29/12 (point 9) : une écriture sur le profil 2 est refusée dès la préparation (la carte ne pourrait pas la relire)", () => {
         const rec = recording();
         const b = board(rec);
         ask(b, C.MSP_SELECT_SETTING, [2]);
-        expect(ask(b, C.MSP_SET_PID, [55, 0x50, 0]).error).toBe(false);
-        expect(ask(b, C.MSP_PID).payload).toBe("375000");
+        expect(ask(b, C.MSP_SET_PID, [55, 0x50, 0]).error).toBe(true);
+        expect(ask(b, C.MSP_PID).payload).toBe(PID_P2);
         ask(b, C.MSP_SELECT_SETTING, [0]);
         expect(ask(b, C.MSP_PID).payload).toBe(PID_ACTIVE);
-        expect(rec.writes.map((w) => w.cli ?? w.code)).toEqual(["profile 2", C.MSP_SET_PID, "profile 0"]);
-        // l'envoi : dans l'ordre ; le retour au profil 0 dans l'onglet est gardé, il reste actif ; aucun
-        // MSP_SELECT_SETTING (interdit à l'envoi)
+        // seul le choix des profils est gardé ; jamais MSP_SELECT_SETTING (interdit à l'envoi)
+        expect(rec.writes.map((w) => w.cli ?? w.code)).toEqual(["profile 2", "profile 0"]);
         expect(forbiddenWrite(rec.writes, MSPCodes)).toBeFalsy();
         expect(finalProfiles(rec.writes)).toEqual({ profile: 0 });
     });
@@ -140,10 +139,9 @@ describe("Audit 3989d1b : PID forts par profil, filtres communs à tous les prof
         expect(pidMspRisky(pid(45), backup, 0)).toEqual([]);
     });
 
-    it("filtre gyro changé sur le profil 2 : vu aussi sur le profil actif ; le filtre D-term reste propre au profil", () => {
+    it("audit du 29/12 (point 9) : filtres écrits sur le profil 2 : refusés dès la préparation, rien n'est changé", () => {
         const rec = recording();
         const k = key(C.MSP_FILTER_CONFIG, "");
-        // octet 0 : filtre gyro (commun) ; octets 1-2 : filtre D-term (profil)
         rec.msp[k] = `64` + `9600${"00".repeat(46)}`;
         rec.profils.pid[2][k] = `64` + `c800${"00".repeat(46)}`;
         const b = board(rec);
@@ -155,19 +153,11 @@ describe("Audit 3989d1b : PID forts par profil, filtres communs à tous les prof
                 C.MSP_SET_FILTER_CONFIG,
                 written.match(/../g).map((x) => parseInt(x, 16)),
             ).error,
-        ).toBe(false);
-        expect(ask(b, C.MSP_FILTER_CONFIG).payload.slice(0, 6)).toBe("78c800");
+        ).toBe(true);
+        expect(ask(b, C.MSP_FILTER_CONFIG).payload.slice(0, 6)).toBe("64c800");
         ask(b, C.MSP_SELECT_SETTING, [0]);
-        // gyro 0x78 partout, D-term du profil actif inchangé (0x96)
-        expect(ask(b, C.MSP_FILTER_CONFIG).payload.slice(0, 6)).toBe("789600");
-        // puis une écriture des filtres sur le profil actif ne remet pas l'ancien gyro dans le profil 2
-        ask(
-            b,
-            C.MSP_SET_FILTER_CONFIG,
-            (`82` + `9600${"00".repeat(46)}`).match(/../g).map((x) => parseInt(x, 16)),
-        );
-        ask(b, C.MSP_SELECT_SETTING, [2]);
-        expect(ask(b, C.MSP_FILTER_CONFIG).payload.slice(0, 6)).toBe("82c800");
+        expect(ask(b, C.MSP_FILTER_CONFIG).payload.slice(0, 6)).toBe("649600");
+        expect(rec.writes.some((w) => w.code === C.MSP_SET_FILTER_CONFIG)).toBe(false);
         expect(typeof shareCommonBytes).toBe("function");
     });
 });

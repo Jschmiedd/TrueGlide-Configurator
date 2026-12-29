@@ -38,6 +38,35 @@ export function compareDiffs(before, after) {
     return { missing: [...a].filter((l) => !b.has(l)), added: [...b].filter((l) => !a.has(l)) };
 }
 
+// TrueGlide (audit du 29/12, point 4) : comparaison profil par profil. Chaque réglage est rangé sous la section où il
+// est écrit (profile N, rateprofile N…) ; les profils choisis à la fin (« restore original profile selection ») sont
+// comparés aussi. « set p_roll = 50 » du profil 1 au lieu du profil 0 est un écart.
+const SECTION = /^(profile|rateprofile|battery_profile|osd_profile)\s+(\d+)$/i;
+function sectionKeys(lines) {
+    const keys = new Set();
+    const selected = {};
+    let section = "master";
+    for (const l of settingLines(lines)) {
+        const h = l.match(SECTION);
+        if (h) {
+            section = `${h[1].toLowerCase()} ${Number(h[2])}`;
+            selected[h[1].toLowerCase()] = Number(h[2]);
+            continue;
+        }
+        keys.add(`${section} | ${l}`);
+    }
+    for (const [kind, n] of Object.entries(selected)) {
+        keys.add(`choisi | ${kind} ${n}`);
+    }
+    return keys;
+}
+
+export function compareDiffsByProfile(before, after) {
+    const a = sectionKeys(before);
+    const b = sectionKeys(after);
+    return { missing: [...a].filter((k) => !b.has(k)), added: [...b].filter((k) => !a.has(k)) };
+}
+
 // Configuration perdue après l'enregistrement : la lecture n'est pas utilisable, ou les réglages de la sauvegarde que
 // l'envoi ne change pas ont disparu (carte revenue aux réglages d'usine). TrueGlide (29/12/2026, défaut 4) : plus de
 // seuil de 10 lignes : une seule ligne non touchée par l'envoi suffit à juger ; la plupart disparues = perdue.
@@ -83,6 +112,14 @@ function download(name, lines) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+// TrueGlide (audit du 29/12, défaut 12 b) : sauvegardes lues sur la carte par backupBeforeWrite, en mémoire du logiciel.
+// Seules celles-ci peuvent être remises (étalonnages compris) : jamais une copie du navigateur, un fichier carte ou des
+// écritures hors ligne.
+const readFromBoard = new WeakSet();
+export function isBoardBackup(backup) {
+    return Boolean(backup) && typeof backup === "object" && readFromBoard.has(backup);
+}
+
 // « diff all » de la carte branchée, enregistré sur l'ordinateur. { ok, lines, file } ou { ok: false, reason }.
 export async function backupBeforeWrite(label) {
     if (!isMspCliSupported()) {
@@ -106,13 +143,15 @@ export async function backupBeforeWrite(label) {
     keepBackup(file, lines);
     download(file, lines);
     // date et carte de la sauvegarde : pour la remettre sur la même carte seulement (défaut 12), en mémoire du logiciel
-    return {
+    const backup = {
         ok: true,
         lines,
         file,
         date: date.toISOString(),
         identity: boardIdentity(useFlightControllerStore().config ?? {}),
     };
+    readFromBoard.add(backup);
+    return backup;
 }
 
 // Sauvegardes avant envoi gardées dans le navigateur (les 10 dernières), téléchargeables depuis le Tableau de bord.
@@ -221,12 +260,22 @@ export function activePidProfile(before) {
     }
     return active;
 }
-// valeur d'avant d'un PID : la ligne de la sauvegarde (dans le profil donné), sinon la valeur par défaut du firmware
-function pidBefore(name, before, profile = null) {
-    const lines = profileSectionLines(before, profile);
-    const line = lines.find((l) => new RegExp(`^set\\s+${name}\\s*=`, "i").test(l)) ?? null;
+// valeur d'avant d'un PID : la ligne de la sauvegarde (dans le profil donné) ; absente (valeur par défaut), la valeur
+// du « dump all » récolté sur cette carte (audit du 29/12, point 3) ; sinon la valeur par défaut écrite ici
+function pidBefore(name, before, profile = null, dump = null) {
+    const find = (lines) => lines.find((l) => new RegExp(`^set\\s+${name}\\s*=`, "i").test(l)) ?? null;
+    const line = find(profileSectionLines(before, profile));
     if (line) {
         return { line, value: Number(line.split("=")[1]) };
+    }
+    if (Array.isArray(dump) && dump.length) {
+        const fromDump = find(profileSectionLines(settingLines(dump), profile));
+        if (fromDump) {
+            return {
+                line: `${fromDump} (valeur par défaut, lue sur la carte)`,
+                value: Number(fromDump.split("=")[1]),
+            };
+        }
     }
     const def = PID_DEFAULTS[name];
     return def === undefined
@@ -240,7 +289,7 @@ export function pidChanged(before, after) {
 
 // MSP_SET_PID (onglet PID, carte hors ligne) : 3 octets P, I, D par axe (roulis, tangage, lacet). Comparé aux
 // « set p_/i_/d_<axe> » de la sauvegarde ; même règle que les commandes CLI.
-export function pidMspRisky(bytes, backupLines, profile = null) {
+export function pidMspRisky(bytes, backupLines, profile = null, dump = null) {
     const before = settingLines(backupLines);
     const inProfile = Number.isInteger(profile) ? profile : activePidProfile(before);
     const axes = ["roll", "pitch", "yaw"];
@@ -253,7 +302,7 @@ export function pidMspRisky(bytes, backupLines, profile = null) {
                 return;
             }
             const name = `${t}_${axis}`;
-            const b = pidBefore(name, before, inProfile);
+            const b = pidBefore(name, before, inProfile, dump);
             if (pidChanged(b.value, value)) {
                 out.push({ command: `set ${name} = ${value} (onglet PID)`, before: b.line });
             }
@@ -262,7 +311,37 @@ export function pidMspRisky(bytes, backupLines, profile = null) {
     return out;
 }
 
-export function riskyChanges(commands, backupLines, startProfile = null) {
+// MSP_SET_PID_ADVANCED (onglet PID) : feedforward (F) et D max de chaque axe, PID par PID (audit du 29/12, point 3).
+// Place des octets : src/js/msp/MSPHelper.ts (MSP_SET_PID_ADVANCED) : F roulis, tangage, lacet sur 2 octets aux
+// octets 32, 34, 36 ; D max aux octets 39, 40, 41.
+export function pidAdvancedMspRisky(bytes, backupLines, profile = null, dump = null) {
+    const before = settingLines(backupLines);
+    const inProfile = Number.isInteger(profile) ? profile : activePidProfile(before);
+    const u16 = (i) =>
+        Number.isFinite(bytes?.[i]) && Number.isFinite(bytes?.[i + 1]) ? bytes[i] | (bytes[i + 1] << 8) : NaN;
+    const u8 = (i) => (Number.isFinite(bytes?.[i]) ? bytes[i] : NaN);
+    const values = {
+        f_roll: u16(32),
+        f_pitch: u16(34),
+        f_yaw: u16(36),
+        d_max_roll: u8(39),
+        d_max_pitch: u8(40),
+        d_max_yaw: u8(41),
+    };
+    const out = [];
+    for (const [name, value] of Object.entries(values)) {
+        if (!Number.isFinite(value)) {
+            continue;
+        }
+        const b = pidBefore(name, before, inProfile, dump);
+        if (pidChanged(b.value, value)) {
+            out.push({ command: `set ${name} = ${value} (onglet PID)`, before: b.line });
+        }
+    }
+    return out;
+}
+
+export function riskyChanges(commands, backupLines, startProfile = null, dump = null) {
     const before = settingLines(backupLines);
     const out = [];
     // profil PID où vont les « set » suivants : celui de départ (actif), puis chaque « profile N » de la liste
@@ -278,7 +357,7 @@ export function riskyChanges(commands, backupLines, startProfile = null) {
         const set = c.match(/^set\s+(\w+)\s*=/i);
         const pid = c.match(PID_SET);
         if (pid) {
-            const b = pidBefore(pid[1].toLowerCase(), before, profile);
+            const b = pidBefore(pid[1].toLowerCase(), before, profile, dump);
             previous = b.line;
             if (!pidChanged(b.value, Number(pid[2]))) {
                 continue;
@@ -438,8 +517,20 @@ export async function saveAndVerify(
     // carte enregistrée : la relecture se fera à sa prochaine connexion si le logiciel ne la reconnecte pas tout seul
     const uid = boardIdentity(useFlightControllerStore().config ?? {}).uid;
     const saved = await saveAndReconnect();
+    // TrueGlide (audit du 29/12, défaut 11) : « save » refusé par la carte (mot d'erreur) : rien n'est enregistré.
+    // Pas de réponse à temps, ou liaison qui ne se coupe pas : la carte a PEUT-ÊTRE enregistré : incertain, relecture
+    // gardée en attente pour la prochaine connexion
+    const uncertain = (error) => {
+        if (pending) {
+            savePendingVerification({ uid, commands, backupLines, file, tabExpected, touched });
+        }
+        return { ok: false, reason: "save", uncertain: true, error };
+    };
     if (!saved.ok) {
-        return { ok: false, reason: "save", error: saved.error };
+        const text = String(saved.error?.message ?? saved.error ?? "");
+        return /###ERROR/i.test(text)
+            ? { ok: false, reason: "save", uncertain: false, error: saved.error }
+            : uncertain(saved.error);
     }
     const state = () => getConnectionState().state;
     // la carte redémarre : d'abord la déconnexion, puis la reconnexion
@@ -447,11 +538,9 @@ export async function saveAndVerify(
     // TrueGlide (audit du 07/11/2026, mineur) : liaison jamais coupée = la carte n'a pas redémarré, l'enregistrement
     // n'est pas confirmé (les changements peuvent n'être qu'en mémoire vive) : on le dit au lieu de relire
     if (!restarted) {
-        return {
-            ok: false,
-            reason: "save",
-            error: "la carte n'a pas redémarré après « save » : enregistrement non confirmé, débrancher puis rebrancher et vérifier",
-        };
+        return uncertain(
+            "la carte n'a pas redémarré après « save » : enregistrement non confirmé, débrancher puis rebrancher et vérifier",
+        );
     }
     // reconnexion, ou abandon de la reconnexion (logiciel revenu au repos pendant plusieurs secondes)
     let idleSince = null;
@@ -541,7 +630,7 @@ export const TAB_WRITE_SETTINGS = {
         /^set\s+(motor_pwm_protocol|motor_pwm_rate|motor_pwm_inversion|pid_process_denom|dshot_idle_value|motor_idle|dshot_bidir|use_unsynced_pwm|gyro_to_use|debug_mode)\s*=/i,
     MSP_SET_SENSOR_ALIGNMENT: /^set\s+(gyro_\w*align\w*|acc_align\w*|align_mag|mag_align_\w+)\s*=/i,
     MSP_SET_PID_ADVANCED:
-        /^set\s+(feedforward_\w+|iterm_\w+|anti_gravity_\w+|d_max_\w+|throttle_boost\w*|acro_trainer_\w+|angle_limit|horizon_\w+|tpa_\w+|vbat_sag_compensation|thrust_linear|motor_output_limit|auto_profile_cell_count|dyn_idle_\w+|launch_\w+|pidsum_limit\w*|yaw_lowpass_hz)\s*=/i,
+        /^set\s+(f_(?:roll|pitch|yaw)|feedforward_\w+|iterm_\w+|anti_gravity_\w+|d_max_\w+|throttle_boost\w*|acro_trainer_\w+|angle_limit|horizon_\w+|tpa_\w+|vbat_sag_compensation|thrust_linear|motor_output_limit|auto_profile_cell_count|dyn_idle_\w+|launch_\w+|pidsum_limit\w*|yaw_lowpass_hz)\s*=/i,
     MSP_SET_SIMPLIFIED_TUNING: /^set\s+simplified_\w+\s*=/i,
     MSP_SET_ACC_TRIM: /^set\s+acc_trim_\w+\s*=/i,
     MSP_SET_CF_SERIAL_CONFIG: /^serial\s|^set\s+\w+_uart\s*=/i,
@@ -701,24 +790,33 @@ export async function runPendingVerification(
     if (!isUsableDiff(after)) {
         return { verified: false, lost: false, file: p.file };
     }
-    dropPending(uid, store);
+    // TrueGlide (audit du 29/12, point 8) : la relecture en attente n'est effacée qu'après une relecture complète
+    // (avant : effacée d'abord ; un contrôle interrompu ou incomplet ne laissait plus aucune relecture prévue)
     const lost = looksLost(p.backupLines, after, p.commands, p.touched);
-    let check = lost
-        ? { checked: 0, mismatches: [], unchecked: 0, profiles: 0, replaced: 0 }
-        : await verifySent(p.commands, after, (c) => sendFn(c), await profileDump(p.commands, (c) => sendFn(c)));
-    // écritures d'onglet : relues par MSP, comparées octet par octet
-    const tabExpected = p.tabExpected ?? {};
-    if (!lost && Object.keys(tabExpected).length) {
-        const { checkTabReread, mspReader } = await import("./offline/tab_reread.js");
-        const MSPCodes = (await import("../msp/MSPCodes")).default;
-        const MSP = readFn ? null : (await import("../msp")).default;
-        const t = await checkTabReread(tabExpected, MSPCodes, readFn ?? mspReader(MSP));
-        check = {
-            ...check,
-            checked: check.checked + t.checked,
-            mismatches: [...check.mismatches, ...t.mismatches],
-            unchecked: check.unchecked + t.unchecked,
-        };
+    let check;
+    try {
+        check = lost
+            ? { checked: 0, mismatches: [], unchecked: 0, profiles: 0, replaced: 0 }
+            : await verifySent(p.commands, after, (c) => sendFn(c), await profileDump(p.commands, (c) => sendFn(c)));
+        // écritures d'onglet : relues par MSP, comparées octet par octet
+        const tabExpected = p.tabExpected ?? {};
+        if (!lost && Object.keys(tabExpected).length) {
+            const { checkTabReread, mspReader } = await import("./offline/tab_reread.js");
+            const MSPCodes = (await import("../msp/MSPCodes")).default;
+            const MSP = readFn ? null : (await import("../msp")).default;
+            const t = await checkTabReread(tabExpected, MSPCodes, readFn ?? mspReader(MSP));
+            check = {
+                ...check,
+                checked: check.checked + t.checked,
+                mismatches: [...check.mismatches, ...t.mismatches],
+                unchecked: check.unchecked + t.unchecked,
+            };
+        }
+    } catch {
+        return { verified: false, lost: false, file: p.file };
+    }
+    if (lost || check.unchecked === 0) {
+        dropPending(uid, store);
     }
     return { verified: true, lost, ...check, file: p.file };
 }

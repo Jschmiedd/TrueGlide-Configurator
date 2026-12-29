@@ -509,7 +509,12 @@ async function appliquer(commandes, sansManquants = false) {
     occupe.value = false;
     const enregistre = await saveAndVerify(sauvegarde.lines, { commands: commandes, file: sauvegarde.file });
     if (!enregistre.ok) {
-        gui_log(`${i18n.getMessage("tftuneApplyError")} ${String(enregistre.error?.message ?? enregistre.error)}`);
+        // TrueGlide (audit du 29/12, défaut 11) : pas de réponse à « save » : peut-être enregistré
+        gui_log(
+            enregistre.uncertain
+                ? i18n.getMessage("tfSaveUncertain", [String(enregistre.error?.message ?? enregistre.error)])
+                : `${i18n.getMessage("tftuneApplyError")} ${String(enregistre.error?.message ?? enregistre.error)}`,
+        );
         // TrueGlide (28/12/2026) : enregistrement non confirmé : redémarrage sans enregistrer (rien ne reste en mémoire vive)
         await discardAndReconnect();
         return;

@@ -63,6 +63,21 @@ export function escPendingCount(uid, storage = globalThis.localStorage) {
 }
 
 /**
+ * Changements ESC préparés dans des drones gardés avant la v45 (sans fcUid) : on ne sait pas de quelle carte ils sont,
+ * ils comptent comme « inconnus » (audit du 29/12, point 10). 0 si aucun ou illisible.
+ */
+export function escLegacyPendingCount(storage = globalThis.localStorage) {
+    try {
+        const drones = JSON.parse(storage?.getItem(ESC_KEY) ?? "null");
+        return Array.isArray(drones)
+            ? drones.filter((d) => d && typeof d.fcUid !== "string").reduce((n, d) => n + escPreparedCount(d), 0)
+            : 0;
+    } catch {
+        return 0;
+    }
+}
+
+/**
  * Dernière lecture des ESC du drone de cette carte (numéro unique), ou null (pas de lecture, illisible, trop vieille,
  * ou ESC flashés ou écrits depuis : « inconnus »). { date, escs: [{ index, firmwareName, settings }], prepared }
  */

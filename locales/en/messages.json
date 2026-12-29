@@ -10153,10 +10153,25 @@
         "message": "Backup put back and saved, but the reading differs ($1 lines):\n$2\nDo not fly (backup: $3)."
     },
     "tfOfflineRestoreSaveFailed": {
-        "message": "Backup put back, but « save » is not confirmed: $1. Do not fly (backup: $2)."
+        "message": "Restore: the board refused « save » ($1). Nothing of the restore is saved: the board restarts with its settings from before the restore. Do not fly before checking it (backup: $2)."
     },
     "tfOfflineRestoreUnread": {
         "message": "Backup put back and saved, but not read back. Do not fly before reading it back (backup: $1)."
+    },
+    "tfOfflineSendSaveUncertain": {
+        "message": "Save uncertain ($1): the board may have saved the changes, or not. Do not fly. Connect the board again to read it back. The prepared changes are kept (backup: $2)."
+    },
+    "tfSaveUncertain": {
+        "message": "Save uncertain ($1): the board may have saved, or not. Do not fly. Connect the board again to read it back."
+    },
+    "tfOfflineRestoreCut": {
+        "message": "Link lost during the restore, at « $1 » ($2). The board may be at its factory settings in memory (nothing is saved). Unplug the battery and the USB before connecting it again, then check it. Do not fly before (backup: $3)."
+    },
+    "tfOfflineRestoreSaveUncertain": {
+        "message": "Restore: save uncertain ($1). The board restarts; it may have saved the restore, or not. Do not fly: connect it again to read it back (backup: $2)."
+    },
+    "tfOfflineEscLegacyConfirm": {
+        "message": "$1 ESC changes prepared offline belong to a drone kept by an older ESC Configurator: its board is not known, they may belong to this drone. The ESCs may not be in the expected state.\n\nSend the board changes anyway?"
     },
     "tfOfflineSendRebootFirst": {
         "message": "The board restarts first, without saving anything (its memory is then what it has saved). When it is connected again, click Send again."

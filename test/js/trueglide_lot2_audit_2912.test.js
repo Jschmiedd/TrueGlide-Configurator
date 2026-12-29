@@ -237,6 +237,53 @@ describe("D5 : la carte redémarre sans enregistrer avant chaque envoi", () => {
         }
     });
 
+    it("audit du 29/12 (1) : redémarrage pas prouvé, trop tard ou après une 2e coupure : pas propre", async () => {
+        const status = (s) => async () => [`System Uptime: ${s} seconds, Current Time: 2026-12-29T10:00:00.000+00:00`];
+        vi.useFakeTimers();
+        try {
+            vi.setSystemTime(new Date("2026-12-29T10:00:00Z"));
+            // la demande n'a rien fait (carte sur batterie, UART, BLE) : elle tourne depuis une heure
+            clean.requestCleanReboot(() => {});
+            vi.advanceTimersByTime(5000);
+            clean.connectionOpened();
+            expect(await clean.proveCleanBoot(status(3600))).toBe(false);
+            // vraiment redémarrée : 3 s de fonctionnement, 5 s après la demande
+            clean.requestCleanReboot(() => {});
+            clean.connectionClosed();
+            vi.advanceTimersByTime(5000);
+            clean.connectionOpened();
+            expect(await clean.proveCleanBoot(status(3))).toBe(true);
+            // « status » illisible ou refusé : pas propre
+            expect(await clean.proveCleanBoot(async () => ["###ERROR IN status###"])).toBe(false);
+            expect(
+                await clean.proveCleanBoot(async () => {
+                    throw new Error("coupure");
+                }),
+            ).toBe(false);
+            // reconnectée plus de 60 s après la demande (réglages changés ailleurs entre-temps ?) : pas propre
+            clean.requestCleanReboot(() => {});
+            clean.connectionClosed();
+            vi.advanceTimersByTime(61000);
+            clean.connectionOpened();
+            expect(clean.isCleanBoot()).toBe(false);
+            expect(await clean.proveCleanBoot(status(1))).toBe(false);
+            // 2 coupures après la demande : la connexion ne suit plus le redémarrage
+            clean.requestCleanReboot(() => {});
+            clean.connectionClosed();
+            clean.connectionOpened();
+            clean.connectionClosed();
+            clean.connectionOpened();
+            expect(clean.isCleanBoot()).toBe(false);
+            clean.requestCleanReboot(() => {});
+            clean.connectionClosed();
+            clean.connectionClosed();
+            clean.connectionOpened();
+            expect(clean.isCleanBoot()).toBe(false);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it("MSP : une écriture vraiment envoyée par la liaison compte", async () => {
         const MSP = (await import("../../src/js/msp")).default;
         const { serial } = await import("../../src/js/serial");

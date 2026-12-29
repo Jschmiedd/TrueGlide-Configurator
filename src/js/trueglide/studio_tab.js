@@ -138,7 +138,8 @@ const CONFIRMED_BY_REPLY = new Set([
     "profile",
     "rateprofile",
     "battery_profile",
-    "osd_profile",
+    // « osd_profile » retiré (audit du 29/12, point 7) : sa réponse n'est pas contrôlée par echoRefused ; sans contrôle
+    // connu, il est refusé (listingRefused)
     "feature",
     "aux",
     "map",

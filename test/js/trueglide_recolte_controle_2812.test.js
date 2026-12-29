@@ -21,11 +21,14 @@ vi.mock("../../src/composables/useMspCliSession", () => ({
     MIN_FC_VERSION_FOR_MSP_CLI: "4.5.4",
 }));
 const recorder = vi.hoisted(() => ({ data: { msp: {}, unsupported: {}, cli: {} } }));
-vi.mock("../../src/js/serial", () => ({ serial: { recorder } }));
+const rawSend = vi.hoisted(() => vi.fn());
+vi.mock("../../src/js/serial", () => ({ serial: { recorder, send: rawSend } }));
 vi.mock("../../src/js/msp", async () => {
     return {
         default: {
             promise: vi.fn(async () => ({})),
+            send_message: vi.fn(),
+            send_cli_command: vi.fn(),
         },
     };
 });
@@ -106,12 +109,22 @@ describe("récolte contrôlée", () => {
         const MSP = (await import("../../src/js/msp")).default;
         vi.mocked(send).mockClear();
         vi.mocked(MSP.promise).mockClear();
+        vi.mocked(MSP.send_message).mockClear();
+        vi.mocked(MSP.send_cli_command).mockClear();
+        rawSend.mockClear();
         const { result, error } = await run();
         expect(error).toBe("");
         expect(addBoard).toHaveBeenCalledTimes(1);
         const codes = vi.mocked(MSP.promise).mock.calls.map((c) => c[0]);
         expect(codes).not.toContain(MSPCodes.default.MSP_SELECT_SETTING);
         expect(codes).not.toContain(MSPCodes.default.MSP_COPY_PROFILE);
+        // toutes les voies (audit du 29/12) : MSP.promise, MSP.send_message, CLI par MSP, liaison brute
+        const sent = vi.mocked(MSP.send_message).mock.calls.map((c) => c[0]);
+        expect(sent).not.toContain(MSPCodes.default.MSP_SELECT_SETTING);
+        expect(sent).not.toContain(MSPCodes.default.MSP_COPY_PROFILE);
+        const mspCli = vi.mocked(MSP.send_cli_command).mock.calls.map((c) => String(c[0]).trim());
+        expect(mspCli.filter((c) => /^(profile|rateprofile|battery_profile)\b/i.test(c))).toEqual([]);
+        expect(rawSend).not.toHaveBeenCalled();
         const commands = vi.mocked(send).mock.calls.map((c) => String(c[0]).trim());
         expect(commands.filter((c) => /^(profile|rateprofile|battery_profile)\b/i.test(c))).toEqual([]);
         // les réglages de tous les profils sont dans le « dump all » gardé ; pas de réponses d'autres profils
@@ -137,9 +150,10 @@ describe("récolte contrôlée", () => {
         expect(result).toBeNull();
         expect(error).toMatch(/MSP_FAILSAFE_CONFIG/);
         expect(addBoard).not.toHaveBeenCalled();
-        // refusée par la carte (fonction absente) : acceptée
+        // audit du 29/12 (point 6) : refusée par la carte (« non gérée ») : manquante aussi, récolte arrêtée
         recorder.data.unsupported[`${MSPCodes.default.MSP_FAILSAFE_CONFIG}:`] = true;
-        const ok = await run();
-        expect(ok.error).toBe("");
+        const refused = await run();
+        expect(refused.result).toBeNull();
+        expect(refused.error).toMatch(/MSP_FAILSAFE_CONFIG/);
     });
 });

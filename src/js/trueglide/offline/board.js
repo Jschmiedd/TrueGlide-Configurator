@@ -18,6 +18,22 @@ import {
     setOutsideActive,
 } from "./profiles.js";
 import { applyToViewedProfile, profileResponse, selectProfile, shareCommonBytes } from "./profile_harvest.js";
+import { planTabWrites } from "./tab_reread.js";
+
+// TrueGlide (audit du 29/12, point 9) : une écriture d'onglet qui lit un profil ne peut pas être relue par la carte si
+// l'envoi change aussi de profil (tab_reread.js, planTabWrites). Refusée dès la préparation (avant : à l'envoi), avec la
+// raison : avec ces écritures, une écriture d'onglet de profil non relisible ; null si tout reste relisible.
+export const PROFILE_TAB_REFUSAL =
+    "écriture d'onglet d'un profil (PID, rates, filtres, batterie) et changement de profil dans le même envoi : la carte ne pourrait pas la relire. Envoyez d'abord l'un, puis l'autre.";
+function profileTabBlocked(writes, names, msp) {
+    if (!names) {
+        return false;
+    }
+    const switched = writes.some((w) =>
+        /^(profile|rateprofile|battery_profile)\s+\d+$/i.test(String(w.cli ?? "").trim()),
+    );
+    return switched && planTabWrites(writes, names, msp).some((p) => p.keys.length > 0 && !p.checkable);
+}
 
 export const FORMAT = "trueglide-carte";
 export const VERSION = 1;
@@ -195,6 +211,12 @@ export class OfflineBoard {
         // changement de profil dans l'onglet « Réglages de PID » : gardé pour l'envoi comme « profile N »
         if (m.code === this.codes.names?.MSP_SELECT_SETTING) {
             const sel = selectProfile(this.rec, m.payload?.[0] ?? 0);
+            if (sel.ok && profileTabBlocked([...this.rec.writes, { cli: sel.cli }], this.codes.names, this.rec.msp)) {
+                return {
+                    reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                    event: { refus: PROFILE_TAB_REFUSAL },
+                };
+            }
             if (sel.ok) {
                 this.rec.writes.push({ cli: sel.cli });
                 return { reply: encodeResponse(m.version, m.code) };
@@ -231,7 +253,14 @@ export class OfflineBoard {
             return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
         }
         if (writes.has(m.code) && !live.has(m.code)) {
-            this.rec.writes.push({ code: m.code, payload: hex(m.payload) });
+            const write = { code: m.code, payload: hex(m.payload) };
+            if (profileTabBlocked([...this.rec.writes, write], this.codes.names, this.rec.msp)) {
+                return {
+                    reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                    event: { refus: PROFILE_TAB_REFUSAL },
+                };
+            }
+            this.rec.writes.push(write);
             // la lecture correspondante rend la nouvelle valeur ; sinon, elle est notée (affichage pas à jour)
             const names = this.codes.names;
             const onProfile = names
@@ -294,6 +323,10 @@ export class OfflineBoard {
         // changement de profil : gardé pour l'envoi, les « set » suivants vont dans ce profil
         const sw = profileSwitch(this.rec, c);
         if (sw) {
+            const kept = { cli: c.toLowerCase().replace(/\s+/g, " ") };
+            if (sw.ok && profileTabBlocked([...this.rec.writes, kept], this.codes.names, this.rec.msp)) {
+                return [`# ${c} : refusé hors ligne : ${PROFILE_TAB_REFUSAL}`];
+            }
             if (sw.ok) {
                 this.rec.writes.push({ cli: c.toLowerCase().replace(/\s+/g, " ") });
             }
@@ -326,6 +359,11 @@ export class OfflineBoard {
         const read = c.match(/^set\s+(\w+)$/i);
         if (read) {
             return this.cli(`get ${read[1]}`);
+        }
+        // TrueGlide (audit du 29/12, point 3) : « simplified_tuning apply » recalcule des PID que l'envoi ne pourrait pas
+        // montrer un par un dans la question des risques : refusé hors ligne
+        if (/^simplified_tuning\b/i.test(c)) {
+            return [`# ${c} : refusée hors ligne (changez les PID un par un, ou les curseurs de l'onglet PID)`];
         }
         // seulement des réglages : jamais une commande qui agit tout de suite sur la carte (moteurs, passerelle…)
         if (!isSettingCommand(c)) {

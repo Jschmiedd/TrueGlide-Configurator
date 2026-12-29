@@ -1549,6 +1549,8 @@ describe("serial_backend : redémarrage avant un envoi hors ligne (audit D5)", (
         await answerUntilOpen();
         expect(useConnectionStore().connectionValid).toBe(true);
         expect(clean.isCleanBoot()).toBe(true);
+        // le redémarrage demandé n'a rien fait ici : la carte le dit (temps de fonctionnement long), pas propre
+        expect(await clean.proveCleanBoot(async () => ["System Uptime: 3600 seconds"])).toBe(false);
         disconnect();
     });
 

@@ -20,6 +20,7 @@ import {
 import { listBoards, loadBoard, saveBoard } from "../trueglide/offline/store.js";
 import { boardChanged, offlineState } from "../trueglide/offline/harvest_state.js";
 import MSPCodes from "../msp/MSPCodes";
+import { gui_log } from "../gui_log";
 
 export const OFFLINE_PATH = "offline";
 
@@ -183,6 +184,12 @@ class OfflineBoardSerial extends EventTarget {
             for (const reply of replies) {
                 this.bytesReceived += reply.byteLength;
                 this.dispatchEvent(new CustomEvent("receive", { detail: reply }));
+            }
+            // TrueGlide (audit du 29/12, point 9) : écriture refusée dès la préparation : la raison est dite
+            for (const e of events) {
+                if (e && typeof e === "object" && e.refus) {
+                    gui_log(`Carte hors ligne : ${e.refus}`);
+                }
             }
             if (events.includes("reboot")) {
                 // une vraie carte redémarre : le port se ferme

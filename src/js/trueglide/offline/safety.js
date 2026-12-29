@@ -33,7 +33,8 @@ export function forbiddenWrite(writes, MSPCodes) {
     const allowed = allowedWriteCodes(MSPCodes);
     for (const w of writes ?? []) {
         if (w?.cli !== undefined) {
-            if (!isSettingCommand(w.cli)) {
+            // « simplified_tuning » : refusé hors ligne (audit du 29/12, point 3), même dans un fichier carte
+            if (!isSettingCommand(w.cli) || /^\s*simplified_tuning\b/i.test(w.cli)) {
                 return w;
             }
         } else if (

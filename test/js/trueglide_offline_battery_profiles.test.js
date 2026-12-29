@@ -126,22 +126,15 @@ describe("Carte hors ligne : profils batterie", () => {
         expect(rec.writes).toEqual([{ cli: "battery_profile 2" }]);
     });
 
-    it("une écriture sur le profil batterie 2 ne change pas le profil actif ; les sources de mesure sont communes", () => {
+    it("audit du 29/12 (point 9) : écriture sur le profil batterie 2 refusée dès la préparation, profil actif inchangé", () => {
         const rec = recording();
         const b = board(rec);
         ask(b, C.MSP_SELECT_SETTING, [2 | 0x40]);
-        // capacité 800 mAh, source de tension 2 (réglage commun)
         const written = "1e2b232003" + "0201" + "2c01ae015e01";
-        expect(ask(b, C.MSP_SET_BATTERY_CONFIG, bytes(written)).error).toBe(false);
-        expect(ask(b, C.MSP_BATTERY_CONFIG).payload).toBe(written);
+        expect(ask(b, C.MSP_SET_BATTERY_CONFIG, bytes(written)).error).toBe(true);
         ask(b, C.MSP_SELECT_SETTING, [0 | 0x40]);
-        // profil actif : sa capacité (1500) et ses tensions, mais la nouvelle source de tension
-        expect(ask(b, C.MSP_BATTERY_CONFIG).payload).toBe("212b23dc05" + "0201" + "4a01ae015e01");
-        expect(rec.writes.map((w) => w.cli ?? w.code)).toEqual([
-            "battery_profile 2",
-            C.MSP_SET_BATTERY_CONFIG,
-            "battery_profile 0",
-        ]);
+        expect(ask(b, C.MSP_BATTERY_CONFIG).payload).toBe(BATT_ACTIVE);
+        expect(rec.writes.map((w) => w.cli ?? w.code)).toEqual(["battery_profile 2", "battery_profile 0"]);
         expect(forbiddenWrite(rec.writes, MSPCodes)).toBeFalsy();
         expect(finalProfiles(rec.writes)).toEqual({ battery_profile: 0 });
     });

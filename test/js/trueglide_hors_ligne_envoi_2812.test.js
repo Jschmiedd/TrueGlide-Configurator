@@ -14,6 +14,10 @@ const cliSend = vi.fn(async (command) => {
     if (command in replies) {
         return replies[command];
     }
+    // carte juste redémarrée (preuve du redémarrage avant l'envoi, audit du 29/12)
+    if (command === "status") {
+        return ["System Uptime: 0 seconds, Current Time: 2026-12-29T10:00:00.000+00:00"];
+    }
     const m = command.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
     return m ? [`${m[1]} set to ${m[2]}`] : [];
 });
@@ -48,6 +52,9 @@ vi.mock("../../src/js/trueglide/offline/identity.js", async (orig) => ({
 vi.mock("../../src/js/serial_backend", () => ({ reinitializeConnection: (...a) => reinitializeConnection(...a) }));
 vi.mock("../../src/js/serial", () => ({ serial: { recorder: { data: { msp: {}, unsupported: {} } } } }));
 vi.mock("../../src/js/tab_switch", () => ({ switchTab: vi.fn() }));
+
+// commandes envoyées à la carte, sans la lecture « status » (preuve du redémarrage)
+const sentCommands = () => cliSend.mock.calls.map((c) => c[0]).filter((c) => c !== "status");
 
 // carte redémarrée sans enregistrer juste avant l'envoi (audit D5), comme le fait la boîte hors ligne
 async function cleanBoot() {
@@ -92,7 +99,7 @@ describe("envoi des changements préparés", () => {
         replies["set p_roll = 50"] = ["###ERROR IN set: INVALID VALUE###"];
         const r = await sendNow();
         expect(r).toMatchObject({ ok: false, reason: "refus", index: 0 });
-        expect(cliSend).toHaveBeenCalledTimes(1);
+        expect(sentCommands()).toHaveLength(1);
         expect(saveAndVerify).not.toHaveBeenCalled();
         expect(reinitializeConnection).toHaveBeenCalledTimes(1);
         expect(saveBoard).not.toHaveBeenCalled();
@@ -113,6 +120,22 @@ describe("envoi des changements préparés", () => {
         const r = await sendNow();
         expect(r).toMatchObject({ ok: false, reason: "save" });
         expect(reinitializeConnection).toHaveBeenCalledTimes(1);
+        expect(saveBoard).not.toHaveBeenCalled();
+    });
+
+    it("audit du 29/12 (2) : « save » sans réponse : « incertain », changements gardés, relecture en attente", async () => {
+        board = makeBoard([{ cli: "set p_roll = 50" }]);
+        saveAndVerify.mockResolvedValue({ ok: false, reason: "save", uncertain: true, error: "Timed out" });
+        const r = await sendNow();
+        expect(r).toMatchObject({ ok: false, reason: "saveIncertain" });
+        expect(saveBoard).toHaveBeenCalledTimes(1);
+        expect(saveBoard.mock.calls[0][0]).toMatchObject({ enAttenteRelecture: true });
+        expect(saveBoard.mock.calls[0][0].writes).toEqual([{ cli: "set p_roll = 50" }]);
+        // refus net : « save », rien n'est marqué en attente
+        saveBoard.mockClear();
+        board = makeBoard([{ cli: "set p_roll = 50" }]);
+        saveAndVerify.mockResolvedValue({ ok: false, reason: "save", uncertain: false, error: "###ERROR###" });
+        expect(await sendNow()).toMatchObject({ ok: false, reason: "save" });
         expect(saveBoard).not.toHaveBeenCalled();
     });
 
@@ -174,7 +197,7 @@ describe("envoi des changements préparés", () => {
         clean.connectionOpened();
         expect(await sendPrepared({ force: true, risksOk: true })).toMatchObject({ ok: false, reason: "redemarrage" });
         expect(backupBeforeWrite).not.toHaveBeenCalled();
-        expect(cliSend).not.toHaveBeenCalled();
+        expect(sentCommands()).toEqual([]);
         // redémarrage demandé, puis reconnexion : l'envoi passe
         clean.requestCleanReboot(() => {});
         clean.connectionOpened();
@@ -184,7 +207,7 @@ describe("envoi des changements préparés", () => {
         // le même redémarrage ne sert pas deux fois
         cliSend.mockClear();
         expect(await sendPrepared({ force: true, risksOk: true })).toMatchObject({ ok: false, reason: "redemarrage" });
-        expect(cliSend).not.toHaveBeenCalled();
+        expect(sentCommands()).toEqual([]);
     });
 
     it("3 : valeur hors de la plage donnée par la carte : refusée à l'envoi, avant toute sauvegarde ou commande", async () => {
@@ -192,21 +215,21 @@ describe("envoi des changements préparés", () => {
         const r = await sendNow();
         expect(r).toMatchObject({ ok: false, reason: "valeur" });
         expect(backupBeforeWrite).not.toHaveBeenCalled();
-        expect(cliSend).not.toHaveBeenCalled();
+        expect(sentCommands()).toEqual([]);
     });
 
     it("3 : « set nom valeur » sans « = » : refusé à l'envoi, rien n'est envoyé", async () => {
         board = makeBoard([{ cli: "set p_roll 50" }]);
         const r = await sendNow();
         expect(r).toMatchObject({ ok: false, reason: "valeur" });
-        expect(cliSend).not.toHaveBeenCalled();
+        expect(sentCommands()).toEqual([]);
     });
 
     it("3 : « set nom » sans « = » : refusé à l'envoi", async () => {
         board = makeBoard([{ cli: "set p_roll" }]);
         const r = await sendNow();
         expect(r).toMatchObject({ ok: false, reason: "valeur" });
-        expect(cliSend).not.toHaveBeenCalled();
+        expect(sentCommands()).toEqual([]);
     });
     it("5 : écriture à risque d'un onglet : la question montre la valeur d'avant tirée de la sauvegarde", async () => {
         const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
@@ -221,7 +244,7 @@ describe("envoi des changements préparés", () => {
         const r = await sendPrepared({ force: true, risksOk: false });
         expect(r).toMatchObject({ ok: false, reason: "risque" });
         expect(r.risky).toContainEqual({ command: "MSP_SET_FAILSAFE_CONFIG", before: "set failsafe_procedure = DROP" });
-        expect(cliSend).not.toHaveBeenCalled();
+        expect(sentCommands()).toEqual([]);
     });
     // fausse carte : MSP_BLACKBOX_CONFIG lu ; MSP_SET_BLACKBOX_CONFIG l'écrit en mémoire vive si takes, à partir de
     // l'octet 1 (même règle que la carte hors ligne)
@@ -336,7 +359,7 @@ describe("envoi des changements préparés", () => {
         board = makeBoard([{ cli: "set p_roll = 50" }]);
         expect(await checkBeforeSend()).toMatchObject({ ok: true });
         expect(backupBeforeWrite).not.toHaveBeenCalled();
-        expect(cliSend).not.toHaveBeenCalled();
+        expect(sentCommands()).toEqual([]);
     });
 
     it("écriture d'onglet à risque que la carte ne peut pas relire : refusée, rien n'est écrit", async () => {
@@ -367,7 +390,7 @@ describe("envoi des changements préparés", () => {
             board.cli["dump all"].push("profile 1");
             const r = await sendNow();
             expect(r).toMatchObject({ ok: false, reason: "nonRelisible", profile: true });
-            expect(cliSend).not.toHaveBeenCalled();
+            expect(sentCommands()).toEqual([]);
             const { readFileSync } = await import("node:fs");
             const fr = JSON.parse(readFileSync("locales/fr/messages.json", "utf8"));
             expect(fr.tfOfflineSendNoRereadProfile.message).toMatch(/sélectionnez-le.*récoltez, préparez, envoyez/);
@@ -381,9 +404,15 @@ describe("envoi des changements préparés", () => {
         const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
         board = makeBoard([{ code: MSPCodes.MSP_SET_BLACKBOX_CONFIG, payload: "02" }, { cli: "set p_roll = 50" }]);
         board.msp = { [`${MSPCodes.MSP_BLACKBOX_CONFIG}:`]: "01010101010000" };
-        cliSend.mockImplementationOnce(async (c) => {
-            real.bytes[1] = 3;
-            return [`${c.match(/set (\w+)/)[1]} set to 50`];
+        const base = cliSend.getMockImplementation();
+        let first = true;
+        cliSend.mockImplementation(async (c) => {
+            if (first && c.startsWith("set ")) {
+                first = false;
+                real.bytes[1] = 3;
+                return [`${c.match(/set (\w+)/)[1]} set to 50`];
+            }
+            return base(c);
         });
         try {
             saveAndVerify.mockResolvedValue({
@@ -399,6 +428,7 @@ describe("envoi des changements préparés", () => {
             expect(r).toMatchObject({ ok: true, mismatches: [] });
         } finally {
             spy.mockRestore();
+            cliSend.mockImplementation(base);
         }
     });
 
@@ -597,7 +627,10 @@ describe("envoi des changements préparés", () => {
             });
             const r = await sendNow();
             expect(r.ok).toBe(true);
-            expect(backupBeforeWrite.mock.invocationCallOrder[0]).toBeLessThan(cliSend.mock.invocationCallOrder[0]);
+            const firstWrite = cliSend.mock.calls.findIndex((c) => c[0] !== "status");
+            expect(backupBeforeWrite.mock.invocationCallOrder[0]).toBeLessThan(
+                cliSend.mock.invocationCallOrder[firstWrite],
+            );
         });
     });
     it("défaut 7 (29/12) : écriture d'onglet sans risque que la carte ne peut pas relire : refusée aussi, rien n'est écrit", async () => {

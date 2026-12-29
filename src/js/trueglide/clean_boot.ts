@@ -4,14 +4,23 @@
 // enregistrer, puis relue. Sa mémoire vive est alors celle de sa mémoire enregistrée : rien de laissé par l'onglet ESC
 // (passerelle, essai des moteurs), le CLI ou un onglet. Gardé en mémoire du logiciel seulement (pas dans le navigateur,
 // qui peut perdre ou garder une marque à tort) : la carte est « propre » seulement si la connexion en cours suit un
-// redémarrage demandé ici, et si rien n'a été écrit depuis (MSP, CLI). Un envoi consomme ce redémarrage.
+// redémarrage demandé ici (moins de 60 s avant, au plus une coupure de liaison entre les deux), si la carte le prouve
+// (« System Uptime » de « status » plus court que le temps écoulé depuis la demande), et si rien n'a été écrit depuis
+// (MSP, CLI). Un envoi consomme ce redémarrage. (Audit du 29/12 : une carte sur batterie, en UART ou en BLE peut ne
+// pas redémarrer, ou être reconnectée bien plus tard après des changements faits par un autre logiciel.)
 import MSPCodes from "../msp/MSPCodes";
 import { cliWriteRefused, makeWriteGuard, type WriteGuard } from "./api_guard";
 
 let isWrite: WriteGuard | null = null;
 let writes = 0;
-let requested = false;
+// heure de la demande de redémarrage, et coupures de liaison vues depuis
+let requestedAt: number | null = null;
+let closesSinceRequest = 0;
+// connexion « propre » : nombre d'écritures à ce moment, et heure de la demande qu'elle suit
 let cleanAt: number | null = null;
+let rebootRequestedAt: number | null = null;
+export const CLEAN_REBOOT_MAX_MS = 60000;
+const now = () => Date.now();
 
 /** Appelé pour chaque trame MSP envoyée : compte les écritures (mêmes règles que la lecture seule). */
 export function noteMsp(code: number, data?: ArrayLike<number> | false): void {
@@ -35,27 +44,70 @@ export function noteRawCli(): void {
 
 /** Redémarre la carte sans enregistrer ; la prochaine connexion sera « propre ». */
 export function requestCleanReboot(reboot: () => void): void {
-    requested = true;
+    requestedAt = now();
+    closesSinceRequest = 0;
     cleanAt = null;
+    rebootRequestedAt = null;
     reboot();
 }
 
 /** À chaque connexion terminée (finishOpen). */
 export function connectionOpened(): void {
-    cleanAt = requested ? writes : null;
-    requested = false;
+    const fresh = requestedAt !== null && closesSinceRequest <= 1 && now() - requestedAt <= CLEAN_REBOOT_MAX_MS;
+    cleanAt = fresh ? writes : null;
+    rebootRequestedAt = fresh ? requestedAt : null;
+    requestedAt = null;
+    closesSinceRequest = 0;
 }
 
-/** Déconnexion : plus rien n'est sûr. */
+/** Déconnexion : plus rien n'est sûr ; une 2e coupure après la demande l'annule (elle ne suit plus le redémarrage). */
 export function connectionClosed(): void {
     cleanAt = null;
+    rebootRequestedAt = null;
+    if (requestedAt !== null) {
+        closesSinceRequest++;
+        if (closesSinceRequest > 1 || now() - requestedAt > CLEAN_REBOOT_MAX_MS) {
+            requestedAt = null;
+        }
+    }
 }
 
 export function isCleanBoot(): boolean {
-    return cleanAt !== null && cleanAt === writes;
+    return cleanAt !== null && cleanAt === writes && rebootRequestedAt !== null;
+}
+
+/** Temps de fonctionnement de la carte lu dans « status » (« System Uptime: 12 seconds »), en secondes, ou null. */
+export function uptimeSeconds(lines: readonly unknown[]): number | null {
+    for (const l of lines ?? []) {
+        const m = String(l).match(/System Uptime:\s*(\d+)\s*seconds/i);
+        if (m) {
+            return Number(m[1]);
+        }
+    }
+    return null;
+}
+
+/**
+ * Preuve du redémarrage : la carte est propre (isCleanBoot) ET « status » donne un temps de fonctionnement plus court
+ * que le temps écoulé depuis la demande de redémarrage (marge 2 s), lui-même sous 60 s à la connexion.
+ */
+export async function proveCleanBoot(sendFn: (command: string) => Promise<readonly unknown[]>): Promise<boolean> {
+    if (!isCleanBoot() || rebootRequestedAt === null) {
+        return false;
+    }
+    const since = rebootRequestedAt;
+    let lines: readonly unknown[];
+    try {
+        lines = await sendFn("status");
+    } catch {
+        return false;
+    }
+    const up = uptimeSeconds(lines);
+    return up !== null && isCleanBoot() && up * 1000 <= now() - since + 2000;
 }
 
 /** Un envoi commence à écrire : le redémarrage est utilisé, le suivant en demandera un autre. */
 export function consumeCleanBoot(): void {
     cleanAt = null;
+    rebootRequestedAt = null;
 }

@@ -1,14 +1,33 @@
 // TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
 // TrueGlide : remise automatique de la sauvegarde d'avant l'envoi (défaut 12 du 29/12/2026, conditions a à f).
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.setConfig({ testTimeout: 30000 });
-import { restoreBackup, restoreLines, restoreOffer } from "../../src/js/trueglide/offline/restore_backup.js";
+import {
+    offerRestore,
+    restoreBackup,
+    restoreLines,
+    restoreOffer,
+    restoreWanted,
+} from "../../src/js/trueglide/offline/restore_backup.js";
 import { forbiddenCommands, isSettingCommand } from "../../src/js/trueglide/cli_safety.js";
 import { commandsToSend } from "../../src/js/trueglide/studio_tab.js";
 import { forbiddenWrite } from "../../src/js/trueglide/offline/safety.js";
 import MSPCodes from "../../src/js/msp/MSPCodes";
+import { createPinia, setActivePinia } from "pinia";
+import { useFlightControllerStore } from "../../src/stores/fc";
+import { backupBeforeWrite, keptBackups } from "../../src/js/trueglide/write_guard.js";
+
+// la sauvegarde est lue sur la carte (« diff all ») par backupBeforeWrite, comme à l'envoi
+const board = vi.hoisted(() => ({ diff: [] }));
+vi.mock("../../src/composables/useMspCliSession", () => ({
+    send: vi.fn(async (c) => (c === "diff all" ? board.diff : [])),
+    saveAndReconnect: vi.fn(),
+    isConnectionClosedError: () => false,
+    isMspCliSupported: () => true,
+    MIN_FC_VERSION_FOR_MSP_CLI: "4.5.4",
+}));
 
 const ID = {
     uid: "0000002500000a000000003f",
@@ -41,13 +60,21 @@ const DIFF = [
     "# save configuration",
     "save",
 ];
-const backup = (over = {}) => ({
-    ok: true,
-    lines: DIFF,
-    file: "f.txt",
-    date: "2026-12-29T10:00:00.000Z",
-    identity: ID,
-    ...over,
+// sauvegarde lue sur la carte, puis les champs changés pour le test (même objet : il reste « lu sur la carte »)
+const backup = async (over = {}) => Object.assign(await backupBeforeWrite("essai"), over);
+
+beforeEach(() => {
+    setActivePinia(createPinia());
+    Object.assign(useFlightControllerStore().config, {
+        uid: [0x25, 0xa00, 0x3f],
+        boardName: "SPEEDYBEEF405MINI",
+        targetName: "STM32F405",
+        flightControllerIdentifier: "BTFL",
+        flightControllerVersion: "2026.12.0",
+    });
+    board.diff = DIFF;
+    globalThis.URL.createObjectURL ??= () => "blob:essai";
+    globalThis.URL.revokeObjectURL ??= () => {};
 });
 
 // carte simulée : confirme comme le firmware ; refuse les lignes de « refuse »
@@ -120,10 +147,10 @@ describe("b : lignes renvoyées, liste fermée", () => {
 });
 
 describe("a : seulement la sauvegarde contrôlée de cet envoi, sur la même carte", () => {
-    it("même carte : proposée", () => {
-        expect(restoreOffer(backup(), { ...ID }).ok).toBe(true);
+    it("même carte : proposée", async () => {
+        expect(restoreOffer(await backup(), { ...ID }).ok).toBe(true);
     });
-    it("autre numéro, autre cible, autre firmware, numéro inconnu : non", () => {
+    it("autre numéro, autre cible, autre firmware, numéro inconnu : non", async () => {
         for (const other of [
             { ...ID, uid: "ffffffff00000a000000003f" },
             { ...ID, cible: "STM32F411" },
@@ -131,16 +158,16 @@ describe("a : seulement la sauvegarde contrôlée de cet envoi, sur la même car
             { ...ID, firmware: "BTFL 2026.6.0" },
             { ...ID, uid: "" },
         ]) {
-            expect(restoreOffer(backup(), other).ok, JSON.stringify(other)).toBe(false);
+            expect(restoreOffer(await backup(), other).ok, JSON.stringify(other)).toBe(false);
         }
-        expect(restoreOffer(backup({ identity: { ...ID, uid: "" } }), { ...ID, uid: "" }).ok).toBe(false);
+        expect(restoreOffer(await backup({ identity: { ...ID, uid: "" } }), { ...ID, uid: "" }).ok).toBe(false);
     });
-    it("sauvegarde pas contrôlée (échouée, sans date, sans lignes, sans identité) : non", () => {
+    it("sauvegarde pas contrôlée (échouée, sans date, sans lignes, sans identité) : non", async () => {
         for (const b of [
-            backup({ ok: false }),
-            backup({ date: undefined }),
-            backup({ lines: undefined }),
-            backup({ identity: undefined }),
+            await backup({ ok: false }),
+            await backup({ date: undefined }),
+            await backup({ lines: undefined }),
+            await backup({ identity: undefined }),
             null,
         ]) {
             expect(restoreOffer(b, ID).ok).toBe(false);
@@ -151,7 +178,7 @@ describe("a : seulement la sauvegarde contrôlée de cet envoi, sur la même car
 describe("d, e : remise", () => {
     it("tout passe et la relecture est identique : remise faite ; « defaults nosave » d'abord", async () => {
         const io = boardIo();
-        const r = await restoreBackup(backup(), ID, io);
+        const r = await restoreBackup(await backup(), ID, io);
         expect(r).toEqual({ ok: true });
         expect(io.sent[0]).toBe("defaults nosave");
         expect(io.sent).toContain("set p_roll = 50");
@@ -161,7 +188,7 @@ describe("d, e : remise", () => {
     });
     it("première ligne refusée : arrêt, rien d'autre n'est envoyé, pas de « save », la carte redémarre", async () => {
         const io = boardIo({ refuse: ["set motor_pwm_protocol = DSHOT600"] });
-        const r = await restoreBackup(backup(), ID, io);
+        const r = await restoreBackup(await backup(), ID, io);
         expect(r).toMatchObject({ ok: false, reason: "refus", line: "set motor_pwm_protocol = DSHOT600" });
         expect(io.sent.at(-1)).toBe("set motor_pwm_protocol = DSHOT600");
         expect(io.save).not.toHaveBeenCalled();
@@ -173,7 +200,7 @@ describe("d, e : remise", () => {
             io.sent.push(c);
             return [];
         });
-        const r = await restoreBackup(backup(), ID, io);
+        const r = await restoreBackup(await backup(), ID, io);
         expect(r).toMatchObject({ ok: false, reason: "refus", line: "defaults nosave" });
         expect(io.sent).toEqual(["defaults nosave"]);
         expect(io.reboot).toHaveBeenCalledTimes(1);
@@ -186,35 +213,41 @@ describe("d, e : remise", () => {
             }
             return c === "defaults nosave" ? ["# resetting to defaults"] : [`Enabled GPS`];
         });
-        const r = await restoreBackup(backup(), ID, io);
-        expect(r).toMatchObject({ ok: false, reason: "refus" });
+        const r = await restoreBackup(await backup(), ID, io);
+        expect(r).toMatchObject({ ok: false, reason: "coupure", line: "aux 0 0 0 1700 2100 0 0" });
         expect(io.save).not.toHaveBeenCalled();
     });
     it("relecture qui diffère d'une seule ligne : « écart » (ne volez pas)", async () => {
         const after = DIFF.map((l) => (l === "set p_roll = 50" ? "set p_roll = 45" : l));
-        const r = await restoreBackup(backup(), ID, boardIo({ after }));
-        expect(r).toEqual({ ok: false, reason: "ecart", lignes: ["- set p_roll = 50", "+ set p_roll = 45"] });
+        const r = await restoreBackup(await backup(), ID, boardIo({ after }));
+        expect(r).toEqual({
+            ok: false,
+            reason: "ecart",
+            lignes: ["- profile 0 | set p_roll = 50", "+ profile 0 | set p_roll = 45"],
+        });
         const lost = DIFF.filter((l) => !l.startsWith("set acc_calibration"));
-        expect((await restoreBackup(backup(), ID, boardIo({ after: lost }))).reason).toBe("ecart");
+        expect((await restoreBackup(await backup(), ID, boardIo({ after: lost }))).reason).toBe("ecart");
         const extra = [...DIFF.slice(0, -2), "set motor_poles = 12", "save"];
-        expect((await restoreBackup(backup(), ID, boardIo({ after: extra }))).reason).toBe("ecart");
+        expect((await restoreBackup(await backup(), ID, boardIo({ after: extra }))).reason).toBe("ecart");
     });
     it("« save » pas confirmé, ou carte pas relue : jamais « remise faite »", async () => {
         expect(
-            await restoreBackup(backup(), ID, boardIo({ saved: { ok: false, error: "pas redémarrée" } })),
+            await restoreBackup(await backup(), ID, boardIo({ saved: { ok: false, error: "pas redémarrée" } })),
         ).toMatchObject({ ok: false, reason: "save" });
-        expect(await restoreBackup(backup(), ID, boardIo({ saved: { ok: true, verified: false } }))).toMatchObject({
+        expect(
+            await restoreBackup(await backup(), ID, boardIo({ saved: { ok: true, verified: false } })),
+        ).toMatchObject({
             ok: false,
             reason: "nonRelue",
         });
-        expect(await restoreBackup(backup(), ID, boardIo({ after: ["# version"] }))).toMatchObject({
+        expect(await restoreBackup(await backup(), ID, boardIo({ after: ["# version"] }))).toMatchObject({
             ok: false,
             reason: "nonRelue",
         });
     });
     it("autre carte : rien n'est envoyé", async () => {
         const io = boardIo();
-        const r = await restoreBackup(backup(), { ...ID, uid: "ffffffff00000a000000003f" }, io);
+        const r = await restoreBackup(await backup(), { ...ID, uid: "ffffffff00000a000000003f" }, io);
         expect(r).toMatchObject({ ok: false, reason: "impossible" });
         expect(io.sent).toEqual([]);
     });
@@ -229,5 +262,117 @@ describe("f : « defaults nosave » refusé partout ailleurs", () => {
         }
         const studio = commandsToSend("set p_roll = 50\ndefaults nosave");
         expect(JSON.stringify(studio)).not.toMatch(/"defaults nosave"/);
+    });
+});
+
+describe("audit du 29/12 : points 4 et 5", () => {
+    it("4 : même réglage, mais dans un autre profil, ou autre profil choisi à la fin : écart", async () => {
+        const swapped = DIFF.map((l, i) => (l === "profile 0" && i === DIFF.indexOf("profile 0") ? "profile 1" : l));
+        const r = await restoreBackup(await backup(), ID, boardIo({ after: swapped }));
+        expect(r.reason).toBe("ecart");
+        expect(r.lignes.join("\n")).toMatch(/profile 1 \| set p_roll = 50/);
+        const otherSelection = DIFF.map((l, i) => (i === DIFF.lastIndexOf("profile 0") ? "profile 2" : l));
+        expect((await restoreBackup(await backup(), ID, boardIo({ after: otherSelection }))).reason).toBe("ecart");
+    });
+    it("5 : « save » échoué pendant la remise : la carte redémarre ; incertain sauf refus net", async () => {
+        const io = boardIo({ saved: { ok: false, uncertain: true, error: "Timed out" } });
+        expect(await restoreBackup(await backup(), ID, io)).toMatchObject({
+            ok: false,
+            reason: "save",
+            uncertain: true,
+        });
+        expect(io.reboot).toHaveBeenCalledTimes(1);
+        const refused = boardIo({ saved: { ok: false, uncertain: false, error: "###ERROR###" } });
+        expect(await restoreBackup(await backup(), ID, refused)).toMatchObject({ reason: "save", uncertain: false });
+        expect(refused.reboot).toHaveBeenCalledTimes(1);
+    });
+    it("5 : liaison perdue après « defaults nosave » : « coupure », le message dit de débrancher batterie et USB", async () => {
+        const io = boardIo();
+        io.send.mockImplementation(async (c) => {
+            if (c === "defaults nosave") {
+                return ["# resetting to defaults"];
+            }
+            throw new Error("liaison perdue");
+        });
+        expect(await restoreBackup(await backup(), ID, io)).toMatchObject({ ok: false, reason: "coupure" });
+        const fr = (await import("../../locales/fr/messages.json")).default;
+        expect(fr.tfOfflineRestoreCut.message).toMatch(/réglages d'usine en mémoire/);
+        expect(fr.tfOfflineRestoreCut.message).toMatch(/Débranchez la batterie et l'USB/);
+        expect(fr.tfOfflineRestoreCut.message).not.toMatch(/la carte redémarre/);
+    });
+});
+
+describe("défaut 12 b (audit du 29/12) : étalonnages seulement depuis une sauvegarde lue sur la carte", () => {
+    it("même contenu, mais pas lu par l'envoi (fichier carte, copie du navigateur, écritures hors ligne) : refusé", async () => {
+        const real = await backup();
+        expect(restoreOffer(real, ID).ok).toBe(true);
+        // copie à l'identique (fichier, JSON) : refusée
+        expect(restoreOffer({ ...real }, ID).ok).toBe(false);
+        expect(restoreOffer(JSON.parse(JSON.stringify(real)), ID).ok).toBe(false);
+        // copie gardée dans le navigateur
+        const kept = keptBackups()[0];
+        expect(kept.lines).toEqual(DIFF);
+        expect(restoreOffer({ ...kept, ok: true, identity: ID }, ID).ok).toBe(false);
+        // lignes d'un fichier carte ou des écritures hors ligne
+        const forged = {
+            ok: true,
+            lines: [...DIFF.slice(0, -2), "set acc_calibration = 1,2,3,4", "save"],
+            file: "x",
+            date: real.date,
+            identity: ID,
+        };
+        expect(restoreOffer(forged, ID).ok).toBe(false);
+        const io = boardIo();
+        expect((await restoreBackup(forged, ID, io)).ok).toBe(false);
+        expect(io.sent).toEqual([]);
+    });
+});
+
+describe("écran de remise (audit du 29/12)", () => {
+    const msg = (k, a = []) => `${k} ${a.join(" | ")}`;
+    it("proposé seulement après un envoi enregistré perdu ou avec écarts", async () => {
+        for (const r of [
+            { ok: true, lost: false, mismatches: [] },
+            { ok: false, reason: "refus" },
+            { ok: false, reason: "save", uncertain: true },
+            { ok: true, verified: false, lost: false },
+        ]) {
+            expect(restoreWanted(r), JSON.stringify(r)).toBe(false);
+            const ask = vi.fn(async () => true);
+            const restore = vi.fn();
+            expect(await offerRestore(r, await backup(), { ask, msg, connected: () => ID, restore })).toEqual({
+                offered: false,
+            });
+            expect(ask).not.toHaveBeenCalled();
+            expect(restore).not.toHaveBeenCalled();
+        }
+        expect(restoreWanted({ ok: true, lost: true })).toBe(true);
+        expect(restoreWanted({ ok: true, mismatches: ["p_roll"] })).toBe(true);
+    });
+    it("question à part avec la date et « Hélices retirées » ; Annuler : rien n'est remis", async () => {
+        const b = await backup();
+        const ask = vi.fn(async () => false);
+        const restore = vi.fn();
+        const r = await offerRestore({ ok: true, lost: true }, b, { ask, msg, connected: () => ID, restore });
+        expect(r).toEqual({ offered: true, accepted: false });
+        expect(ask).toHaveBeenCalledTimes(1);
+        expect(ask.mock.calls[0][0]).toContain(new Date(b.date).toLocaleString());
+        expect(restore).not.toHaveBeenCalled();
+        const fr = (await import("../../locales/fr/messages.json")).default;
+        expect(fr.tfOfflineRestoreAsk.message).toMatch(/Hélices retirées/);
+        const yes = await offerRestore({ ok: true, mismatches: ["x"] }, b, {
+            ask: async () => true,
+            msg,
+            connected: () => ID,
+            restore: async () => ({ ok: true }),
+        });
+        expect(yes).toEqual({ offered: true, accepted: true, result: { ok: true } });
+    });
+    it("la boîte pose la question par askConfirm (fenêtre du logiciel : « Annuler » a le focus, Échap = non)", async () => {
+        const { readFileSync } = await import("node:fs");
+        const box = readFileSync("src/components/trueglide/TrueGlideOfflineBox.vue", "utf8");
+        expect(box).toMatch(/offerRestore\(sendResult, backup, \{\s*ask: askConfirm/);
+        const dialog = readFileSync("src/components/dialogs/TrueGlideConfirmDialog.vue", "utf8");
+        expect(dialog).toMatch(/autofocus|focus/);
     });
 });
