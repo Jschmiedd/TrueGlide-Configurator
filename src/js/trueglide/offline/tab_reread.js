@@ -10,6 +10,12 @@ import { applyWrite } from "./writes.js";
 import { fromHex, hex } from "./frames.js";
 import { READS } from "./profile_harvest.js";
 
+// Octets calculés par la carte au démarrage, pas enregistrés : ils changent d'eux-mêmes après « save »
+const COMPUTED_AT_BOOT = { MSP_BLACKBOX_CONFIG: [3, 4, 5] };
+
+// Réponse utilisable. Vide : seulement le nom du drone, que la carte rend vide quand il n'y en a pas.
+const readable = (v, code, names) => typeof v === "string" && (v.length > 0 || code === names.MSP_NAME);
+
 const PROFILE_SWITCH = /^(profile|rateprofile|battery_profile)\s+\d+$/i;
 
 // Clés « code:paramètres » des lectures qu'une écriture change (celles que applyWrite consulte).
@@ -52,7 +58,7 @@ export function planTabWrites(writes, names, harvested) {
         });
 }
 
-async function readKeys(keys, read) {
+async function readKeys(keys, names, read) {
     const out = {};
     for (const k of keys) {
         const [code, param] = k.split(":");
@@ -62,7 +68,7 @@ async function readKeys(keys, read) {
         } catch {
             v = null;
         }
-        if (typeof v === "string" && v.length) {
+        if (readable(v, Number(code), names)) {
             out[k] = v;
         }
     }
@@ -74,13 +80,13 @@ async function readKeys(keys, read) {
 // Rend { ok: true, after } ou { ok: false, unreadable: true } (lecture impossible, rien écrit) ou
 // { ok: false, mismatches } (écrite, pas prise telle quelle).
 export async function writeAndCheck(p, names, read, send) {
-    const before = await readKeys(p.keys, read);
+    const before = await readKeys(p.keys, names, read);
     const fake = { msp: { ...before } };
     if (p.keys.some((k) => !(k in before)) || !applyWrite(fake, names, p.code, p.payload)) {
         return { ok: false, unreadable: true };
     }
     await send(p.write);
-    const after = await readKeys(p.keys, read);
+    const after = await readKeys(p.keys, names, read);
     const check = await checkTabReread(
         Object.fromEntries(p.keys.map((k) => [k, fake.msp[k]])),
         names,
@@ -93,8 +99,8 @@ export async function writeAndCheck(p, names, read, send) {
 }
 
 // Lecture des clés, après toutes les écritures : la réponse attendue après « save ».
-export async function readExpected(keys, read) {
-    return readKeys(keys, read);
+export async function readExpected(keys, names, read) {
+    return readKeys(keys, names, read);
 }
 
 export async function prepareTabReread(writes, names, harvested, read) {
@@ -109,7 +115,7 @@ export async function prepareTabReread(writes, names, harvested, read) {
         } catch {
             v = null;
         }
-        if (typeof v === "string" && v.length) {
+        if (readable(v, Number(code), names)) {
             before[k] = v;
         }
     }
@@ -188,7 +194,7 @@ export async function checkTabReread(expected, names, read) {
         } catch {
             got = null;
         }
-        if (typeof got !== "string" || !got.length) {
+        if (!readable(got, Number(code), names)) {
             out.unchecked++;
             continue;
         }
@@ -196,9 +202,14 @@ export async function checkTabReread(expected, names, read) {
         if (got !== want) {
             const a = fromHex(want);
             const b = fromHex(got);
+            const computed = COMPUTED_AT_BOOT[nameOf(Number(code))] ?? [];
+            const size = Math.max(a.length, b.length);
             let i = 0;
-            while (i < Math.max(a.length, b.length) && a[i] === b[i]) {
+            while (i < size && (a[i] === b[i] || computed.includes(i))) {
                 i++;
+            }
+            if (i === size) {
+                continue;
             }
             out.mismatches.push(
                 `${nameOf(Number(code))}${param ? ` (${param})` : ""} : octet ${i} envoyé ${a[i] ?? "-"}, relu ${b[i] ?? "-"}`,
@@ -208,12 +219,12 @@ export async function checkTabReread(expected, names, read) {
     return out;
 }
 
-// Lecture MSP sur la vraie carte, en hex (null si refusée ou vide).
+// Lecture MSP sur la vraie carte, en hex (null si refusée ou sans réponse, « » si la carte répond vide).
 export function mspReader(MSP) {
     return async (code, param) => {
         const response = await MSP.promise(code, param ? fromHex(param) : undefined);
         const view = response?.data;
-        if (!view || !view.byteLength) {
+        if (!view || response.unsupported || response.crcError) {
             return null;
         }
         return hex(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));

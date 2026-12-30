@@ -240,9 +240,20 @@ const LIVE_READ_NAMES = [
     "MSP_RAW_GPS",
     "MSP_RAW_IMU",
     "MSP_ATTITUDE",
+    "MSP_ATTITUDE_QUATERNION",
     "MSP_ALTITUDE",
+    "MSP_SONAR_ALTITUDE",
     "MSP_MOTOR",
+    "MSP_MOTOR_TELEMETRY",
+    "MSP_SERVO",
     "MSP_RC",
+    "MSP_COMP_GPS",
+    "MSP_GPSSVINFO",
+    "MSP_DEBUG",
+    "MSP_SDCARD_SUMMARY",
+    "MSP_DATAFLASH_SUMMARY",
+    "MSP2_GET_VTX_DEVICE_STATUS",
+    "MSP2_GET_OSD_WARNINGS",
 ];
 // au-delà, deux écritures ne sont plus du même « Enregistrer »
 const BURST_GAP_MS = 2000;
@@ -442,7 +453,7 @@ export class OfflineBoard {
         const out = this.mspInner(m);
         if (m.code === eepromWrite) {
             this.refusedSinceSave = false;
-        } else if (writes.has(m.code) && !live.has(m.code) && out.reply?.[2] === 0x21) {
+        } else if (writes.has(m.code) && !live.has(m.code) && out.reply?.[2] === 0x21 && !out.event?.absente) {
             // réponse en erreur (« ! ») à une écriture
             this.refusedSinceSave = true;
             this.refusedAt = Date.now();
@@ -606,9 +617,13 @@ export class OfflineBoard {
                 event: { refus: unmodeledReason(UNMODELED_WRITES[unmodeled]) },
             };
         }
-        // écriture d'une fonction que la carte récoltée n'a pas (lecture refusée à la récolte) : refusée aussi
+        // écriture d'une fonction que la carte récoltée n'a pas (lecture refusée à la récolte) : refusée comme par la
+        // vraie carte, qui garde le reste de l'« Enregistrer » (MSP_SET_COMPASS_CONFIG de l'onglet Capteurs, sans boussole)
         if (writes.has(m.code) && !live.has(m.code) && this.readRefused(m.code)) {
-            return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
+            return {
+                reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                event: { absente: true, refus: this.refusalReason(m.code) },
+            };
         }
         if (writes.has(m.code) && !live.has(m.code) && preparationBlocked(this.rec)) {
             return {
@@ -676,7 +691,7 @@ export class OfflineBoard {
             return "copie ou remise à zéro d'un profil : refusées hors ligne.";
         }
         if (this.readRefused(code)) {
-            return `${name} refusé : la carte récoltée n'a pas cette fonction (sa lecture a été refusée à la récolte).`;
+            return `${name} refusé : la carte récoltée n'a pas cette fonction (sa lecture a été refusée à la récolte). Le reste de l'« Enregistrer » n'est pas touché.`;
         }
         return `${name} refusé hors ligne.`;
     }

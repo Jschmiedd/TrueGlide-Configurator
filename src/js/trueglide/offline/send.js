@@ -516,7 +516,7 @@ async function sendPreparedSteps({
     }
     // réponse attendue après « save » : l'état en mémoire vive après toutes les écritures (CLI compris)
     const keys = [...new Set(plan.filter((p) => p.checkable).flatMap((p) => p.keys))];
-    const expected = await readExpected(keys, read);
+    const expected = await readExpected(keys, MSPCodes, read);
     const tabPlan = {
         expected,
         unchecked: tabUnchecked + keys.filter((k) => !(k in expected)).length,

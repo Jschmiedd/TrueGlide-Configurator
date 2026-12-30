@@ -117,7 +117,13 @@ function specialHandlers(C) {
             }
             return s.patch(C.MSP2_COMMON_SERIAL_CONFIG, (r) => overlay(r, p));
         },
-        [C.MSP_SET_BLACKBOX_CONFIG]: (s, p) => s.patch(C.MSP_BLACKBOX_CONFIG, (g) => overlay(g, p, 1)),
+        // le firmware ne garde que le support, la fréquence et les champs coupés ; les octets 2 à 5 de la lecture (ancien
+        // débit) sont calculés par lui au démarrage (blackboxGetRateDenom, blackboxGetPRatio)
+        [C.MSP_SET_BLACKBOX_CONFIG]: (s, p) =>
+            s.patch(C.MSP_BLACKBOX_CONFIG, (g) => {
+                overlay(g, p.slice(0, 1), 1);
+                overlay(g, p.slice(5, 10), 6);
+            }),
         // l'alignement du gyroscope envoyé ici est ignoré par le firmware (octets 0 et 1)
         [C.MSP_SET_SENSOR_ALIGNMENT]: (s, p) =>
             s.patch(C.MSP_SENSOR_ALIGNMENT, (g) => {
