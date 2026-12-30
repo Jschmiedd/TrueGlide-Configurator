@@ -658,11 +658,19 @@ describe("envoi des changements préparés", () => {
         expect(kept.enAttenteRelecture).toBe(true);
         // relecture à la connexion suivante
         const { settlePendingSend } = await import("../../src/js/trueglide/offline/send.js");
-        board = kept;
+        // écart : changements gardés, relecture finie ; incomplète : rien ne change (contre-audit de 0829b0a1, E6)
+        board = structuredClone(kept);
         expect(settlePendingSend("u", { verified: true, lost: false, mismatches: ["p_roll"], unchecked: 0 })).toBe(
             false,
         );
+        expect(saveBoard.mock.calls.at(-1)[0]).toMatchObject({
+            writes: [{ cli: "set p_roll = 50" }],
+            enAttenteRelecture: false,
+        });
+        board = structuredClone(kept);
         expect(settlePendingSend("u", { verified: true, lost: false, mismatches: [], unchecked: 1 })).toBe(false);
+        expect(board.enAttenteRelecture).toBe(true);
+        board = structuredClone(kept);
         expect(settlePendingSend("u", { verified: true, lost: false, mismatches: [], unchecked: 0 })).toBe(true);
         expect(saveBoard.mock.calls.at(-1)[0].writes).toEqual([]);
     });

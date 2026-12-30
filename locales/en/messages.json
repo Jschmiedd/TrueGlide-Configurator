@@ -10212,6 +10212,9 @@
     "tfOfflineSendChangedElsewhere": {
         "message": "Nothing was sent: the offline board changed since the questions (another browser tab?). Check the changes and send again."
     },
+    "tfOfflineSendTwoSources": {
+        "message": "Nothing was sent: this offline board holds changes made in two ways (simulated board and harvested board), and only part of them would be sent. Remove this offline board, harvest again, then prepare the changes again."
+    },
     "tfOfflineActionRefused": {
         "message": "Offline board: $1 not done (it only acts on a real board). Nothing was changed."
     },

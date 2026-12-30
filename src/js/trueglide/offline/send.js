@@ -14,7 +14,7 @@ import {
     pidAdvancedMspRisky,
     pidMspRisky,
     backupBeforeWrite,
-    compareDiffs,
+    compareDiffsByProfile,
     riskyChanges,
     saveAndVerify,
     settingLines,
@@ -143,13 +143,24 @@ export function settlePendingSend(uid, result) {
 // et les changements restaient en attente sans le dire).
 export function settlePendingSendDetails(uid, result) {
     const own = findBoardIndex(uid);
-    if (own < 0 || !result?.verified || result.lost || result.mismatches?.length || result.unchecked) {
+    if (own < 0 || !result) {
         return { settled: false, storageError: null };
     }
     setActiveBoard(own);
     const rec = loadBoard();
     if (!rec?.enAttenteRelecture) {
         return { settled: false, storageError: null };
+    }
+    // TrueGlide (contre-audit de 0829b0a1, E6) : relecture incomplète : refaite à la connexion suivante
+    // (runPendingVerification), toujours attendue
+    if (!result.lost && (!result.verified || result.unchecked)) {
+        return { settled: false, storageError: null };
+    }
+    // relecture complète mais pas tout en place : les changements restent préparés (pour un nouvel envoi) et la
+    // relecture n'est plus attendue : la carte hors ligne peut de nouveau préparer
+    if (result.lost || result.mismatches?.length) {
+        rec.enAttenteRelecture = false;
+        return { settled: false, storageError: keepBoard(rec) };
     }
     rec.writes = [];
     rec.notReread = [];
@@ -191,6 +202,11 @@ export async function checkBeforeSend() {
     const rec = loadBoard();
     // carte simulée : commandes du CLI tirées des « dump all » ; sinon, écritures gardées par la carte hors ligne.
     // TrueGlide (08/12/2026) : plus de retour aux profils actifs récoltés ; le dernier profil choisi reste actif.
+    // TrueGlide (contre-audit de 0829b0a1, E7) : changements préparés sur la carte simulée ET sur la carte récoltée
+    // (carte gardée par une version d'avant) : un envoi ne prendrait que les premiers et effacerait les autres
+    if (rec?.simulee?.commandes?.length && rec.writes?.length) {
+        return { ok: false, reason: "deuxCartes" };
+    }
     const writes = rec?.simulee?.commandes?.length
         ? rec.simulee.commandes.map((cli) => ({ cli }))
         : [...(rec?.writes ?? [])];
@@ -293,7 +309,9 @@ async function sendPreparedSteps({
     // la carte a-t-elle changé depuis la récolte (ou depuis le dernier envoi vérifié) ? L'envoi écraserait ces
     // changements : le pilote décide, en connaissance de cause.
     const reference = rec.reference ?? (rec.envoye ? null : rec.cli?.["diff all"]);
-    const changes = reference ? compareDiffs(reference, backup.lines) : null;
+    // (contre-audit de 0829b0a1, E8) profil par profil : un profil remis par défaut est vu même si la même ligne est
+    // dans un autre profil
+    const changes = reference ? compareDiffsByProfile(reference, backup.lines) : null;
     const changed = !reference || changes.missing.length + changes.added.length > 0;
     if (changed && !force) {
         return {

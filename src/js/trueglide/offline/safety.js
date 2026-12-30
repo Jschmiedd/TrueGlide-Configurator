@@ -34,12 +34,19 @@ export function forbiddenWrite(writes, MSPCodes) {
     for (const w of writes ?? []) {
         if (w?.cli !== undefined) {
             // « simplified_tuning » : refusé hors ligne (audit du 29/12, point 3), même dans un fichier carte
-            if (!isSettingCommand(w.cli) || /^\s*simplified_tuning\b/i.test(w.cli)) {
+            // (contre-audit de 0829b0a1, E5) ordre des moteurs : jamais préparé hors ligne, même dans un fichier carte ou
+            // une ancienne carte gardée
+            if (
+                !isSettingCommand(w.cli) ||
+                /^\s*simplified_tuning\b/i.test(w.cli) ||
+                /^\s*set\s+motor_output_reordering\s*=/i.test(w.cli)
+            ) {
                 return w;
             }
         } else if (
             // jamais envoyé depuis une carte hors ligne (le firmware recalculerait les PID), même dans un fichier carte
             Number(w?.code) === MSPCodes.MSP_SET_SIMPLIFIED_TUNING ||
+            Number(w?.code) === MSPCodes.MSP2_SET_MOTOR_OUTPUT_REORDERING ||
             !allowed.has(Number(w?.code)) ||
             typeof w?.payload !== "string" ||
             !/^([0-9a-f]{2})*$/i.test(w.payload)

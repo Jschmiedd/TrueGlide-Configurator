@@ -308,6 +308,18 @@ const NEUTRAL_CLI =
     /^(profile|rateprofile|battery_profile)\s+\d+$|^set\s+(simplified_pids_mode|simplified_dterm_filter|simplified_gyro_filter)\s*=\s*OFF$/i;
 const hasCliSettings = (rec) => (rec.writes ?? []).some((w) => w.cli !== undefined && !NEUTRAL_CLI.test(String(w.cli)));
 const hasTabWrites = (rec) => (rec.writes ?? []).some((w) => w.cli === undefined);
+// TrueGlide (contre-audit de 0829b0a1, E6) : un envoi attend sa relecture (« save » pas confirmé) : rien de nouveau
+// n'est préparé avant elle (la relecture réussie efface les changements préparés : un nouveau serait perdu)
+export const PENDING_REREAD_REFUSAL =
+    "un envoi attend d'être relu sur la vraie carte : branchez-la d'abord (elle est relue à la connexion), puis préparez d'autres changements.";
+// (E7) changements déjà préparés sur la carte simulée, qui n'a pas pu s'ouvrir cette fois : l'envoi ne prend qu'eux
+export const SIMULATED_FIRST_REFUSAL = "des changements sont déjà préparés sur la carte simulée : envoyez-les d'abord.";
+function preparationBlocked(rec) {
+    if (rec.enAttenteRelecture) {
+        return PENDING_REREAD_REFUSAL;
+    }
+    return rec.simulee?.commandes?.length ? SIMULATED_FIRST_REFUSAL : null;
+}
 export const MIX_CLI_FIRST =
     "un réglage tapé au CLI est déjà préparé : continuez au CLI, ou envoyez d'abord (l'onglet montre encore l'ancienne valeur, son « Enregistrer » déferait ce réglage).";
 export const MIX_TAB_FIRST =
@@ -479,6 +491,12 @@ export class OfflineBoard {
         }
         // changement de profil dans l'onglet « Réglages de PID » : gardé pour l'envoi comme « profile N »
         if (m.code === this.codes.names?.MSP_SELECT_SETTING) {
+            if (preparationBlocked(this.rec)) {
+                return {
+                    reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                    event: { refus: `changement de profil refusé : ${preparationBlocked(this.rec)}` },
+                };
+            }
             const sel = selectProfile(this.rec, m.payload?.[0] ?? 0);
             if (sel.ok && profileTabBlocked([...this.rec.writes, { cli: sel.cli }], this.codes.names, this.rec.msp)) {
                 return {
@@ -580,6 +598,14 @@ export class OfflineBoard {
         // écriture d'une fonction que la carte récoltée n'a pas (lecture refusée à la récolte) : refusée aussi
         if (writes.has(m.code) && !live.has(m.code) && this.readRefused(m.code)) {
             return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
+        }
+        if (writes.has(m.code) && !live.has(m.code) && preparationBlocked(this.rec)) {
+            return {
+                reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                event: {
+                    refus: `${this.refusalReason(m.code).replace(/ refusé hors ligne\.$/, "")} refusé : ${preparationBlocked(this.rec)}`,
+                },
+            };
         }
         if (writes.has(m.code) && !live.has(m.code) && hasCliSettings(this.rec)) {
             return {
@@ -705,6 +731,9 @@ export class OfflineBoard {
         }
         // changement de profil : gardé pour l'envoi, les « set » suivants vont dans ce profil
         const sw = profileSwitch(this.rec, c);
+        if (sw && preparationBlocked(this.rec)) {
+            return [`###ERROR ${c} : refusée hors ligne : ${preparationBlocked(this.rec)}`];
+        }
         if (sw) {
             const kept = { cli: c.toLowerCase().replace(/\s+/g, " ") };
             if (sw.ok && profileTabBlocked([...this.rec.writes, kept], this.codes.names, this.rec.msp)) {
@@ -781,6 +810,9 @@ export class OfflineBoard {
         const bad = set ? invalidSetValue(this.rec, c) : null;
         if (bad) {
             return [`###ERROR ${c} : ${bad}, refusé (rien n'est gardé pour l'envoi)`];
+        }
+        if (preparationBlocked(this.rec)) {
+            return [`###ERROR ${c} : refusée hors ligne : ${preparationBlocked(this.rec)}`];
         }
         if (!NEUTRAL_CLI.test(c) && hasTabWrites(this.rec)) {
             return [`###ERROR ${c} : refusée hors ligne : ${MIX_TAB_FIRST}`];

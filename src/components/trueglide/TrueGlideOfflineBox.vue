@@ -419,6 +419,8 @@ function showResult(r) {
         state.sent = msg("tfOfflineSendSaveFailed", [r.reply]);
     } else if (r.reason === "saveIncertain") {
         state.sent = msg("tfOfflineSendSaveUncertain", [r.reply, r.file]);
+    } else if (r.reason === "deuxCartes") {
+        state.sent = msg("tfOfflineSendTwoSources");
     } else if (r.reason === "changeeAilleurs") {
         state.sent = msg("tfOfflineSendChangedElsewhere");
     } else if (r.reason === "redemarrage") {

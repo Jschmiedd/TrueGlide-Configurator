@@ -101,7 +101,20 @@ class OfflineBoardSerial extends EventTarget {
         this.boardId = boardId(recording);
         this.rev = recording.rev ?? 0;
         globalThis.addEventListener?.("storage", this.onStorage);
-        const simulation = simulationPour(recording.carte, await cartesSimulees());
+        let simulation = simulationPour(recording.carte, await cartesSimulees());
+        // TrueGlide (contre-audit de 0829b0a1, E7 et E6) : la carte simulée n'envoie que ses propres commandes : pas de
+        // carte simulée tant que des écritures de la carte récoltée sont préparées (elles ne partiraient jamais), ni
+        // pendant qu'un envoi attend sa relecture (un nouveau changement serait effacé par elle). La raison est dite.
+        if (simulation && !recording.simulee?.erreur && (recording.writes?.length || recording.enAttenteRelecture)) {
+            gui_log(
+                `Carte hors ligne : ${
+                    recording.enAttenteRelecture
+                        ? "un envoi attend d'être relu sur la vraie carte : la carte simulée n'est pas ouverte (branchez la vraie carte d'abord)."
+                        : "des changements sont déjà préparés sur la carte récoltée : la carte simulée n'est pas ouverte (envoyez-les d'abord, ou supprimez cette carte hors ligne et refaites une récolte)."
+                }`,
+            );
+            simulation = null;
+        }
         if (simulation && !recording.simulee?.erreur) {
             try {
                 await this.connecterSimulee(recording, simulation);
@@ -111,11 +124,17 @@ class OfflineBoardSerial extends EventTarget {
                 console.warn(`${this.logHead} carte simulée inutilisable :`, e);
                 this.carte?.arreter();
                 this.carte = null;
-                recording.simulee = { erreur: String(e?.message ?? e) };
-                if (!this.garder(recording)) {
-                    return false;
+                if (recording.simulee?.commandes?.length) {
+                    // (contre-audit de 0829b0a1, E7) ses changements préparés restent, à envoyer ; rien d'autre n'est
+                    // préparé avant (board.js)
+                    gui_log("Carte hors ligne : carte simulée inutilisable, ses changements préparés sont gardés.");
+                } else {
+                    recording.simulee = { erreur: String(e?.message ?? e) };
+                    if (!this.garder(recording)) {
+                        return false;
+                    }
+                    boardChanged();
                 }
-                boardChanged();
             }
         }
         this.board = new OfflineBoard(recording, writeCodes(MSPCodes));
