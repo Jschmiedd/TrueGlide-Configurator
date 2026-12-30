@@ -6,6 +6,8 @@
 // REFUSER ou AVERTIR, jamais à permettre une écriture : tout le site partage ce stockage, et il se change à la main.
 // Le numéro unique reste dans le navigateur : jamais dans un message copiable ni un fichier.
 
+import { fromHex } from "./frames.js";
+
 const ESC_KEY = "trueglide-esc-drones";
 // au-delà, la lecture des ESC est trop vieille pour juger
 export const ESC_READ_MAX_AGE_DAYS = 30;
@@ -246,6 +248,57 @@ export function touchesEscLinked(writes, names) {
     return writes.some((w) =>
         w.cli !== undefined ? ESC_LINKED_SETTINGS.test(String(w.cli).trim()) : codes.has(Number(w.code)),
     );
+}
+
+// Octets de la LECTURE qui doivent aller avec les ESC, pour chaque écriture d'onglet : { read, bytes(lecture) }
+// (src/js/msp/MSPHelper.ts). Fonctions : le bit 3D (12) ; réglages avancés : le protocole ; moteurs : le DShot
+// bidirectionnel ; mélangeur et 3D : tout.
+const LINKED_BYTES = {
+    MSP_SET_FEATURE_CONFIG: { read: "MSP_FEATURE_CONFIG", bytes: (g) => [g[1] & 0x10] },
+    MSP_SET_ADVANCED_CONFIG: { read: "MSP_ADVANCED_CONFIG", bytes: (g) => [g[3]] },
+    MSP_SET_MOTOR_CONFIG: { read: "MSP_MOTOR_CONFIG", bytes: (g) => [g[8]] },
+    MSP_SET_MIXER_CONFIG: { read: "MSP_MIXER_CONFIG", bytes: (g) => [...g] },
+    MSP_SET_MOTOR_3D_CONFIG: { read: "MSP_MOTOR_3D_CONFIG", bytes: (g) => [...g] },
+};
+
+/**
+ * TrueGlide (contre-audit de 4ba9f86f, G2) : l'envoi CHANGE-t-il un réglage qui doit aller avec les ESC ? Un onglet
+ * renvoie toute sa page : la plupart des « Enregistrer » contiennent les fonctions ou le protocole sans y toucher.
+ * Comparé à la vraie carte branchée. read(code) -> réponse en hexadécimal, ou null ; apply : applyWrite (writes.js).
+ * Lecture impossible ou écriture inconnue : oui (prudent).
+ */
+export async function changesEscLinked(writes, names, read, apply) {
+    const suspects = writes.filter((w) => touchesEscLinked([w], names));
+    if (!suspects.length) {
+        return false;
+    }
+    const fake = { msp: {} };
+    for (const w of suspects) {
+        const name = ESC_LINKED_CODES.find((n) => names[n] === Number(w.code));
+        const rule = w.cli === undefined ? LINKED_BYTES[name] : undefined;
+        if (!rule) {
+            return true;
+        }
+        const code = names[rule.read];
+        const key = `${code}:`;
+        if (!(key in fake.msp)) {
+            const reply = await Promise.resolve(read(code, "")).catch(() => null);
+            if (typeof reply !== "string" || !reply.length) {
+                return true;
+            }
+            fake.msp[key] = reply;
+        }
+        const linked = () => rule.bytes(fromHex(fake.msp[key]));
+        const before = linked();
+        if (!apply(fake, names, Number(w.code), fromHex(w.payload ?? ""))) {
+            return true;
+        }
+        const after = linked();
+        if (before.length !== after.length || before.some((b, i) => b === undefined || b !== after[i])) {
+            return true;
+        }
+    }
+    return false;
 }
 
 const value = (lines, name) => {

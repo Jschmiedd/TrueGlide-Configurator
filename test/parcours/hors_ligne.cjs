@@ -17,6 +17,7 @@ const API = option("--api", "1.48.0");
 const CARTES = option("--carte", "recoltee,simulee").split(",");
 const PORT = Number(option("--port", 5210));
 const RAPPORT = option("--rapport", null);
+const ENVOI = !args.includes("--sans-envoi");
 const TOUS =
     "setup,ports,configuration,receiver,auxiliary,power,motors,servos,failsafe,tf_protections,tf_speeder,tf_navigation,tf_camera,tf_radio,pid_tuning,trueglide_tune,adjustments,gps,osd,vtx,led_strip,sensors,onboard_logging";
 const ONGLETS = option("--onglets", TOUS).split(",");
@@ -73,6 +74,7 @@ async function brancher(p, appareil) {
         const H = d.default ?? d.DeviceHandler;
         H.devicePicker.selectedDevice = appareil === "offline" ? "offline" : "manual";
         H.devicePicker.portOverride = "ws://carte-reelle/";
+        H.devicePicker.autoConnect = true;
         (await import("/js/serial_backend.ts")).connectDisconnect();
     }, appareil);
     return jusqua(async () => (await etat(p)).valide);
@@ -127,50 +129,205 @@ async function onglet(p, nom) {
     );
 }
 
-// un réglage changé (premier champ numérique, sinon premier interrupteur), puis « Enregistrer »
+// gestes propres à un onglet, quand « premier champ, puis Enregistrer » n'y change rien
+const SANS_ENREGISTRER = new Set(["setup"]);
+// ce que le FIRMWARE défait lui-même : la fonction GPS sans port série (validateAndFixConfig) ; le logiciel doit le dire
+const DEFAIT_PAR_LA_CARTE = { gps: /MSP_FEATURE_CONFIG : octet 0 envoyé \d+, relu \d+/ };
+
+// champ : { role, i } ; valeur affichée, ou null s'il n'est pas là
+async function valeurChamp(p, champ) {
+    const c = p.locator("#content, main").first().getByRole(champ.role).nth(champ.i);
+    if (!(await c.isVisible().catch(() => false))) {
+        return null;
+    }
+    return champ.role === "switch" ? c.getAttribute("aria-checked") : c.inputValue().catch(() => c.innerText());
+}
+
+// un réglage changé (premier champ numérique qui change vraiment, sinon premier interrupteur), puis « Enregistrer »
 async function modifierEtEnregistrer(p, notes) {
     const contenu = p.locator("#content, main").first();
-    let geste = null;
-    for (const [role, faire] of [
-        [
-            "spinbutton",
-            async (c) => {
-                await c.focus();
-                await c.press("ArrowUp");
-                await c.press("Tab");
-            },
-        ],
-        ["switch", (c) => c.click({ timeout: 2000 })],
-    ]) {
-        const liste = contenu.getByRole(role);
-        const n = Math.min(await liste.count(), 40);
-        for (let i = 0; i < n && !geste; i++) {
-            const c = liste.nth(i);
-            if ((await c.isVisible()) && (await c.isEnabled())) {
-                await faire(c)
-                    .then(() => (geste = `${role} ${i}`))
-                    .catch(() => {});
+    let champ = null;
+    for (const role of ["spinbutton", "switch"]) {
+        const n = Math.min(await contenu.getByRole(role).count(), 40);
+        for (let i = 0; i < n && !champ; i++) {
+            const c = contenu.getByRole(role).nth(i);
+            if (!(await c.isVisible()) || !(await c.isEnabled())) {
+                continue;
+            }
+            const avant = await valeurChamp(p, { role, i });
+            const touches = role === "switch" ? ["clic"] : ["ArrowUp", "ArrowDown"];
+            for (const t of touches) {
+                if (t === "clic") {
+                    await c.click({ timeout: 2000 }).catch(() => {});
+                } else {
+                    await c.focus().catch(() => {});
+                    await c.press(t).catch(() => {});
+                    await c.press("Tab").catch(() => {});
+                }
+                await attendre(400);
+                await fenetres(p, true, notes);
+                const apres = await valeurChamp(p, { role, i });
+                if (apres !== avant) {
+                    champ = { role, i, avant, apres };
+                    break;
+                }
             }
         }
-        if (geste) {
+        if (champ) {
             break;
         }
     }
     await attendre(500);
-    await fenetres(p, true, notes);
-    const boutons = contenu.getByRole("button", { name: /^(Enregistrer|Sauvegarder|Save|Appliquer)/i });
+    const boutons = contenu.getByRole("button", { name: /^(Enregistrer|Sauvegarder|Save|Appliquer)(?! sous)/i });
     for (let i = 0; i < (await boutons.count()); i++) {
         const b = boutons.nth(i);
         if ((await b.isVisible()) && (await b.isEnabled())) {
             const texte = (await b.innerText()).trim();
+            // valeur au moment d'enregistrer : l'onglet peut l'avoir arrondie
+            if (champ) {
+                champ.apres = await valeurChamp(p, champ);
+            }
             await b.click({ timeout: 3000 }).catch((e) => notes.push(`clic impossible : ${String(e).slice(0, 80)}`));
-            return { geste, bouton: texte };
+            return { champ, bouton: texte };
         }
     }
-    return { geste, bouton: null };
+    return { champ, bouton: null };
+}
+
+const dumpReel = (p) =>
+    p.evaluate(async () => {
+        const { send } = await import("/composables/useMspCliSession.ts");
+        return (await send("dump all", { timeoutMs: 30000 }))
+            .map((l) => l.trim())
+            .filter((l) => l && !l.startsWith("#"));
+    });
+
+// lignes du dump, chacune avec son profil
+function parProfil(lignes) {
+    let section = "";
+    return lignes.map((l) => {
+        if (/^(profile|rateprofile|battery_profile)\s+\d+$/.test(l)) {
+            section = l;
+            return l;
+        }
+        return `${section} | ${l}`;
+    });
+}
+
+// la vraie carte est branchée et l'envoi est fait par le bouton du Tableau de bord ; toutes les questions acceptées
+async function envoyer(p, origine, nom, champ) {
+    const r = { questions: [] };
+    await debrancher(p);
+    await p.evaluate((e) => {
+        window.__carteReelle.debrancher();
+        window.__carteReelle.eeprom = e ? Uint8Array.from(e) : null;
+    }, origine);
+    r.branchee = Boolean(await brancher(p, "reelle"));
+    await fenetres(p, false, []);
+    const avant = parProfil(await dumpReel(p));
+    const bouton = p.getByRole("button", { name: fr.tfOfflineSend.message, exact: true });
+    for (let essai = 0; essai < 2; essai++) {
+        await onglet(p, "dashboard");
+        if (
+            !(await bouton
+                .first()
+                .isVisible({ timeout: 5000 })
+                .catch(() => false))
+        ) {
+            await attendre(3000);
+        }
+        if (
+            !(await bouton
+                .first()
+                .isVisible()
+                .catch(() => false))
+        ) {
+            r.resultat = "bouton d'envoi absent";
+            return r;
+        }
+        await bouton.first().click();
+        await jusqua(async () => {
+            await fenetres(p, true, r.questions);
+            return p.evaluate(async () => {
+                const { offlineState: s } = await import("/js/trueglide/offline/harvest_state.js");
+                return !s.sending && Boolean(s.sent);
+            });
+        }, 120000);
+        r.resultat = await p.evaluate(
+            async () => (await import("/js/trueglide/offline/harvest_state.js")).offlineState.sent,
+        );
+        // 1er essai : la carte redémarre d'abord sans rien enregistrer, le pilote renvoie après la reconnexion
+        if (r.resultat !== fr.tfOfflineSendRebootFirst.message) {
+            break;
+        }
+        await attendre(2500);
+        if (!(await etat(p)).valide) {
+            await brancher(p, "reelle");
+        }
+        await fenetres(p, false, []);
+        await attendre(1000);
+    }
+    await attendre(2500);
+    if (!(await etat(p)).valide) {
+        await debrancher(p);
+        await brancher(p, "reelle");
+    }
+    await fenetres(p, false, []);
+    const apres = parProfil(await dumpReel(p));
+    r.changees = [
+        ...apres.filter((l) => !avant.includes(l)),
+        ...avant.filter((l) => !apres.includes(l)).map((l) => `(avant) ${l}`),
+    ];
+    r.restent = (await etat(p)).gardes.length;
+    if (champ) {
+        await onglet(p, nom);
+        await attendre(2500);
+        await fenetres(p, false, []);
+        r.relu = await valeurChamp(p, champ);
+    }
+    return r;
 }
 
 const journal = (p) => p.evaluate(() => (window.__journal ?? []).splice(0));
+
+// défauts d'un onglet, en clair (vide : rien à redire)
+function juger(o) {
+    const d = [];
+    const e = o.apres;
+    const prepares = e.gardes.length + (e.commandes?.length ?? 0);
+    const redemarre = /red[ée]marr/i.test(o.bouton ?? "");
+    const texte = [...o.notes, ...o.journal].join(" ");
+    if (!e.valide && !redemarre) {
+        d.push("liaison perdue");
+    }
+    if (!e.valide && redemarre && !o.revenue) {
+        d.push("la carte hors ligne n'est pas revenue après « Enregistrer et redémarrer »");
+    }
+    if (/rien n['’]est (enregistré|gardé)|rien n['’]a (donc )?été enregistré/i.test(texte) && prepares) {
+        d.push("l'écran dit que rien n'est enregistré, mais des changements sont préparés");
+    }
+    if (o.bouton && o.champ && !prepares && !/refus|pas pris en charge|jamais préparé/i.test(texte)) {
+        d.push("enregistré sans erreur à l'écran, mais rien n'est préparé");
+    }
+    if (e.attente.length) {
+        d.push("une relecture attend la vraie carte alors que rien n'a été envoyé");
+    }
+    if (o.envoi) {
+        const v = o.envoi;
+        if (DEFAIT_PAR_LA_CARTE[o.nom]?.test(v.resultat ?? "")) {
+            return d;
+        }
+        if (v.restent || !v.changees) {
+            d.push(`envoi pas fait : ${v.resultat}`);
+        } else if (o.champ && v.relu !== o.champ.apres) {
+            d.push(`champ demandé ${o.champ.apres}, relu ${v.relu} sur la vraie carte`);
+        }
+        if (v.changees && !v.restent && !v.changees.length) {
+            d.push("envoi annoncé, mais la vraie carte n'a pas changé");
+        }
+    }
+    return d;
+}
 
 async function parcours(p, carte, dossier) {
     const r = (rapport.cartes[carte] = { onglets: {} });
@@ -181,9 +338,10 @@ async function parcours(p, carte, dossier) {
     await attendre(2500);
     await p.evaluate(async (dossier) => {
         window.__carteReelle.dossier = dossier;
+        // journal du logiciel (gui_log) noté au fur et à mesure
         window.__journal = [];
-        const { useLogStore } = await import("/stores/log.ts").catch(() => ({}));
-        window.__log = Boolean(useLogStore);
+        const log = (await import("/stores/log.ts")).useLogStore();
+        log.$onAction(({ name, args }) => name === "add" && window.__journal.push(String(args[0])));
     }, dossier);
     r.connexion = await brancher(p, "reelle");
     await fenetres(p, false, []);
@@ -207,6 +365,7 @@ async function parcours(p, carte, dossier) {
     const recolte = await recolter();
     r.recolte = recolte.gardee;
     r.erreurRecolte = recolte.erreur;
+    const reelle = await p.evaluate(() => (window.__carteReelle.eeprom ? [...window.__carteReelle.eeprom] : null));
     dire("connexion", r.connexion, "récolte", r.recolte);
     if (!r.recolte) {
         dire(await p.evaluate(async () => (await import("/js/trueglide/offline/harvest_state.js")).offlineState.error));
@@ -229,13 +388,15 @@ async function parcours(p, carte, dossier) {
         await p.evaluate((o) => localStorage.setItem("trueglide-cartes-hors-ligne", o), origine);
         await brancher(p, "offline");
         const notes = [];
-        const o = (r.onglets[nom] = { ouvert: Boolean(await onglet(p, nom)) });
+        const o = (r.onglets[nom] = { nom, ouvert: Boolean(await onglet(p, nom)) });
         if (!o.ouvert) {
             dire(nom, "pas ouvert");
             continue;
         }
         await attendre(1800);
-        await fenetres(p, false, notes);
+        // avertissements déjà là à l'ouverture (accéléromètre pas calibré…) : sans rapport avec le geste
+        await fenetres(p, false, []);
+        await journal(p);
         Object.assign(o, await modifierEtEnregistrer(p, notes));
         await attendre(1500);
         await fenetres(p, true, notes);
@@ -243,20 +404,28 @@ async function parcours(p, carte, dossier) {
         await fenetres(p, true, notes);
         const e = await etat(p);
         Object.assign(o, { apres: e, notes, journal: await journal(p) });
-        dire(nom, {
-            geste: o.geste,
-            bouton: o.bouton,
-            valide: e.valide,
-            gardes: e.gardes,
-            commandes: e.commandes,
-            attente: e.attente,
-            notes,
-        });
+        if (!e.valide) {
+            o.revenue = Boolean(await jusqua(async () => (await etat(p)).valide, 15000));
+        }
+        if (!o.champ || !o.bouton) {
+            o.pasEssaye = SANS_ENREGISTRER.has(nom) ? "rien à enregistrer" : "aucun champ changé ou pas de bouton";
+        }
+        if (ENVOI && e.gardes.length + (e.commandes?.length ?? 0)) {
+            o.envoi = await envoyer(p, reelle, nom, o.champ);
+        }
+        o.defauts = juger(o);
+        dire(
+            `${o.defauts.length ? "DÉFAUT" : o.pasEssaye ? "pas essayé" : "ok"} ${nom} :`,
+            o.defauts.length ? o.defauts : (o.pasEssaye ?? ""),
+            { champ: o.champ, bouton: o.bouton, gardes: e.gardes, commandes: e.commandes },
+            o.envoi ? { envoi: o.envoi.resultat, changees: o.envoi.changees?.slice(0, 12), relu: o.envoi.relu } : "",
+        );
     }
 }
 
 (async () => {
     const vite = await serveur();
+    let total = 0;
     const b = await chromium.launch();
     try {
         const ctx = await b.newContext({ locale: "fr-FR", viewport: { width: 1500, height: 1100 } });
@@ -298,7 +467,14 @@ async function parcours(p, carte, dossier) {
             p.on("pageerror", (e) => erreurs.push(String(e).slice(0, 200)));
             await parcours(p, carte, s.dossier);
             rapport.cartes[carte].erreurs = erreurs;
+            const tous = Object.entries(rapport.cartes[carte].onglets);
+            const defauts = tous.filter(([, o]) => o.defauts?.length || !o.ouvert).length + new Set(erreurs).size;
+            total += defauts + (rapport.cartes[carte].recolte ? 0 : 1);
             dire("erreurs de page", [...new Set(erreurs)]);
+            dire(
+                `== ${carte} : ${defauts} défaut(s) ; pas essayés :`,
+                tous.filter(([, o]) => o.pasEssaye).map(([n]) => n),
+            );
             await p.close();
         }
     } finally {
@@ -308,6 +484,8 @@ async function parcours(p, carte, dossier) {
         await b.close();
         vite.kill();
     }
+    // code de sortie : 0 seulement si tout est bon
+    process.exitCode = total ? 2 : 0;
 })().catch((e) => {
     console.error("PARCOURS ARRÊTÉ", e);
     process.exit(1);

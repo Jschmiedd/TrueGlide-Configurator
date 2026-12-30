@@ -226,9 +226,18 @@ async function save() {
         state.value = "error";
         return;
     }
-    gui_log(i18n.getMessage("tfStudioBackupSaved", [backup.file]));
+    if (!backup.offline) {
+        gui_log(i18n.getMessage("tfStudioBackupSaved", [backup.file]));
+    }
     // TrueGlide (28/12/2026, audit) : la liste complète, comme Studio et Réglage
-    if (!(await askConfirm(i18n.getMessage("tfTrueglideSendConfirmList", [commands.length, commands.join("\n")])))) {
+    if (
+        !(await askConfirm(
+            i18n.getMessage(backup.offline ? "tfOfflinePrepareConfirmList" : "tfTrueglideSendConfirmList", [
+                commands.length,
+                commands.join("\n"),
+            ]),
+        ))
+    ) {
         state.value = "ready";
         return;
     }
@@ -273,7 +282,9 @@ async function save() {
         await discardAndReconnect();
         return;
     }
-    gui_log(i18n.getMessage("trueglideSaved"));
+    if (!saved.offline) {
+        gui_log(i18n.getMessage("trueglideSaved"));
+    }
     reportVerification(saved, backup.file);
 }
 
@@ -322,9 +333,18 @@ async function applyCameraPower() {
         state.value = "error";
         return;
     }
-    gui_log(i18n.getMessage("tfStudioBackupSaved", [backup.file]));
+    if (!backup.offline) {
+        gui_log(i18n.getMessage("tfStudioBackupSaved", [backup.file]));
+    }
     // TrueGlide (28/12/2026, audit) : la caméra non plus n'est pas écrite sans question
-    if (!(await askConfirm(i18n.getMessage("tfTrueglideSendConfirmList", [1, command])))) {
+    if (
+        !(await askConfirm(
+            i18n.getMessage(backup.offline ? "tfOfflinePrepareConfirmList" : "tfTrueglideSendConfirmList", [
+                1,
+                command,
+            ]),
+        ))
+    ) {
         state.value = "ready";
         return;
     }
@@ -350,7 +370,9 @@ async function applyCameraPower() {
         await discardAndReconnect();
         return;
     }
-    gui_log(i18n.getMessage("tfCameraDone"));
+    if (!saved.offline) {
+        gui_log(i18n.getMessage("tfCameraDone"));
+    }
     reportVerification(saved, backup.file);
 }
 

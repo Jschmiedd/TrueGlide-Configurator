@@ -121,8 +121,14 @@ describe("F2 : carte simulée : texte brut du CLI jugé ligne par ligne", () => 
         const frame = String.fromCharCode(...msp);
         await type("R", msp);
         expect(toFirmware).toBe(frame);
+        // « exit » : firmware simulé relancé, liaison gardée ; la demande suivante attend la relance (4ba9f86f, G13)
+        let relance;
+        port.carte.demarrer = vi.fn(() => new Promise((r) => (relance = r)));
         await type("#", "exit\r", msp);
-        expect(toFirmware).toBe(`${frame}#exit\r${frame}`);
+        expect(toFirmware).toBe(`${frame}#`);
+        relance();
+        await vi.waitFor(() => expect(toFirmware).toBe(`${frame}#${frame}`));
+        expect(shown).toMatch(/Leaving CLI mode/);
     });
 
     it("trame CLI interdite et trame permise dans le même envoi : seule la permise passe", async () => {

@@ -195,6 +195,10 @@ class OfflineBoardSerial extends EventTarget {
         const uid = uidNombres(recording.carte?.uid);
         this.carte = new CarteSimulee(simulation);
         this.carte.addEventListener("sortie", (e) => {
+            // relance en cours : réponses aux essais de démarrage, pas à une demande du logiciel
+            if (this.enRelance) {
+                return;
+            }
             this.bytesReceived += e.detail.byteLength;
             this.dispatchEvent(new CustomEvent("receive", { detail: e.detail }));
         });
@@ -262,7 +266,12 @@ class OfflineBoardSerial extends EventTarget {
                 }
             }
         } catch (e) {
+            // (contre-audit de 4ba9f86f, G12) dit à l'écran : les réglages sont gardés sur la carte simulée, mais la liste à
+            // envoyer est celle d'avant
             console.warn(`${this.logHead} commandes non recalculées :`, e);
+            gui_log(
+                `Carte hors ligne : vos derniers réglages sont enregistrés sur la carte simulée, mais la liste à envoyer n'a pas pu être mise à jour (${e?.message ?? e}). Enregistrez de nouveau avant d'envoyer.`,
+            );
         }
     }
 
@@ -327,7 +336,41 @@ class OfflineBoardSerial extends EventTarget {
         return { bytesSent: octets.byteLength };
     }
 
+    // « exit » : le firmware simulé redémarrerait et la liaison tomberait. TrueGlide (contre-audit de 4ba9f86f, G13) : il
+    // est relancé ici avec sa mémoire enregistrée, liaison gardée ; les réglages tapés sans « save » sont perdus, comme
+    // sur une vraie carte, et c'est dit. Les demandes reçues pendant la relance attendent.
+    quitterCli(reponses) {
+        this.cliBrut = false;
+        const perdus = this.nonEnregistres;
+        this.nonEnregistres = 0;
+        reponses.push(Uint8Array.from("exit\r\nLeaving CLI mode (carte simulée)\r\n", (c) => c.charCodeAt(0) & 0xff));
+        if (perdus) {
+            gui_log(
+                `Carte hors ligne : ${perdus} réglage(s) tapé(s) dans le CLI sans « save » : oubliés, comme sur une vraie carte.`,
+            );
+        }
+        const carte = this.carte;
+        const eeprom = loadBoardById(this.boardId)?.simulee?.eeprom;
+        this.enRelance = [];
+        carte
+            .demarrer(eeprom ? depuisBase64(eeprom) : null, this.uid)
+            .then(() => {
+                const attente = this.enRelance ?? [];
+                this.enRelance = null;
+                if (this.carte === carte && attente.length) {
+                    carte.envoyer(Uint8Array.from(attente));
+                }
+            })
+            .catch((e) => {
+                this.enRelance = null;
+                gui_log(`Carte hors ligne : la carte simulée n'a pas redémarré (${e?.message ?? e}).`);
+                this.disconnect();
+            });
+    }
+
     viderEntree() {
+        this.nonEnregistres = 0;
+        this.enRelance = null;
         this.cliBrut = false;
         this.ligneBrute = [];
         this.trame = [];
@@ -365,7 +408,9 @@ class OfflineBoardSerial extends EventTarget {
                 }
             }
         }
-        if (passe.length) {
+        if (passe.length && this.enRelance) {
+            this.enRelance.push(...passe);
+        } else if (passe.length) {
             this.carte.envoyer(Uint8Array.from(passe));
         }
         if (reponses.length) {
@@ -418,10 +463,14 @@ class OfflineBoardSerial extends EventTarget {
                 reponses.push(Uint8Array.from(reponse, (c) => c.charCodeAt(0) & 0xff));
                 return;
             }
-            passe.push(...Array.from(ligne, (c) => c.charCodeAt(0)), o);
             if (/^exit\b/i.test(ligne)) {
-                this.cliBrut = false;
+                this.quitterCli(reponses);
+                return;
             }
+            if (/^set\s+\w+\s*=/i.test(ligne)) {
+                this.nonEnregistres++;
+            }
+            passe.push(...Array.from(ligne, (c) => c.charCodeAt(0)), o);
         } else if (o >= 32 && o <= 126) {
             this.ligneBrute.push(o);
         }

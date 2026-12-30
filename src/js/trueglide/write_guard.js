@@ -19,6 +19,7 @@ import { isUsableDiff } from "./studio_tab.js";
 import { useFlightControllerStore } from "../../stores/fc";
 import { useConnectionStore } from "../../stores/connection";
 import { OFFLINE_PATH } from "../protocols/OfflineBoardSerial.js";
+import { uptimeSeconds } from "./clean_boot";
 import { boardIdentity } from "./offline/identity.js";
 
 // Lignes de réglage d'un « diff all », comparables d'une lecture à l'autre (sans commentaires ni lignes d'identité).
@@ -131,6 +132,11 @@ export function boardBackupFor(uid, file) {
 }
 
 // « diff all » de la carte branchée, enregistré sur l'ordinateur. { ok, lines, file } ou { ok: false, reason }.
+/** Le logiciel est-il connecté à la carte hors ligne (récoltée ou simulée) ? */
+export function offlineBoardOpen() {
+    return useConnectionStore().connectedTo === OFFLINE_PATH;
+}
+
 export async function backupBeforeWrite(label) {
     if (!isMspCliSupported()) {
         return {
@@ -146,6 +152,11 @@ export async function backupBeforeWrite(label) {
     }
     if (!isUsableDiff(lines)) {
         return { ok: false, reason: "diff all illisible" };
+    }
+    // (contre-audit de 4ba9f86f, G6) carte hors ligne : ce « diff all » n'est pas celui de la vraie carte : ni fichier, ni
+    // rangé parmi les sauvegardes, jamais proposé à la remise
+    if (offlineBoardOpen()) {
+        return { ok: true, lines, file: "", offline: true };
     }
     const date = new Date();
     const file = backupFileName(label, date);
@@ -555,7 +566,8 @@ export async function saveAndVerify(
     // carte enregistrée : la relecture se fera à sa prochaine connexion si le logiciel ne la reconnecte pas tout seul
     const uid = boardIdentity(useFlightControllerStore().config ?? {}).uid;
     // lu avant « save » : la liaison peut se couper
-    const offline = useConnectionStore().connectedTo === OFFLINE_PATH;
+    const offline = offlineBoardOpen();
+    const savedAt = Date.now();
     const saved = await saveAndReconnect();
     // TrueGlide (30/12/2026) : carte hors ligne : rien n'a été envoyé à la vraie carte. Pas de relecture, et surtout pas de
     // relecture en attente : elle porterait le numéro de la VRAIE carte, comparée à sa connexion à des réglages jamais
@@ -612,6 +624,14 @@ export async function saveAndVerify(
     }
     // la connexion vient de se faire : laisser le logiciel finir ses lectures avant d'ouvrir le CLI
     await new Promise((r) => setTimeout(r, 2000));
+    // TrueGlide (contre-audit de 4ba9f86f, G8) : la carte a-t-elle vraiment redémarré ? L'état du logiciel ne le prouve pas
+    // (il change dès la demande) : son temps de fonctionnement doit être plus court que le temps passé depuis « save »
+    const up = uptimeSeconds(await send("status", { timeoutMs: 5000 }).catch(() => []));
+    if (up !== null && up * 1000 > Date.now() - savedAt + 2000) {
+        return uncertain(
+            "la carte n'a pas redémarré après « save » : enregistrement non confirmé, débrancher puis rebrancher et vérifier",
+        );
+    }
     let after;
     try {
         after = await send("diff all", { timeoutMs: 20000 });

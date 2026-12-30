@@ -775,6 +775,10 @@ export class OfflineBoard {
         if (CLI_READ.test(c)) {
             return [`# ${c} : pas de réponse récoltée (carte hors ligne)`];
         }
+        // réglages déjà gardés : « save » n'a rien à faire, ce n'est pas un refus
+        if (/^save$/i.test(c)) {
+            return ["# save : réglages déjà gardés hors ligne, rien n'est envoyé à la vraie carte"];
+        }
         if (/^(save|exit|defaults|bl|dfu|reboot|flash_erase)\b/i.test(c)) {
             return [`###ERROR ${c} : impossible hors ligne`];
         }

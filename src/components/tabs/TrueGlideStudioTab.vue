@@ -131,10 +131,19 @@ async function sendCommands(id, texte) {
             post(resultMessage(id, false, i18n.getMessage("tfOfflineBackupFailed", [backup.reason])));
             return;
         }
-        gui_log(i18n.getMessage("tfStudioBackupSaved", [backup.file]));
+        if (!backup.offline) {
+            gui_log(i18n.getMessage("tfStudioBackupSaved", [backup.file]));
+        }
         // contre-audit N4 : la liste complète des commandes, pas seulement leur nombre. TrueGlide (28/12/2026, audit) :
         // après la sauvegarde lue et contrôlée, comme partout
-        if (!(await askConfirm(i18n.getMessage("tfStudioSendConfirmList", [commands.length, commands.join("\n")])))) {
+        if (
+            !(await askConfirm(
+                i18n.getMessage(backup.offline ? "tfOfflinePrepareConfirmList" : "tfStudioSendConfirmList", [
+                    commands.length,
+                    commands.join("\n"),
+                ]),
+            ))
+        ) {
             post(resultMessage(id, false, i18n.getMessage("tfStudioSendCancelled")));
             return;
         }
@@ -166,7 +175,7 @@ async function sendCommands(id, texte) {
                 return;
             }
         }
-        const text = i18n.getMessage("tfStudioSendDone", [commands.length]);
+        const text = i18n.getMessage(backup.offline ? "tfOfflinePreparedOnly" : "tfStudioSendDone", [commands.length]);
         post(resultMessage(id, true, text));
         gui_log(text);
         const saved = await saveAndVerify(backup.lines, { commands, file: backup.file });

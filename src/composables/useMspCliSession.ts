@@ -229,7 +229,11 @@ export function findCliSettingAllowedValues(lines: string[] | null | undefined):
 export async function saveAndReconnect(): Promise<SaveAndReconnectResult> {
     let saveError: unknown = null;
     try {
-        await sendSave();
+        // TrueGlide (contre-audit de 4ba9f86f, G8) : un « save » refusé répond normalement, avec une ligne d'erreur
+        const refused = findCliError(await sendSave());
+        if (refused) {
+            saveError = new Error(refused);
+        }
     } catch (error) {
         if (isConnectionClosedError(error)) {
             // Save accepted; the FC is rebooting (the port closed before it could reply).

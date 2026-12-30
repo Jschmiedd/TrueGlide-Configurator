@@ -31,7 +31,8 @@ import { cliRefused, listingRefused } from "../studio_tab.js";
 import { apiTooNew } from "../api_guard";
 import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
 import { forbiddenWrite } from "./safety.js";
-import { harvestedProfiles, unknownSettingWrite } from "./profiles.js";
+import { finalProfiles, harvestedProfiles, unknownSettingWrite } from "./profiles.js";
+import { applyWrite } from "./writes.js";
 import { invalidSetValue } from "./board.js";
 import {
     escCoherenceProblems,
@@ -40,7 +41,7 @@ import {
     escUidOf,
     readEscDrone,
     readFcMotorState,
-    touchesEscLinked,
+    changesEscLinked,
 } from "./esc_link.js";
 import { escPassthroughPending, isEscTabHoldingPort } from "../esc_tab.js";
 import { consumeCleanBoot, markSendEnded, markSendStarted, proveCleanBoot, sendInProgress } from "../clean_boot";
@@ -60,6 +61,22 @@ const say = (key, args) => i18n.getMessage(key, args) || key;
 // TrueGlide (22/11/2026) : résultat d'un envoi réussi, avec tout le résultat de la relecture (relecture en attente,
 // réglages contrôlés, réglages relus avec une autre valeur) ; sinon l'écran disait « non relue » au lieu de « relue à
 // la prochaine connexion », et un réglage relu avec une autre valeur n'était jamais signalé.
+// TrueGlide (contre-audit de 4ba9f86f, G10) : profils actifs de la vraie carte après un envoi relu depuis la carte
+// simulée (« profile N » envoyés) ; sans cela, l'envoi suivant était refusé (« autres profils actifs »). Pas pour la
+// carte récoltée : ses lectures restent celles de l'ancien profil, il faut une nouvelle récolte (refus gardé).
+function followSentProfiles(rec) {
+    const last = finalProfiles(rec.simulee.commandes);
+    for (const [kind, field] of [
+        ["profile", "profil"],
+        ["rateprofile", "profilRate"],
+        ["battery_profile", "profilBatterie"],
+    ]) {
+        if (Number.isInteger(last[kind]) && Number.isInteger(rec.carte?.[field])) {
+            rec.carte[field] = last[kind];
+        }
+    }
+}
+
 // TrueGlide (contre-audit de b6528127, D9) : carte hors ligne gardée après l'envoi ; impossible (mémoire du navigateur
 // pleine, carte changée dans un autre onglet) : rend la raison, que l'écran dit (avant : exception, écran bloqué sur
 // « envoi »). Rien n'est alors changé dans le navigateur : les changements préparés y restent.
@@ -193,11 +210,38 @@ export function settlePendingSendDetails(uid, result) {
     rec.notReread = [];
     rec.enAttenteRelecture = false;
     if (rec.simulee?.commandes?.length) {
+        followSentProfiles(rec);
         rec.simulee.base = rec.simulee.baseApres ?? rec.simulee.base;
         rec.simulee.commandes = [];
     }
     const storageError = keepBoard(rec);
     return { settled: storageError === null, storageError };
+}
+
+// TrueGlide (contre-audit de 4ba9f86f, G11) : lignes du « dump all » qui sont des valeurs PAR DÉFAUT : celles absentes du
+// « diff all » de la même récolte, profil par profil (avant : une valeur réglée à la récolte, remise par défaut depuis
+// sur la vraie carte, passait pour la valeur d'avant, et la question à risque n'était pas posée). null sans les deux.
+export function defaultLines(dump, diff) {
+    if (!Array.isArray(dump) || !Array.isArray(diff)) {
+        return null;
+    }
+    const walk = (lines, visit) => {
+        let section = "";
+        for (const raw of lines) {
+            const line = String(raw).trim();
+            if (/^(profile|rateprofile|battery_profile|osd_profile)\s+\d+$/i.test(line)) {
+                section = line.toLowerCase();
+                visit(line, null);
+            } else {
+                visit(line, `${section}|${line.match(/^set\s+(\w+)\s*=/i)?.[1]?.toLowerCase() ?? line}`);
+            }
+        }
+    };
+    const set = new Set();
+    walk(diff, (line, key) => key && set.add(key));
+    const out = [];
+    walk(dump, (line, key) => (key === null || !set.has(key)) && out.push(line));
+    return out;
 }
 
 // Rend { ok } ou { ok: false, reason, index, write, reply }.
@@ -278,7 +322,8 @@ export async function checkBeforeSend() {
     }
     // TrueGlide (29/12/2026, lot II) : l'envoi change un réglage qui doit aller avec les ESC (sens, 3D, protocole,
     // DShot bidirectionnel, mélangeur) : il faut une lecture des ESC de ce drone (onglet ESC) pour vérifier l'accord
-    if (touchesEscLinked(writes, MSPCodes) && !readEscDrone(escUidOf(useFlightControllerStore().config.uid))) {
+    const escLinked = await changesEscLinked(writes, MSPCodes, mspReader(MSP), applyWrite);
+    if (escLinked && !readEscDrone(escUidOf(useFlightControllerStore().config.uid))) {
         return { ok: false, reason: "escInconnus" };
     }
     // TrueGlide (28/12/2026, audit ; 29/12, défaut 7) : écriture d'onglet que la carte ne pourra pas relire (pas de
@@ -291,7 +336,7 @@ export async function checkBeforeSend() {
         );
         return { ok: false, reason: "nonRelisible", profile, write: blind.write };
     }
-    return { ok: true, rec, writes };
+    return { ok: true, rec, writes, escLinked };
 }
 
 // TrueGlide (contre-audit de b6528127, D3) : la marque « envoi en cours » est retirée à la fin, quelle qu'elle soit ;
@@ -365,8 +410,9 @@ async function sendPreparedSteps({
         return running;
     });
     const riskyCodes = new Set(RISKY_MSP_NAMES.map((n) => MSPCodes[n]).filter((c) => c !== undefined));
-    // PID absents de la sauvegarde (valeur par défaut) : valeur du « dump all » récolté sur cette carte
-    const dump = rec.cli?.["dump all"] ?? null;
+    // PID absents de la sauvegarde (valeur par défaut) : valeur du « dump all » récolté sur cette carte, seulement pour
+    // ceux qui étaient déjà par défaut à la récolte
+    const dump = defaultLines(rec.cli?.["dump all"], rec.cli?.["diff all"]);
     const risky = [
         ...riskyChanges(cliCommands, backup.lines, startProfile, dump, { sameAsTabs: true }),
         ...writes
@@ -453,7 +499,7 @@ async function sendPreparedSteps({
     }
     // TrueGlide (29/12/2026, lot II) : accord carte / ESC vérifié sur la carte elle-même, en mémoire vive, après toutes
     // les écritures et avant « save » ; désaccord ou lecture impossible : la carte redémarre sans enregistrer
-    if (touchesEscLinked(writes, MSPCodes)) {
+    if (pre.escLinked) {
         const escDrone = readEscDrone(escUidOf(useFlightControllerStore().config.uid));
         let fc = null;
         try {
@@ -545,6 +591,7 @@ async function sendPreparedSteps({
     rec.enAttenteRelecture = false;
     if (rec.simulee?.commandes?.length) {
         // la vraie carte est maintenant comme la carte simulée : nouveau départ
+        followSentProfiles(rec);
         rec.simulee.base = rec.simulee.baseApres ?? rec.simulee.base;
         rec.simulee.commandes = [];
     }

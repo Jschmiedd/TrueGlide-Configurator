@@ -480,10 +480,19 @@ async function appliquer(commandes, sansManquants = false) {
         if (!sauvegarde.ok) {
             throw new Error(i18n.getMessage("tfOfflineBackupFailed", [sauvegarde.reason]));
         }
-        gui_log(i18n.getMessage("tfStudioBackupSaved", [sauvegarde.file]));
+        if (!sauvegarde.offline) {
+            gui_log(i18n.getMessage("tfStudioBackupSaved", [sauvegarde.file]));
+        }
         // TrueGlide (28/12/2026, audit) : la question vient après la sauvegarde lue et contrôlée, comme partout ; le
         // pilote relit la liste avant l'écriture
-        if (!(await askConfirm(i18n.getMessage("tftuneApplyConfirm", [commandes.length, commandes.join("\n")])))) {
+        if (
+            !(await askConfirm(
+                i18n.getMessage(sauvegarde.offline ? "tfOfflinePrepareConfirmList" : "tftuneApplyConfirm", [
+                    commandes.length,
+                    commandes.join("\n"),
+                ]),
+            ))
+        ) {
             occupe.value = false;
             return;
         }
@@ -519,7 +528,9 @@ async function appliquer(commandes, sansManquants = false) {
         await discardAndReconnect();
         return;
     }
-    gui_log(i18n.getMessage("tftuneApplied"));
+    if (!enregistre.offline) {
+        gui_log(i18n.getMessage("tftuneApplied"));
+    }
     const verification = verificationMessage(enregistre, sauvegarde.file, (k, a) => i18n.getMessage(k, a));
     gui_log(verification);
     if (enregistre.lost || enregistre.mismatches?.length) {

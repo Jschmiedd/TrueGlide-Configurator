@@ -40,7 +40,7 @@ describe("sauvegarde avant la première question", () => {
 
 it("onglet TrueGlide : question générale avec la liste (comme Studio et Réglage)", () => {
     const b = body(source("src/components/tabs/TrueGlideTab.vue"), "save");
-    expect(b).toMatch(/askConfirm\(i18n\.getMessage\("tfTrueglideSendConfirmList"/);
+    expect(b).toMatch(/askConfirm\([\s\S]{0,120}"tfTrueglideSendConfirmList"/);
 });
 
 describe("réponses du CLI : le même contrôle partout (cliRefused)", () => {
