@@ -6,8 +6,10 @@
 
 // lignes jamais envoyées : identité de la puce et de la carte, commandes d'enchaînement, et ce que seule la vraie
 // carte peut mesurer (étalonnages des capteurs, compteurs de vol) : la carte simulée ne doit jamais l'écraser
+// TrueGlide (audit du lot 4 de b6528127, P1) : l'ordre des moteurs non plus (jamais préparé hors ligne : les moteurs ne
+// tournent pas), même s'il a changé sur la carte simulée
 const IGNOREES =
-    /^(mcu_id|signature|board_name|manufacturer_id|batch|defaults|save|dump|diff|version)\b|^set (acc_calibration|mag_calibration|gyro_calibration\w*|stats_\w+) =/;
+    /^(mcu_id|signature|board_name|manufacturer_id|batch|defaults|save|dump|diff|version)\b|^set (acc_calibration|mag_calibration|gyro_calibration\w*|stats_\w+|motor_output_reordering) =/;
 // sélection d'un profil (le dump les écrit avant les réglages de ce profil)
 const PROFIL = /^(profile|rateprofile|battery_profile|osd_profile)\s+\d+$/;
 

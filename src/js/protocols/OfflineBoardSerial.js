@@ -5,7 +5,7 @@
 //    TrueGlide exact de la carte qui répond, dans un Web Worker (src/js/trueglide/offline/simulation.js) ;
 //  - récolte : sinon, il répond avec ce que la carte a répondu pendant la récolte (src/js/trueglide/offline/board.js).
 
-import { OfflineBoard, writeCodes } from "../trueglide/offline/board.js";
+import { MOTOR_ORDER_REASON, OfflineBoard, writeCodes } from "../trueglide/offline/board.js";
 import { FrameReader, encodeCli, encodeResponse } from "../trueglide/offline/frames.js";
 import {
     CarteSimulee,
@@ -33,13 +33,19 @@ export const OFFLINE_PATH = "offline";
 
 // Carte simulée : demandes qui n'ont de sens que sur la vraie carte. Les étalonnages sont refusés (ils écriraient
 // des valeurs mesurées sur une carte simulée immobile) ; les moteurs et le passage vers les ESC ne font rien.
-const REFUSEES = new Set([MSPCodes.MSP_ACC_CALIBRATION, MSPCodes.MSP_MAG_CALIBRATION]);
+const REFUSEES = new Set([
+    MSPCodes.MSP_ACC_CALIBRATION,
+    MSPCodes.MSP_MAG_CALIBRATION,
+    // TrueGlide (audit du lot 4 de b6528127, P1) : ordre des moteurs, comme sur la carte récoltée
+    MSPCodes.MSP2_SET_MOTOR_OUTPUT_REORDERING,
+]);
 const SANS_EFFET = new Set([MSPCodes.MSP_SET_MOTOR, MSPCodes.MSP_SET_PASSTHROUGH, MSPCodes.MSP2_SEND_DSHOT_COMMAND]);
 // TrueGlide (contre-audit de b6528127, D11) : commandes du CLI jamais passées au firmware simulé : remise d'usine
 // (« defaults » puis « save » préparerait une remise à zéro complète), moteurs, bootloader, effacement de la mémoire de
 // vol. « save » reste permis : il enregistre la mémoire de la carte simulée, d'où sont tirées les commandes à envoyer
 // (un « set » tapé n'est préparé qu'après « save », comme sur une vraie carte).
-const CLI_REFUSEES = /^(defaults|motor|bl|dfu|flash_erase|msc)\b/i;
+const CLI_REFUSEES = /^(defaults|motor|bl|dfu|flash_erase|msc)\b|^set\s+motor_output_reordering\s*=/i;
+const ORDRE_MOTEURS = /^set\s+motor_output_reordering\s*=/i;
 
 class OfflineBoardSerial extends EventTarget {
     constructor() {
@@ -283,9 +289,8 @@ class OfflineBoardSerial extends EventTarget {
             setTimeout(() => {
                 for (const m of cliRefusees) {
                     const c = String(m.command).trim();
-                    const reply = encodeCli([
-                        `# ${c} : refusée sur la carte simulée (sans effet hors ligne, jamais envoyée)`,
-                    ]);
+                    const why = ORDRE_MOTEURS.test(c) ? MOTOR_ORDER_REASON : "sans effet hors ligne, jamais envoyée";
+                    const reply = encodeCli([`###ERROR ${c} : refusée sur la carte simulée (${why})`]);
                     this.bytesReceived += reply.byteLength;
                     this.dispatchEvent(new CustomEvent("receive", { detail: reply }));
                 }
@@ -300,6 +305,9 @@ class OfflineBoardSerial extends EventTarget {
         setTimeout(() => {
             for (const m of gardees) {
                 const reply = encodeResponse(m.version, m.code, new Uint8Array(0), REFUSEES.has(m.code));
+                if (m.code === MSPCodes.MSP2_SET_MOTOR_OUTPUT_REORDERING) {
+                    gui_log(`Carte hors ligne : ${MOTOR_ORDER_REASON}`);
+                }
                 this.bytesReceived += reply.byteLength;
                 this.dispatchEvent(new CustomEvent("receive", { detail: reply }));
             }

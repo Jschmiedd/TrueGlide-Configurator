@@ -182,7 +182,7 @@ const UNMODELED_WRITES = {
 };
 // TrueGlide (contre-audit de b6528127, D8) : l'ordre des moteurs se trouve en faisant tourner chaque moteur : jamais
 // préparé hors ligne (l'ordre cliqué serait au hasard), ni par l'assistant ni par le CLI
-const MOTOR_ORDER_REASON =
+export const MOTOR_ORDER_REASON =
     "ordre des moteurs : jamais préparé hors ligne (les moteurs ne tournent pas, l'ordre serait au hasard). Faites-le carte branchée.";
 const unmodeledReason = (label) =>
     label === "ordre des moteurs"

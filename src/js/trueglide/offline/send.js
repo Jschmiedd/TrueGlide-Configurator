@@ -135,14 +135,21 @@ export function escContext() {
 // aucun écart, rien de non relu) : les changements préparés gardés pour cette relecture sont effacés. Rend true si
 // effacés.
 export function settlePendingSend(uid, result) {
+    return settlePendingSendDetails(uid, result).settled;
+}
+
+// TrueGlide (audit du lot 4 de b6528127, P2) : même chose, avec la raison si la carte hors ligne n'a pas pu être mise à
+// jour (mémoire du navigateur pleine…) : { settled, storageError }. L'écran la dit (avant : « relu, tout en place »,
+// et les changements restaient en attente sans le dire).
+export function settlePendingSendDetails(uid, result) {
     const own = findBoardIndex(uid);
     if (own < 0 || !result?.verified || result.lost || result.mismatches?.length || result.unchecked) {
-        return false;
+        return { settled: false, storageError: null };
     }
     setActiveBoard(own);
     const rec = loadBoard();
     if (!rec?.enAttenteRelecture) {
-        return false;
+        return { settled: false, storageError: null };
     }
     rec.writes = [];
     rec.notReread = [];
@@ -151,7 +158,8 @@ export function settlePendingSend(uid, result) {
         rec.simulee.base = rec.simulee.baseApres ?? rec.simulee.base;
         rec.simulee.commandes = [];
     }
-    return keepBoard(rec) === null;
+    const storageError = keepBoard(rec);
+    return { settled: storageError === null, storageError };
 }
 
 // Rend { ok } ou { ok: false, reason, index, write, reply }.
