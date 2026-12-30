@@ -13,13 +13,16 @@ import OfflineBoardSerial from "../../src/js/protocols/OfflineBoardSerial.js";
 import { OfflineBoard, emptyRecording, writeCodes } from "../../src/js/trueglide/offline/board.js";
 import { FrameReader, encodeCli, encodeResponse } from "../../src/js/trueglide/offline/frames.js";
 import { useCli } from "../../src/composables/useCli";
+import { useMspCliSession } from "../../src/composables/useMspCliSession";
+import { cliRefused } from "../../src/js/trueglide/studio_tab.js";
 
-const wire = vi.hoisted(() => ({ sent: [] }));
+const wire = vi.hoisted(() => ({ sent: [], port: null }));
 vi.mock("../../src/js/serial", () => ({
     serial: {
         connected: true,
         send: vi.fn(async (data, callback) => {
             wire.sent.push(new TextDecoder().decode(new Uint8Array(data)));
+            await wire.port?.send(data);
             callback?.({ bytesSent: data.byteLength });
             return { bytesSent: data.byteLength };
         }),
@@ -135,7 +138,117 @@ describe("F2 : carte simulée : texte brut du CLI jugé ligne par ligne", () => 
     });
 });
 
-describe("carte récoltée : Tab dans l'onglet CLI", () => {
+// du logiciel à la carte hors ligne : vrai msp.ts, vrai transport ; seul le firmware simulé est remplacé
+describe("F1 et F2 : chemin complet du pilote, sur les deux cartes hors ligne", () => {
+    let done;
+    const received = [];
+    const boards = {
+        "carte récoltée": (port) => {
+            const rec = emptyRecording();
+            rec.cli["dump all"] = ["set p_roll = 45", "set i_roll = 80", "set motor_poles = 14"];
+            port.board = new OfflineBoard(rec, writeCodes(MSPCodes));
+            port.garder = () => true;
+            done = () => rec.writes.map((w) => w.cli);
+        },
+        "carte simulée": (port) => {
+            const reader = new FrameReader("request");
+            let raw = null;
+            port.reader = new FrameReader("request");
+            port.carte = {
+                arreter() {},
+                envoyer(octets) {
+                    for (const o of octets) {
+                        if (raw === null && o === 0x23 && reader.state === "idle") {
+                            raw = "";
+                        } else if (raw === null) {
+                            for (const m of reader.feed([o])) {
+                                received.push(m.command);
+                                const set = m.command.match(/^set (\w+) = (.*)$/);
+                                const reply = encodeCli([set ? `${set[1]} set to ${set[2]}` : "", ""]);
+                                port.dispatchEvent(new CustomEvent("receive", { detail: reply }));
+                            }
+                        } else if (o === 10) {
+                            received.push(raw);
+                            raw = "";
+                        } else {
+                            raw += String.fromCharCode(o);
+                        }
+                    }
+                },
+            };
+            done = () => received.filter((c) => c.startsWith("set "));
+        },
+    };
+
+    for (const [name, open] of Object.entries(boards)) {
+        describe(name, () => {
+            beforeEach(() => {
+                setActivePinia(createPinia());
+                received.length = 0;
+                MSP.disconnect_cleanup(); // file du CLI vide (commande sans réponse d'un test d'avant)
+                const slot = "offlineActionGuard" in MSP ? "offlineActionGuard" : "writeGuard";
+                MSP[slot] = makeOfflineActionGuard(MSPCodes);
+                wire.port = new OfflineBoardSerial();
+                wire.port.addEventListener("receive", (e) => MSP.read({ data: e.detail }));
+                open(wire.port);
+                return () => {
+                    MSP[slot] = null;
+                    wire.port = null;
+                };
+            });
+
+            it("preset : réglages pris, « defaults » signalé en erreur et jamais exécuté", async () => {
+                const r = await useMspCliSession().runBatch(["# preset", "set p_roll = 50", "defaults nosave"]);
+                expect(r.errors.map((e) => e.command)).toEqual(["defaults nosave"]);
+                expect(r.errors[0].errors[0]).toMatch(/^###ERROR/);
+                expect(done()).toEqual(["set p_roll = 50"]);
+                expect(received).not.toContain("defaults nosave");
+            });
+
+            it("onglet TrueGlide : la réponse est acceptée par son contrôle", async () => {
+                const command = "set motor_poles = 12";
+                expect(cliRefused(await useMspCliSession().send(command), command)).toBeNull();
+                expect(done()).toEqual([command]);
+            });
+
+            it("onglet CLI : ligne tapée, Tab, puis plusieurs lignes collées", async () => {
+                const cli = useCli();
+                await wire.port.send(new TextEncoder().encode("#"));
+                cli.sendLine("set p_roll = 51");
+                await wire.port.send(new TextEncoder().encode("set i_r\t"));
+                for (const l of ["set i_roll = 91", "defaults", "set motor_poles = 12"]) {
+                    cli.sendLine(l);
+                }
+                await vi.waitFor(() =>
+                    expect(done()).toEqual(["set p_roll = 51", "set i_roll = 91", "set motor_poles = 12"]),
+                );
+                expect(received).not.toContain("defaults");
+            });
+        });
+    }
+});
+
+describe("carte récoltée : onglet CLI", () => {
+    it("quitter l'onglet CLI (« exit » + CR) : la carte répond de nouveau aux onglets", () => {
+        const rec = emptyRecording();
+        rec.msp[`${MSPCodes.MSP_PID}:`] = "2d501e";
+        const b = new OfflineBoard(rec, writeCodes(MSPCodes));
+        const ask = encodeResponse(1, MSPCodes.MSP_PID, new Uint8Array(0));
+        ask[2] = 0x3c;
+        b.handle(new TextEncoder().encode("#exit\r"));
+        const { replies } = b.handle(ask);
+        expect(new FrameReader("response").feed(replies[0])[0].payload).toEqual(Uint8Array.from([0x2d, 0x50, 0x1e]));
+    });
+
+    it("ligne finie par CR LF : exécutée une fois", () => {
+        const rec = emptyRecording();
+        rec.cli["dump all"] = ["set p_roll = 45"];
+        const b = new OfflineBoard(rec, writeCodes(MSPCodes));
+        const { replies } = b.handle(new TextEncoder().encode("#set p_roll = 50\r\n"));
+        expect(rec.writes).toEqual([{ cli: "set p_roll = 50" }]);
+        expect(replies).toHaveLength(2);
+    });
+
     it("le début de ligne ne se colle pas devant la ligne entière", () => {
         const rec = emptyRecording();
         rec.cli["dump all"] = ["set p_roll = 45"];

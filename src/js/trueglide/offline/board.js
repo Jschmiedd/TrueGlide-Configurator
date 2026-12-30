@@ -360,9 +360,14 @@ export class OfflineBoard {
         if (!this.rawCli) {
             this.rawCli = true;
             this.rawLine = [];
+            this.rawAfterCr = false;
             return "\r\nEntering CLI Mode (carte hors ligne : les réglages tapés sont gardés pour l'envoi), type 'exit' to return\r\n\r\n# ";
         }
-        if (o === CR) {
+        // fin de ligne : CR ou LF, comme le firmware (« exit » + CR en quittant l'onglet CLI ; avant : CR ignoré, la carte
+        // restait dans le CLI, ne répondait plus aux onglets et la liaison tombait) ; LF juste après CR : même fin de ligne
+        const afterCr = this.rawAfterCr;
+        this.rawAfterCr = o === CR;
+        if (o === LF && afterCr) {
             return null;
         }
         // Tab (complétion du firmware) : rien n'est réaffiché, le logiciel renvoie donc la ligne entière : le début déjà
@@ -371,7 +376,7 @@ export class OfflineBoard {
             this.rawLine = [];
             return null;
         }
-        if (o !== LF) {
+        if (o !== LF && o !== CR) {
             this.rawLine.push(o);
             return null;
         }
