@@ -699,7 +699,8 @@ export class OfflineBoard {
         if (fromProfile) {
             return fromProfile;
         }
-        if (c in this.rec.cli) {
+        // (contre-audit de 0829b0a1, E9) seulement les réponses récoltées : jamais « constructor », « toString »…
+        if (Object.hasOwn(this.rec.cli, c)) {
             return this.rec.cli[c];
         }
         // changement de profil : gardé pour l'envoi, les « set » suivants vont dans ce profil

@@ -10178,6 +10178,9 @@
     "tfOfflineSendStorageError": {
         "message": "Attention : la carte hors ligne n'a pas pu être mise à jour dans ce navigateur ($1). Ses changements préparés y sont encore : ne les renvoyez pas. Refaites une récolte de cette carte."
     },
+    "tfOfflineSendChangedElsewhere": {
+        "message": "Rien n'a été envoyé : la carte hors ligne a changé depuis les questions (autre onglet du navigateur ?). Vérifiez les changements, puis envoyez à nouveau."
+    },
     "tfOfflineActionRefused": {
         "message": "Carte hors ligne : $1 non exécuté (cela n'agit que sur une vraie carte). Rien n'a été changé."
     },

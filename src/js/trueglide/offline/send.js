@@ -174,7 +174,7 @@ export async function checkBeforeSend() {
     }
     // TrueGlide (29/12/2026, lot II) : jamais pendant que l'onglet ESC tient la carte, ni avant que la carte ait
     // redémarré après la passerelle ESC (elle est alors relue avant toute écriture)
-    if (isEscTabHoldingPort() || escPassthroughPending()) {
+    if (isEscTabHoldingPort() || escPassthroughPending({ uid: boardIdentity(useFlightControllerStore().config).uid })) {
         return { ok: false, reason: "esc" };
     }
     // TrueGlide (29/12/2026, audit du lot II, D5) : avant chaque envoi, la carte est redémarrée sans rien enregistrer
@@ -253,18 +253,35 @@ export async function checkBeforeSend() {
 
 // TrueGlide (contre-audit de b6528127, D3) : la marque « envoi en cours » est retirée à la fin, quelle qu'elle soit ;
 // seule une page coupée pendant l'envoi la laisse (la carte est alors redémarrée sans enregistrer à sa connexion).
+// TrueGlide (contre-audit de 0829b0a1, E1) : retirée seulement si l'envoi a réussi ; arrêté après des écritures, elle
+// reste (la carte est redémarrée sans enregistrer à sa prochaine connexion, même si le redémarrage demandé ici n'a pas
+// eu lieu : liaison coupée).
 export async function sendPrepared(options = {}) {
+    let result;
     try {
-        return await sendPreparedSteps(options);
+        result = await sendPreparedSteps(options);
+        return result;
     } finally {
-        markSendEnded();
+        markSendEnded({ keep: !result?.ok });
     }
 }
 
-async function sendPreparedSteps({ onProgress, force = false, risksOk = false, backup: earlier = null } = {}) {
+async function sendPreparedSteps({
+    onProgress,
+    force = false,
+    risksOk = false,
+    backup: earlier = null,
+    seen = null,
+} = {}) {
     const pre = await checkBeforeSend();
     if (!pre.ok) {
         return pre;
+    }
+    // TrueGlide (contre-audit de 0829b0a1, E3) : la carte hors ligne montrée dans les questions (seen : son id et sa
+    // version lus avant la 1re question) a changé depuis (autre onglet du navigateur) : rien n'est envoyé, un
+    // changement pas montré ne part jamais
+    if (seen && (pre.rec?.id !== seen.id || (pre.rec?.rev ?? 0) !== (seen.rev ?? 0))) {
+        return { ok: false, reason: "changeeAilleurs" };
     }
     const { rec, writes } = pre;
     // sauvegarde de la vraie carte sur l'ordinateur avant toute écriture (audit du 06/11/2026)
@@ -347,7 +364,7 @@ async function sendPreparedSteps({ onProgress, force = false, risksOk = false, b
     };
     // le redémarrage d'avant l'envoi est utilisé : le prochain envoi en demandera un autre
     consumeCleanBoot();
-    markSendStarted();
+    markSendStarted(boardIdentity(useFlightControllerStore().config).uid);
     for (let i = 0; i < writes.length; i++) {
         onProgress?.({ step: i + 1, total: writes.length });
         const w = writes[i];

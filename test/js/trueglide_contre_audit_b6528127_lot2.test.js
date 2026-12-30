@@ -116,7 +116,7 @@ describe("D3 : envoi coupé (page rechargée, onglet fermé, navigateur planté)
         const fs = await import("node:fs");
         const src = fs.readFileSync(`${process.cwd()}/src/js/serial_backend.ts`, "utf8");
         const body = src.slice(src.indexOf("function finishOpen()"));
-        const hook = body.indexOf("rebootAfterInterruptedSend(() => reinitializeConnection())");
+        const hook = body.indexOf("rebootAfterInterruptedSend(() => reinitializeConnection(), connecting)");
         expect(hook).toBeGreaterThan(0);
         expect(hook).toBeLessThan(body.indexOf("connectionStore.connectionValid = true"));
     });
@@ -130,7 +130,7 @@ describe("D3 : marque posée pendant les écritures d'un envoi, retirée à sa f
         setActivePinia(createPinia());
     });
 
-    it("présente à chaque écriture, absente après l'envoi (même refusé)", async () => {
+    it("présente à chaque écriture ; après un refus, elle reste (contre-audit de 0829b0a1, E1)", async () => {
         vi.doMock("../../src/composables/useMspCliSession", () => ({
             send: async (c) => {
                 if (c === "status") {
@@ -175,6 +175,6 @@ describe("D3 : marque posée pendant les écritures d'un envoi, retirée à sa f
         expect(r).toMatchObject({ ok: false, reason: "refus" });
         expect(seen.length).toBeGreaterThan(0);
         expect(seen.every(Boolean)).toBe(true);
-        expect(localStorage.getItem("trueglide-envoi-en-cours")).toBeNull();
+        expect(localStorage.getItem("trueglide-envoi-en-cours")).not.toBeNull();
     });
 });

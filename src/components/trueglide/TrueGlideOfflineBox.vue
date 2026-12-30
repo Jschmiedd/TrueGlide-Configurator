@@ -319,7 +319,9 @@ async function sendSteps() {
         return;
     }
     const { sendPrepared } = await import("@/js/trueglide/offline/send.js");
-    const options = { backup };
+    // TrueGlide (contre-audit de 0829b0a1, E3) : la carte hors ligne lue avant les questions ; chaque appel d'envoi la
+    // compare (id, version)
+    const options = { backup, seen: { id: pre.rec?.id ?? null, rev: pre.rec?.rev ?? 0 } };
     let r = await sendPrepared(options);
     // la vraie carte a changé depuis la récolte (ou depuis le dernier envoi) : le pilote décide
     if (!r.ok && (r.reason === "changee" || r.reason === "inconnue")) {
@@ -417,6 +419,8 @@ function showResult(r) {
         state.sent = msg("tfOfflineSendSaveFailed", [r.reply]);
     } else if (r.reason === "saveIncertain") {
         state.sent = msg("tfOfflineSendSaveUncertain", [r.reply, r.file]);
+    } else if (r.reason === "changeeAilleurs") {
+        state.sent = msg("tfOfflineSendChangedElsewhere");
     } else if (r.reason === "redemarrage") {
         state.sent = msg("tfOfflineSendRebootFirst");
     } else if (r.reason === "esc") {

@@ -9,5 +9,8 @@ export declare function attachEscFrame(frame: HTMLIFrameElement): void;
 export declare function detachEscFrame(): void;
 export declare function isEscTabHoldingPort(): boolean;
 export declare function requestEscRelease(timeoutMs?: number): Promise<"disconnected" | "busy" | "timeout">;
-export declare function escPassthroughPending(): boolean;
-export declare function rebootAfterEscPassthrough(reboot: () => void): boolean;
+export declare function escPassthroughPending(board?: { uid?: string; offline?: boolean }): boolean;
+export declare function rebootAfterEscPassthrough(
+    reboot: () => void,
+    board?: { uid?: string; offline?: boolean },
+): boolean;

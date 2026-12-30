@@ -10209,6 +10209,9 @@
     "tfOfflineSendStorageError": {
         "message": "Warning: the offline board could not be updated in this browser ($1). Its prepared changes are still there: do not send them again. Harvest this board again."
     },
+    "tfOfflineSendChangedElsewhere": {
+        "message": "Nothing was sent: the offline board changed since the questions (another browser tab?). Check the changes and send again."
+    },
     "tfOfflineActionRefused": {
         "message": "Offline board: $1 not done (it only acts on a real board). Nothing was changed."
     },
