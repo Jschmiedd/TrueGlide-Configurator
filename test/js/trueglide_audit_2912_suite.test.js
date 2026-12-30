@@ -195,7 +195,7 @@ describe("point 8 (défaut 2) : relecture en attente gardée jusqu'à une relect
     });
 });
 
-describe("point 9 (défaut 8) : écriture d'onglet de profil et changement de profil : refusés dès la préparation", () => {
+describe("point 9 (défaut 8) : écriture d'onglet de profil et changement de profil, dans le même envoi (comme carte branchée)", () => {
     async function setup() {
         const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
         const { OfflineBoard, emptyRecording, key, writeCodes } =
@@ -214,20 +214,17 @@ describe("point 9 (défaut 8) : écriture d'onglet de profil et changement de pr
         };
         return { MSPCodes, rec, b, ask };
     }
-    it("PID écrits par l'onglet après « profile 1 » : refusés tout de suite, avec la raison", async () => {
-        const { MSPCodes, rec, ask } = await setup();
-        rec.writes.push({ cli: "profile 1" });
-        const r = ask(MSPCodes.MSP_SET_PID, [50, 80, 20]);
-        expect(r.error).toBe(true);
-        expect(r.event?.refus).toMatch(/changement de profil/);
-        expect(rec.writes).toEqual([{ cli: "profile 1" }]);
+    it("PID écrits par l'onglet après « profile 1 » : gardés, dans ce profil", async () => {
+        const { MSPCodes, rec, b, ask } = await setup();
+        b.cli("profile 1");
+        expect(ask(MSPCodes.MSP_SET_PID, [50, 80, 20]).error).toBe(false);
+        expect(rec.writes).toEqual([{ cli: "profile 1" }, { code: MSPCodes.MSP_SET_PID, payload: "325014" }]);
     });
-    it("changement de profil (CLI) après des PID écrits par l'onglet : refusé tout de suite", async () => {
+    it("changement de profil (CLI) après des PID écrits par l'onglet : gardé, dans l'ordre", async () => {
         const { MSPCodes, rec, b, ask } = await setup();
         expect(ask(MSPCodes.MSP_SET_PID, [50, 80, 20]).error).toBe(false);
-        const reply = b.cli("profile 1").join(" ");
-        expect(reply).toMatch(/refusé hors ligne/);
-        expect(rec.writes.map((w) => w.cli ?? w.code)).toEqual([MSPCodes.MSP_SET_PID]);
+        expect(b.cli("profile 1")[0]).toBe("# profile 1");
+        expect(rec.writes.map((w) => w.cli ?? w.code)).toEqual([MSPCodes.MSP_SET_PID, "profile 1"]);
     });
 });
 
@@ -254,7 +251,7 @@ describe("point 10 (D8) : changements ESC préparés d'anciennes fiches sans fcU
 });
 
 describe("relecture de ed035187 : curseurs du réglage simplifié", () => {
-    it("MSP_SET_SIMPLIFIED_TUNING refusé hors ligne dès la préparation, avec la raison ; jamais envoyé", async () => {
+    it("MSP_SET_SIMPLIFIED_TUNING : refusé sans les PID de la récolte ; permis à l'envoi", async () => {
         const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
         const { OfflineBoard, emptyRecording, writeCodes } = await import("../../src/js/trueglide/offline/board.js");
         const { FrameReader } = await import("../../src/js/trueglide/offline/frames.js");
@@ -267,11 +264,12 @@ describe("relecture de ed035187 : curseurs du réglage simplifié", () => {
         changed[1] = 120;
         const out = b.msp({ version: 1, code: MSPCodes.MSP_SET_SIMPLIFIED_TUNING, payload: changed });
         const [m] = new FrameReader("response").feed(out.reply);
+        // récolte sans les PID : les curseurs ne peuvent pas être calculés, rien n'est gardé
         expect(m.error).toBe(true);
-        expect(out.event?.refus).toMatch(/recalculerait les PID/);
         expect(rec.writes).toEqual([]);
-        // fichier carte qui en contiendrait une : refusé à l'envoi
-        expect(forbiddenWrite([{ code: MSPCodes.MSP_SET_SIMPLIFIED_TUNING, payload: "00" }], MSPCodes)).toBeTruthy();
+        // lot final (30/12) : avec une récolte complète, les curseurs sont gardés (trueglide_accord_cli_onglets) et partent
+        const garde = { code: MSPCodes.MSP_SET_SIMPLIFIED_TUNING, payload: "00" };
+        expect(forbiddenWrite([garde], MSPCodes)).toBeNull();
     });
 });
 

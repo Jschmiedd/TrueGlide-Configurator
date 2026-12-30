@@ -51,6 +51,7 @@ import { SHA1 } from "crypto-es";
 import BuildApi from "./BuildApi";
 
 import { serial } from "./serial";
+import { makeUnreadGuard } from "./trueglide/unread_guard";
 import { OFFLINE_PATH } from "./protocols/OfflineBoardSerial.js";
 import { isEscTabHoldingPort, rebootAfterEscPassthrough, requestEscRelease } from "./trueglide/esc_tab.js";
 import { connectionClosed, connectionOpened, rebootAfterInterruptedSend, uidHex } from "./trueglide/clean_boot";
@@ -1010,6 +1011,9 @@ function onOpen(openInfo: unknown) {
         fcStore.resetState();
         mspHelper = new MspHelper();
         MSP.listen(mspHelper.process_data.bind(mspHelper));
+        MSP.answered = new Set();
+        MSP.unreadGuard = makeUnreadGuard(MSPCodes);
+        MSP.onUnreadRefused = (name) => gui_log(i18n.getMessage("tfUnreadWriteRefused", [name]));
         MSP.onTimeout = handleConnectionTimeout;
 
         console.log(`${logHead} Requesting configuration data`);
@@ -1524,7 +1528,11 @@ function onClosed(result: unknown) {
 export function read_serial(info: ReadInfo) {
     const connectionStore = useConnectionStore();
     if (connectionStore.cliActive) {
-        MSP.clearListeners();
+        // TrueGlide : la vraie carte redémarre en quittant le CLI, et la reconnexion remet l'écoute. La carte hors ligne
+        // reste connectée : sans son écoute, plus aucune réponse MSP n'arriverait aux onglets.
+        if (connectionStore.connectedTo !== OFFLINE_PATH) {
+            MSP.clearListeners();
+        }
         MSP.disconnect_cleanup();
         // CliTab.vue registers useCli's read here while the CLI tab is mounted.
         (TABS.cli?.read as ((readInfo: ReadInfo) => void) | undefined)?.(info);

@@ -20,7 +20,7 @@
  */
 
 import { serial } from "./serial";
-import { MspCancelledError, MspTimeoutError } from "./msp/mspErrors";
+import { MspCancelledError, MspError, MspTimeoutError } from "./msp/mspErrors";
 import { MspDataView } from "./msp/mspBytes";
 import { useNavigationStore } from "../stores/navigation";
 import { useConnectionStore } from "../stores/connection";
@@ -154,6 +154,11 @@ const MSP = {
     // À part de writeGuard, qui veut dire « lecture seule » partout, CLI compris.
     offlineActionGuard: null as WriteGuard | null,
     onOfflineActionRefused: null as ((name: string) => void) | null,
+    // TrueGlide : codes auxquels la carte a répondu depuis la connexion ; un groupe de réglages jamais lu n'est pas écrit
+    // (voir trueglide/unread_guard.ts)
+    answered: new Set<number>(),
+    unreadGuard: null as ((code: number, answered: ReadonlySet<number>) => string | null) | null,
+    onUnreadRefused: null as ((name: string) => void) | null,
     // CRC error count; lives in the connection store so the status bar stays reactive.
     get packet_error(): number {
         return useConnectionStore(pinia).packetErrors;
@@ -246,6 +251,9 @@ const MSP = {
             this.packet_error++;
             this.crcError = true;
             this.dataView = new MspDataView(new ArrayBuffer(0));
+        }
+        if (!this.crcError) {
+            this.answered.add(this.code);
         }
         this.notify();
         // Reset variables
@@ -528,6 +536,15 @@ const MSP = {
             this.onOfflineActionRefused?.(action);
             if (errorAware && callback_msp) {
                 callback_msp(null, new MspCancelledError(`${action}: carte hors ligne`, code, "api"));
+            }
+            return false;
+        }
+        const unread = this.unreadGuard?.(code, this.answered);
+        if (unread) {
+            console.warn(`MSP: ${unread} refusé (réglages jamais lus)`);
+            this.onUnreadRefused?.(unread);
+            if (errorAware && callback_msp) {
+                callback_msp(null, new MspError(`${unread}: réglages jamais lus`, code));
             }
             return false;
         }

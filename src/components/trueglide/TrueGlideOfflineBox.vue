@@ -40,13 +40,14 @@
                 {{ $t("tfOfflineDownload") }}
             </UButton>
         </div>
+        <TrueGlidePreparedLists v-if="board" :rec="board" :locked="offline || state.running || state.sending" />
         <!-- TrueGlide: the offline boards kept in this browser (at most MAX_BOARDS, 6) -->
         <div v-if="boards.length" class="mt-3 text-sm">
             <p class="font-semibold">{{ msg("tfOfflineKept", [boards.length, MAX_BOARDS, storedMb]) }}</p>
             <ul class="mt-1">
                 <li v-for="b in boards" :key="b.index" class="flex flex-wrap items-center gap-2 py-0.5">
                     <span :class="{ 'font-semibold': b.index === boardIndex }">{{ boardLabel(b.rec) }}</span>
-                    <span class="opacity-70">{{ msg("tfOfflineKeptLine", [dateOf(b.rec), pendingOf(b.rec)]) }}</span>
+                    <span class="opacity-70">{{ msg("tfOfflineKeptLine", [dateOf(b.rec), pendingCount(b.rec)]) }}</span>
                     <UButton
                         size="xs"
                         color="error"
@@ -88,6 +89,8 @@ import {
 import { computed, onMounted } from "vue";
 import { i18n } from "@/js/localization";
 import UiBox from "@/components/elements/UiBox.vue";
+import TrueGlidePreparedLists from "./TrueGlidePreparedLists.vue";
+import { estRadio, lignesLisibles, listeACorriger } from "@/js/trueglide/offline/a_corriger.js";
 import { useConnectionStore } from "@/stores/connection";
 import { OFFLINE_PATH } from "@/js/protocols/OfflineBoardSerial.js";
 import {
@@ -98,6 +101,7 @@ import {
     storedBytes,
     placeFor,
     removeBoard,
+    pendingCount,
 } from "@/js/trueglide/offline/store.js";
 import { boardChanged } from "@/js/trueglide/offline/harvest_state.js";
 import { offlineState as state } from "@/js/trueglide/offline/harvest_state.js";
@@ -201,10 +205,9 @@ const boardIndex = computed(() => {
 });
 const board = computed(() => boards.value.find((b) => b.index === boardIndex.value)?.rec ?? null);
 const label = computed(() => boardLabel(board.value));
-const pendingOf = (rec) => rec?.simulee?.commandes?.length || (rec?.writes?.length ?? 0);
 const dateOf = (rec) => (rec?.date ? new Date(rec.date).toLocaleString() : "?");
 // carte simulée : commandes tirées des « dump all » ; sinon, écritures gardées par la carte hors ligne
-const writes = computed(() => board.value?.simulee?.commandes?.length || (board.value?.writes?.length ?? 0));
+const writes = computed(() => pendingCount(board.value));
 const check = computed(() =>
     board.value ? sameBoard(board.value.carte, boardIdentity(fcStore.config)) : { ok: false },
 );
@@ -229,7 +232,7 @@ async function start() {
         return;
     }
     const replaced = boards.value.find((b) => b.index === place)?.rec;
-    const pending = pendingOf(replaced);
+    const pending = pendingCount(replaced);
     // changements préparés pas encore envoyés : ils seraient perdus
     if (pending && !(await askConfirm(msg("tfOfflineHarvestDiscard", [pending])))) {
         return;
@@ -263,6 +266,12 @@ function sendQuestion(tabLines = []) {
         text += `\n\n${msg("tfOfflineSendProfiles", [parts.join(", ")])}`;
     }
     return text;
+}
+
+const toFixButtons = () => ({ yesText: msg("tfToFixSendAnyway"), noText: msg("tfToFixGoBack") });
+function toFixQuestion(toFix) {
+    const text = msg("tfToFixSendConfirm", [toFix.length, lignesLisibles(toFix).join("\n")]);
+    return toFix.some(estRadio) ? `${text}\n\n${msg("tfToFixSendRadio")}` : text;
 }
 
 // TrueGlide (contre-audit de b6528127, D9) : une erreur imprévue (mémoire du navigateur pleine…) est dite, et l'écran
@@ -320,6 +329,14 @@ async function sendSteps() {
     }
     // TrueGlide (audit du 29/12, point 10) : changements ESC préparés d'un drone gardé avant la v45 (carte inconnue)
     if (esc.escLegacy && !(await askConfirm(msg("tfOfflineEscLegacyConfirm", [esc.escLegacy])))) {
+        state.sending = false;
+        state.sent = msg("tfOfflineSendCancelledBackup", [backup.file]);
+        state.version++;
+        return;
+    }
+    // réglages à corriger : le pilote revient les corriger, ou envoie le reste
+    const toFix = listeACorriger(board.value);
+    if (toFix.length && !(await askConfirm(toFixQuestion(toFix), toFixButtons()))) {
         state.sending = false;
         state.sent = msg("tfOfflineSendCancelledBackup", [backup.file]);
         state.version++;
@@ -410,11 +427,14 @@ async function proposeRestore(sendResult, backup) {
 // résultat de l'envoi (ou de son refus) dans la boîte
 function showResult(r) {
     state.sending = false;
-    state.sentOk = r.ok && !r.lost && !r.mismatches?.length;
+    state.sentOk = r.ok && !r.lost && !r.mismatches?.length && !r.toFix?.length;
     if (r.ok) {
         state.sent = `${msg("tfOfflineSent", [r.count])} ${verificationMessage(r, r.file, msg)}`;
         if (r.kept) {
             state.sent += ` ${msg(r.lost ? "tfOfflineSendKeptLost" : "tfOfflineSendKept", [r.kept, r.file])}`;
+        }
+        if (r.toFix?.length) {
+            state.sent += ` ${msg("tfToFixAfterSend", [r.toFix.join("\n")])}`;
         }
     } else if (r.reason === "annule") {
         state.sent = msg("tfOfflineSendCancelledBackup", [r.file]);
@@ -432,6 +452,8 @@ function showResult(r) {
         state.sent = msg("tfOfflineSendSaveFailed", [r.reply]);
     } else if (r.reason === "saveIncertain") {
         state.sent = msg("tfOfflineSendSaveUncertain", [r.reply, r.file]);
+    } else if (r.reason === "listePerimee") {
+        state.sent = msg("tfOfflineSendListStale");
     } else if (r.reason === "deuxCartes") {
         state.sent = msg("tfOfflineSendTwoSources");
     } else if (r.reason === "changeeAilleurs") {
@@ -449,6 +471,9 @@ function showResult(r) {
         state.sent = msg(r.profile ? "tfOfflineSendNoRereadProfile" : "tfOfflineSendNoReread", [name]);
     } else if (r.reason === "refus") {
         state.sent = msg("tfOfflineSendRefused", [r.write?.cli ?? r.write?.code, r.reply]);
+        if (r.aside) {
+            state.sent += ` ${msg("tfToFixAside")}`;
+        }
     } else {
         state.sent = `${msg("tfOfflineSendFailed")} ${r.reply ?? r.reason}`;
     }
@@ -461,7 +486,7 @@ function showResult(r) {
 }
 
 async function remove(b) {
-    const pending = pendingOf(b.rec);
+    const pending = pendingCount(b.rec);
     const text = pending
         ? msg("tfOfflineRemoveConfirmPending", [boardLabel(b.rec), pending])
         : msg("tfOfflineRemoveConfirm", [boardLabel(b.rec)]);

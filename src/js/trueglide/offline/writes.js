@@ -4,6 +4,7 @@
 // ferait le firmware (src/main/msp/msp.c, mspProcessInCommand / mspProcessOutCommand) : en rouvrant l'onglet, on
 // retrouve la valeur changée, et rien de plus (un champ que le firmware ignore reste tel qu'il était).
 
+import { BANDES_VTX, PUISSANCES_VTX, bande, ecrireTexte, puissance, vtxRedimensionner } from "./familles.js";
 import { fromHex, hex } from "./frames.js";
 
 const PWM_PULSE_MIN = 750;
@@ -71,6 +72,18 @@ function textResponse(type, payload) {
     return Uint8Array.from([type, length, ...payload.slice(2, 2 + length)]);
 }
 
+// Lecture faite d'entrées de même taille, écriture d'une seule : son rang, puis ses octets
+function patchEntry(s, readCode, size, p) {
+    const read = s.get(readCode);
+    const at = p[0] * size;
+    if (!read || p.length < 1 + size || at + size > read.length) {
+        return false;
+    }
+    return s.patch(readCode, (g) => {
+        g.set(p.slice(1, 1 + size), at);
+    });
+}
+
 // Lecture « nombre, puis pour chaque compteur : longueur, id, type, réglages » (MSP_VOLTAGE / CURRENT_METER_CONFIG) :
 // les réglages du compteur id sont remplacés à partir de l'octet at de sa sous-trame. false si le compteur n'y est pas.
 function patchMeter(s, readCode, length, id, values, at) {
@@ -105,6 +118,99 @@ const KEPT_READ_BYTES = {
 // l'écriture
 const SERIAL_PORT_BYTES = 9;
 
+// MSP_OSD_CONFIG : 10 octets, une position (16 bits) par élément, puis le nombre de statistiques et leur état, puis le
+// nombre de minuteries et leur réglage (16 bits), puis le reste
+const OSD_ITEMS = 10;
+const OSD_GENERAL = 0xff;
+const OSD_TIMER = 0xfe;
+
+function writeOsd(g, p) {
+    const items = g[7];
+    const stats = g[OSD_ITEMS + 2 * items];
+    const statsAt = OSD_ITEMS + 2 * items + 1;
+    const timersAt = statsAt + stats + 1;
+    if (p[0] === OSD_TIMER) {
+        if (p.length < 4 || p[1] >= g[timersAt - 1]) {
+            return false;
+        }
+        g.set(p.slice(2, 4), timersAt + 2 * p[1]);
+        return true;
+    }
+    if (p[0] !== OSD_GENERAL) {
+        // écran 0 : statistique ; sinon : position d'un élément
+        if (p.length >= 4 && p[3] === 0 && p[0] < stats) {
+            g[statsAt + p[0]] = u16(p, 1) ? 1 : 0;
+            return true;
+        }
+        if (p[0] >= items) {
+            return false;
+        }
+        g.set(p.slice(1, 3), OSD_ITEMS + 2 * p[0]);
+        return true;
+    }
+    // système vidéo HD ou non : la carte change aussi la taille de l'écran (MSP_OSD_CANVAS), que l'onglet ne lit pas là
+    g[1] = p[1];
+    g[2] = p[2];
+    g.set(p.slice(3, 6), 3);
+    g.set(p.slice(8, 10), 8);
+    const warnAt = timersAt + 2 * g[timersAt - 1];
+    if (p.length >= 16) {
+        g.set(p.slice(12, 14), warnAt);
+        g.set(p.slice(12, 16), warnAt + 3);
+    }
+    // profil OSD (après leur nombre), manches, cadre de la caméra, alarmes de liaison
+    overlay(g, p.slice(16), warnAt + 8);
+    return true;
+}
+
+// MSP_VTX_CONFIG
+const VTX = { band: 1, channel: 2, power: 3, freq: 5, lowPower: 8, pitFreq: 9, bands: 12 };
+
+function writeVtx(rec, C, p) {
+    const store = new ResponseStore(rec);
+    const read = store.get(C.MSP_VTX_CONFIG);
+    if (!read || p.length < 15) {
+        return false;
+    }
+    const b = vtxReads(store, C, read);
+    const clear = p[14] !== 0;
+    if (clear) {
+        vtxRedimensionner(b, 0, 0, 0);
+    }
+    vtxRedimensionner(b, p[11], p[12], p[13]);
+    const g = b.MSP_VTX_CONFIG;
+    g[VTX.power] = p[2];
+    g[VTX.lowPower] = p[4];
+    g.set(p.slice(5, 7), VTX.pitFreq);
+    g.set(p.slice(7, 9), VTX.band);
+    // bande choisie : la fréquence vient de la table, la carte la calcule
+    g.set(p.slice(9, 11), VTX.freq);
+    vtxKeep(store, C, b);
+    return true;
+}
+
+const vtxParams = [
+    ...Array.from({ length: BANDES_VTX }, (_, i) => bande(i + 1)),
+    ...Array.from({ length: PUISSANCES_VTX }, (_, i) => puissance(i + 1)),
+];
+function vtxReads(store, C, read) {
+    const b = { MSP_VTX_CONFIG: read };
+    for (const name of vtxParams) {
+        const [code, param] = name.split(":");
+        const v = store.get(C[code], param);
+        if (v) {
+            b[name] = v;
+        }
+    }
+    return b;
+}
+function vtxKeep(store, C, b) {
+    for (const [name, v] of Object.entries(b)) {
+        const [code, param = ""] = name.split(":");
+        store.set(C[code], v, param);
+    }
+}
+
 // Écritures dont la lecture n'a pas le même format.
 function specialHandlers(C) {
     return {
@@ -133,6 +239,63 @@ function specialHandlers(C) {
                     overlay(g, p.slice(4, 10), 5);
                 }
             }),
+        [C.MSP_SET_OSD_CONFIG]: (s, p) => {
+            let done = false;
+            s.patch(C.MSP_OSD_CONFIG, (g) => {
+                done = writeOsd(g, p);
+            });
+            return done;
+        },
+        // un servo, une règle, une LED, une couleur de mode à la fois : le premier octet est son rang
+        [C.MSP_SET_SERVO_CONFIGURATION]: (s, p) => patchEntry(s, C.MSP_SERVO_CONFIGURATIONS, 12, p),
+        [C.MSP_SET_SERVO_MIX_RULE]: (s, p) => patchEntry(s, C.MSP_SERVO_MIX_RULES, 7, p),
+        [C.MSP_SET_LED_STRIP_CONFIG]: (s, p) => patchEntry(s, C.MSP_LED_STRIP_CONFIG, 4, p),
+        [C.MSP_SET_LED_STRIP_MODECOLOR]: (s, p) => {
+            let done = false;
+            s.patch(C.MSP_LED_STRIP_MODECOLOR, (g) => {
+                for (let i = 0; i + 2 < g.length; i += 3) {
+                    if (g[i] === p[0] && g[i + 1] === p[1]) {
+                        g[i + 2] = p[2];
+                        done = true;
+                    }
+                }
+            });
+            return done;
+        },
+        [C.MSP2_SET_LED_STRIP_CONFIG_VALUES]: (s, p) =>
+            s.patch(C.MSP2_GET_LED_STRIP_CONFIG_VALUES, (g) => overlay(g, p)),
+        [C.MSP_SET_VTX_CONFIG]: (s, p) => writeVtx(s.rec, C, p),
+        [C.MSP_SET_VTXTABLE_BAND]: (s, p) => {
+            const read = s.get(C.MSP_VTX_CONFIG);
+            const channels = read?.[VTX.bands + 1];
+            const name = p.slice(2, 2 + p[1]);
+            const [letter, factory, count, ...freq] = p.slice(2 + p[1]);
+            if (!read || p[0] < 1 || p[0] > read[VTX.bands] || freq.length < 2 * count) {
+                return false;
+            }
+            // lue (pour que l'envoi la relise), même si la récolte n'a pas cette bande
+            s.get(C.MSP_VTXTABLE_BAND, hex([p[0]]));
+            const g = new Uint8Array(13 + 2 * channels);
+            g.set([p[0], 8]);
+            ecrireTexte(g, 2, 8, String.fromCharCode(...name).toUpperCase());
+            g[10] = String.fromCharCode(letter).toUpperCase().charCodeAt(0);
+            g[11] = factory ? 1 : 0;
+            g[12] = channels;
+            g.set(freq.slice(0, 2 * Math.min(count, channels)), 13);
+            s.set(C.MSP_VTXTABLE_BAND, g, hex([p[0]]));
+            return true;
+        },
+        [C.MSP_SET_VTXTABLE_POWERLEVEL]: (s, p) => {
+            const read = s.get(C.MSP_VTX_CONFIG);
+            if (!read || p[0] < 1 || p[0] > read[VTX.bands + 2]) {
+                return false;
+            }
+            s.get(C.MSP_VTXTABLE_POWERLEVEL, hex([p[0]]));
+            const g = Uint8Array.from([p[0], p[1], p[2], 3, 0, 0, 0]);
+            ecrireTexte(g, 4, 3, String.fromCharCode(...p.slice(4, 4 + p[3])).toUpperCase());
+            s.set(C.MSP_VTXTABLE_POWERLEVEL, g, hex([p[0]]));
+            return true;
+        },
         // minthrottle ignoré ; le nombre de moteurs est en lecture seule
         [C.MSP_SET_MOTOR_CONFIG]: (s, p) =>
             s.patch(C.MSP_MOTOR_CONFIG, (g) => {

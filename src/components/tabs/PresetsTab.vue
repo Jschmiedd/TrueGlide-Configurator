@@ -217,6 +217,7 @@ import { usePresetsStore } from "@/stores/presets";
 import {
     MIN_FC_VERSION_FOR_MSP_CLI,
     cancelScheduledReconnect,
+    describeSaveError,
     isConnectionClosedError,
     isMspCliSupported,
     saveAndReconnect,
@@ -229,6 +230,7 @@ import { escapeHtml } from "@/js/utils/common";
 import { useConnectionStore } from "@/stores/connection";
 import FileSystem from "@/js/FileSystem";
 import { generateFilename } from "@/js/utils/generate_filename";
+import { gui_log } from "@/js/gui_log";
 import { i18n } from "@/js/localization";
 import { update_sensor_status } from "@/js/serial_backend";
 
@@ -487,7 +489,9 @@ async function performApplyPickedPresets() {
 
     store.closeProgressDialog();
 
+    // onglet quitté pendant l'application : aucune ligne du preset ne reste en mémoire vive
     if (result.cancelled) {
+        await leaveWithoutSaving();
         return;
     }
 
@@ -496,13 +500,21 @@ async function performApplyPickedPresets() {
         return;
     }
 
-    await saveAndReconnect();
+    await saveOrTell();
+}
+
+// « save » refusé (carte armée, passerelle ESC…) : dit, sinon le preset passe pour enregistré
+async function saveOrTell() {
+    const saved = await saveAndReconnect();
+    if (!saved.ok) {
+        gui_log(i18n.getMessage("tfCliSaveRefused", [describeSaveError(saved.error)]));
+    }
 }
 
 async function saveAnywayAfterCliErrors() {
     await runSave(async () => {
         store.closeCliErrorsDialog(true);
-        await saveAndReconnect();
+        await saveOrTell();
     });
 }
 
@@ -518,16 +530,20 @@ async function handleCliErrorsDialogClose() {
     }
 
     if (!savePressed) {
-        try {
-            await cliSession.send("exit");
-        } catch (error) {
-            // `exit` reboots the FC; the port closing before it replies is expected, not a failure.
-            if (!isConnectionClosedError(error)) {
-                console.error("Failed to send exit:", error);
-            }
-        } finally {
-            scheduleReconnect();
+        await leaveWithoutSaving();
+    }
+}
+
+async function leaveWithoutSaving() {
+    try {
+        await cliSession.send("exit");
+    } catch (error) {
+        // `exit` reboots the FC; the port closing before it replies is expected, not a failure.
+        if (!isConnectionClosedError(error)) {
+            console.error("Failed to send exit:", error);
         }
+    } finally {
+        scheduleReconnect();
     }
 }
 </script>

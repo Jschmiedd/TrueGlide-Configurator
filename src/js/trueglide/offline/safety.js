@@ -44,8 +44,8 @@ export function forbiddenWrite(writes, MSPCodes) {
                 return w;
             }
         } else if (
-            // jamais envoyé depuis une carte hors ligne (le firmware recalculerait les PID), même dans un fichier carte
-            Number(w?.code) === MSPCodes.MSP_SET_SIMPLIFIED_TUNING ||
+            // (MSP_SET_SIMPLIFIED_TUNING passe : la carte hors ligne calcule les mêmes PID que la vraie, curseurs.js ; l'onglet
+            // les écrit aussi un par un, dans la question des risques, et l'envoi relit le résultat)
             Number(w?.code) === MSPCodes.MSP2_SET_MOTOR_OUTPUT_REORDERING ||
             !allowed.has(Number(w?.code)) ||
             typeof w?.payload !== "string" ||

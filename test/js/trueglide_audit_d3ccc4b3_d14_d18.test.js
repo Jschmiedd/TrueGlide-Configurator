@@ -12,7 +12,7 @@ function recording() {
     const rec = emptyRecording();
     rec.carte = { profil: 0, profilRate: 0 };
     rec.msp[key(C.MSP_PID, "")] = "2d501e";
-    rec.msp[key(C.MSP_ADVANCED_CONFIG, "")] = `0101${  "00".repeat(19)}`;
+    rec.msp[key(C.MSP_ADVANCED_CONFIG, "")] = `0101${"00".repeat(19)}`;
     rec.cli["dump all"] = [
         "set motor_pwm_protocol = DSHOT300",
         "set p_roll = 45",
@@ -40,24 +40,25 @@ function ask(b, code, payload = []) {
     return { error: m.error, event };
 }
 
-describe("D18 : pas de mélange CLI / onglets dans une même préparation", () => {
-    it("« set » du CLI gardé, puis « Enregistrer » d'onglet : refusé, raison dite, le set reste", () => {
+// Décision du 30/12/2026 : CLI et onglets ensemble, comme carte branchée (la règle « pas de mélange » est retirée)
+describe("D18 : CLI et onglets dans une même préparation", () => {
+    it("« set » du CLI, puis « Enregistrer » d'onglet : les deux gardés, dans l'ordre", () => {
         const rec = recording();
         const b = board(rec);
         b.cli("set motor_pwm_protocol = DSHOT600");
-        const r = ask(b, C.MSP_SET_PID, [50, 0x50, 0x1e]);
-        expect(r.error).toBe(true);
-        expect(r.event?.refus).toMatch(/réglage tapé au CLI est déjà préparé/);
-        expect(rec.writes).toEqual([{ cli: "set motor_pwm_protocol = DSHOT600" }]);
+        expect(ask(b, C.MSP_SET_PID, [50, 0x50, 0x1e]).error).toBe(false);
+        expect(rec.writes).toEqual([
+            { cli: "set motor_pwm_protocol = DSHOT600" },
+            { code: C.MSP_SET_PID, payload: "32501e" },
+        ]);
     });
 
-    it("écriture d'onglet gardée, puis « set » du CLI : refusé (###ERROR), raison dite, l'écriture reste", () => {
+    it("écriture d'onglet, puis « set » du CLI : les deux gardés, dans l'ordre", () => {
         const rec = recording();
         const b = board(rec);
         expect(ask(b, C.MSP_SET_PID, [50, 0x50, 0x1e]).error).toBe(false);
-        const reply = b.cli("set motor_poles = 12");
-        expect(reply[0]).toMatch(/^###ERROR .*changement d'onglet est déjà préparé/);
-        expect(rec.writes).toEqual([{ code: C.MSP_SET_PID, payload: "32501e" }]);
+        expect(b.cli("set motor_poles = 12")).toEqual(["motor_poles set to 12"]);
+        expect(rec.writes).toEqual([{ code: C.MSP_SET_PID, payload: "32501e" }, { cli: "set motor_poles = 12" }]);
     });
 
     it("changement de profil : permis des deux côtés (il ne change aucune valeur montrée)", () => {

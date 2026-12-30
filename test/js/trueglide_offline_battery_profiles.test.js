@@ -126,17 +126,23 @@ describe("Carte hors ligne : profils batterie", () => {
         expect(rec.writes).toEqual([{ cli: "battery_profile 2" }]);
     });
 
-    it("audit du 29/12 (point 9) : écriture sur le profil batterie 2 refusée dès la préparation, profil actif inchangé", () => {
+    it("audit du 29/12 (point 9) : écriture sur le profil batterie 2 : gardée dans ce profil, profil actif inchangé", () => {
         const rec = recording();
         const b = board(rec);
         ask(b, C.MSP_SELECT_SETTING, [2 | 0x40]);
         // relecture après le changement de profil (comme l'onglet), qui ferme la rafale
         ask(b, C.MSP_BATTERY_CONFIG);
         const written = "1e2b232003" + "0201" + "2c01ae015e01";
-        expect(ask(b, C.MSP_SET_BATTERY_CONFIG, bytes(written)).error).toBe(true);
+        expect(ask(b, C.MSP_SET_BATTERY_CONFIG, bytes(written)).error).toBe(false);
+        expect(ask(b, C.MSP_BATTERY_CONFIG).payload).toBe(written);
         ask(b, C.MSP_SELECT_SETTING, [0 | 0x40]);
-        expect(ask(b, C.MSP_BATTERY_CONFIG).payload).toBe(BATT_ACTIVE);
-        expect(rec.writes.map((w) => w.cli ?? w.code)).toEqual(["battery_profile 2", "battery_profile 0"]);
+        // octets 5 et 6 (sources de mesure) : communs à tous les profils
+        expect(ask(b, C.MSP_BATTERY_CONFIG).payload).toBe(`${BATT_ACTIVE.slice(0, 10)}0201${BATT_ACTIVE.slice(14)}`);
+        expect(rec.writes.map((w) => w.cli ?? w.code)).toEqual([
+            "battery_profile 2",
+            C.MSP_SET_BATTERY_CONFIG,
+            "battery_profile 0",
+        ]);
         expect(forbiddenWrite(rec.writes, MSPCodes)).toBeFalsy();
         expect(finalProfiles(rec.writes)).toEqual({ battery_profile: 0 });
     });

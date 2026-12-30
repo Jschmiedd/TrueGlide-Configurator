@@ -102,7 +102,10 @@ describe("envoi des changements préparés", () => {
         expect(sentCommands()).toHaveLength(1);
         expect(saveAndVerify).not.toHaveBeenCalled();
         expect(reinitializeConnection).toHaveBeenCalledTimes(1);
-        expect(saveBoard).not.toHaveBeenCalled();
+        // la ligne refusée passe dans « À corriger », l'autre reste préparée
+        expect(board.writes).toEqual([{ cli: "set i_roll = 90" }]);
+        expect(board.aCorriger).toMatchObject([{ reglage: "p_roll", valeur: "50" }]);
+        expect(r.aside).toBe(true);
     });
 
     it("9 : refus sans mot d'erreur (pas de confirmation « set to ») : même arrêt", async () => {
@@ -322,7 +325,7 @@ describe("envoi des changements préparés", () => {
             expect(r.reply).toMatch(/pas prise telle quelle|tfOfflineReplyNotTaken/);
             expect(saveAndVerify).not.toHaveBeenCalled();
             expect(reinitializeConnection).toHaveBeenCalledTimes(1);
-            expect(saveBoard).not.toHaveBeenCalled();
+            expect(board.aCorriger).toHaveLength(1);
         } finally {
             spy.mockRestore();
         }
@@ -379,25 +382,6 @@ describe("envoi des changements préparés", () => {
             spy.mockRestore();
         }
     });
-    it("changement de profil + PID avancés : refusé, avec la marche à suivre (profil à part)", async () => {
-        const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
-        const MSP = (await import("../../src/js/msp")).default;
-        const spy = vi
-            .spyOn(MSP, "promise")
-            .mockImplementation(async () => ({ data: new DataView(new ArrayBuffer(40)) }));
-        try {
-            board = makeBoard([{ cli: "profile 1" }, { code: MSPCodes.MSP_SET_PID_ADVANCED, payload: "0000" }]);
-            board.cli["dump all"].push("profile 1");
-            const r = await sendNow();
-            expect(r).toMatchObject({ ok: false, reason: "nonRelisible", profile: true });
-            expect(sentCommands()).toEqual([]);
-            const { readFileSync } = await import("node:fs");
-            const fr = JSON.parse(readFileSync("locales/fr/messages.json", "utf8"));
-            expect(fr.tfOfflineSendNoRereadProfile.message).toMatch(/sélectionnez-le.*récoltez, préparez, envoyez/);
-        } finally {
-            spy.mockRestore();
-        }
-    });
     it("N5 : une commande CLI de l'envoi qui change la même lecture ne donne pas de faux écart", async () => {
         const { real, spy } = await tabBoard();
         // « set blackbox_device » change l'octet 1 de MSP_BLACKBOX_CONFIG, après l'écriture d'onglet
@@ -432,13 +416,14 @@ describe("envoi des changements préparés", () => {
         }
     });
 
-    it("à risque non relisible (changement de profil) : refusé dès les contrôles, avant sauvegarde et question", async () => {
+    it("changement de profil et PID avancés dans le même envoi : accepté (relu à l'écriture, puis après « save »)", async () => {
         const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
         const { checkBeforeSend } = await import("../../src/js/trueglide/offline/send.js");
         Object.assign(useFlightControllerStore().config, { apiVersion: "1.49.0" });
         board = makeBoard([{ cli: "profile 1" }, { code: MSPCodes.MSP_SET_PID_ADVANCED, payload: "0000" }]);
         board.cli["dump all"].push("profile 1");
-        expect(await checkBeforeSend()).toMatchObject({ ok: false, reason: "nonRelisible", profile: true });
+        board.msp = { [`${MSPCodes.MSP_PID_ADVANCED}:`]: "0000" };
+        expect(await checkBeforeSend()).toMatchObject({ ok: true });
         expect(backupBeforeWrite).not.toHaveBeenCalled();
     });
 

@@ -43,28 +43,27 @@ describe("D5 : lecture pas récoltée avec ces paramètres : « non gérée », 
     });
 });
 
-describe("D6 / D12 : écritures indexées pas modélisées : refusées dès la préparation, onglet nommé", () => {
+// Modélisées depuis le 30/12/2026 (trueglide_accord_cli_onglets.test.js) ; ici, demandes que la carte refuserait
+describe("D6 / D12 : écritures d'une entrée à la fois, hors des limites de la carte : refusées dès la préparation", () => {
     const cases = [
-        ["MSP_SET_OSD_CONFIG", [0xff, 1, 0, 0], /onglet OSD/],
-        ["MSP_SET_LED_STRIP_CONFIG", [0, 0, 0, 0, 0], /onglet LED/],
-        ["MSP_SET_LED_STRIP_MODECOLOR", [0, 0, 1], /onglet LED/],
-        ["MSP2_SET_LED_STRIP_CONFIG_VALUES", [1, 2, 3], /onglet LED/],
-        ["MSP_SET_VTXTABLE_BAND", [1, 1, 65, 0, 0, 0], /table VTX/],
-        ["MSP_SET_VTXTABLE_POWERLEVEL", [1, 25, 0], /table VTX/],
-        ["MSP_SET_SERVO_CONFIGURATION", [0, 0xe8, 0x03, 0xd0, 0x07, 0xdc, 0x05, 100], /onglet Servos/],
-        ["MSP_SET_SERVO_MIX_RULE", [0, 0, 0, 100, 0, 0, 100, 0], /onglet Servos/],
+        ["MSP_SET_OSD_CONFIG", [200, 1, 0, 1]],
+        ["MSP_SET_LED_STRIP_CONFIG", [5, 0, 0, 0, 0]],
+        ["MSP_SET_LED_STRIP_MODECOLOR", [9, 9, 1]],
+        ["MSP_SET_VTXTABLE_BAND", [1, 1, 65, 0, 0, 0]],
+        ["MSP_SET_VTXTABLE_POWERLEVEL", [1, 25, 0]],
+        ["MSP_SET_SERVO_CONFIGURATION", [0, 0xe8, 0x03, 0xd0, 0x07, 0xdc, 0x05, 100]],
+        ["MSP_SET_SERVO_MIX_RULE", [0, 0, 0, 100, 0, 0, 100, 0]],
     ];
-    for (const [name, payload, reason] of cases) {
+    for (const [name, payload] of cases) {
         it(`${name} : refusée, raison dite, rien gardé`, () => {
             const rec = recording();
-            rec.msp[key(C.MSP_OSD_CONFIG, "")] = "0100000000";
+            rec.msp[key(C.MSP_OSD_CONFIG, "")] = "0100000000000000000000000000";
             rec.msp[key(C.MSP_LED_STRIP_CONFIG, "")] = "0000000000";
             rec.msp[key(C.MSP_SERVO_CONFIGURATIONS, "")] = "e803d007dc0564";
             const b = new OfflineBoard(rec, writeCodes(MSPCodes));
             const r = ask(b, C[name], payload);
             expect(r.error).toBe(true);
-            expect(r.event?.refus).toMatch(reason);
-            expect(r.event?.refus).toMatch(/pas pris en charge hors ligne/);
+            expect(r.event?.refus).toMatch(/hors des limites de cette carte/);
             expect(rec.writes).toEqual([]);
         });
     }
@@ -102,7 +101,7 @@ describe("D17 : plages d'ajustement avant l'API 1.48 (6 octets par plage)", () =
         rec.msp[key(C.MSP_ADJUSTMENT_RANGES, "")] = "00".repeat(20);
         const b = new OfflineBoard(rec, writeCodes(MSPCodes));
         ask(b, C.MSP_SET_ADJUSTMENT_RANGE, [1, 0, 2, 4, 30, 7, 1, 0x10, 0, 0x20, 0]);
-        expect(ask(b, C.MSP_ADJUSTMENT_RANGES).payload).toBe(`${"00".repeat(10)  }0002041e070110002000`);
+        expect(ask(b, C.MSP_ADJUSTMENT_RANGES).payload).toBe(`${"00".repeat(10)}0002041e070110002000`);
     });
 });
 
@@ -111,8 +110,7 @@ describe("D19 : refus hors ligne toujours avec une raison", () => {
         ["MSP_RESET_CONF", /usine/],
         ["MSP2_BETAFLIGHT_BIND", /appairage/],
         ["MSP_OSD_CHAR_WRITE", /police OSD/],
-        ["MSP_COPY_PROFILE", /copie ou remise à zéro/],
-        ["MSP_SET_RESET_CURR_PID", /copie ou remise à zéro/],
+        ["MSP_SET_RESET_CURR_PID", /remise à zéro d'un profil/],
     ];
     for (const [name, reason] of cases) {
         it(`${name} : refusé, raison dite`, () => {

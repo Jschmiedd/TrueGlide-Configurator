@@ -4,6 +4,7 @@
 // navigateur comme « vraie carte » : connexion, récolte, chaque onglet ouvert, modifié et enregistré, CLI, preset,
 // onglets TrueGlide, puis envoi et relecture. Sur la carte récoltée et sur la carte simulée.
 // Usage : node test/parcours/hors_ligne.cjs [dossier du logiciel] [--api 1.48.0] [--carte recoltee|simulee] [--onglets a,b]
+//   [--scenarios a,b] (« aucun » : pas de scénario) [--nom NOM] (nom du drone donné à la vraie carte avant la récolte)
 // Playwright n'est pas une dépendance du projet : NODE_PATH doit le contenir.
 const path = require("node:path");
 const fs = require("node:fs");
@@ -20,7 +21,10 @@ const RAPPORT = option("--rapport", null);
 const ENVOI = !args.includes("--sans-envoi");
 const TOUS =
     "setup,ports,configuration,receiver,auxiliary,power,motors,servos,failsafe,tf_protections,tf_speeder,tf_navigation,tf_camera,tf_radio,pid_tuning,trueglide_tune,adjustments,gps,osd,vtx,led_strip,sensors,onboard_logging";
-const ONGLETS = option("--onglets", TOUS).split(",");
+const ONGLETS = option("--onglets", TOUS)
+    .split(",")
+    .filter((x) => x !== "aucun");
+const NOM = option("--nom", "");
 const fr = JSON.parse(fs.readFileSync(path.join(RACINE, "locales/fr/messages.json"), "utf8"));
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 const rapport = { racine: RACINE, api: API, cartes: {} };
@@ -54,6 +58,7 @@ const etat = (p) =>
             commandes: rec?.simulee?.commandes ?? null,
             attente: Object.keys(JSON.parse(localStorage.getItem("trueglide-relecture-en-attente") ?? "{}")),
             relecture: Boolean(rec?.enAttenteRelecture),
+            aCorriger: (rec?.aCorriger ?? []).map((l) => l.reglage),
         };
     });
 
@@ -102,8 +107,10 @@ async function fenetres(p, oui, notes) {
         for (let k = 0; k < n; k++) {
             textes.push((await boutons.nth(k).innerText()).trim());
         }
-        const non = /annuler|non|cancel|fermer|close/i;
-        let k = textes.findIndex((t) => t && (oui ? !non.test(t) : non.test(t)));
+        const non = /annuler|non|cancel|fermer|close|revenir/i;
+        // la sauvegarde n'est pas remise : c'est l'envoi qu'on juge
+        const accord = oui && !/^Confirmation Remettre la sauvegarde/.test(notes.at(-1));
+        let k = textes.findIndex((t) => t && (accord ? !non.test(t) : non.test(t)));
         k = k < 0 ? textes.findIndex((t) => t) : k;
         if (k < 0) {
             await p.keyboard.press("Escape");
@@ -131,8 +138,7 @@ async function onglet(p, nom) {
 
 // gestes propres à un onglet, quand « premier champ, puis Enregistrer » n'y change rien
 const SANS_ENREGISTRER = new Set(["setup"]);
-// ce que le FIRMWARE défait lui-même : la fonction GPS sans port série (validateAndFixConfig) ; le logiciel doit le dire
-const DEFAIT_PAR_LA_CARTE = { gps: /MSP_FEATURE_CONFIG : octet 0 envoyé \d+, relu \d+/ };
+const ESC_PAS_LUS = fr.tfOfflineSendEscUnknown.message;
 
 // champ : { role, i } ; valeur affichée, ou null s'il n'est pas là
 async function valeurChamp(p, champ) {
@@ -140,14 +146,28 @@ async function valeurChamp(p, champ) {
     if (!(await c.isVisible().catch(() => false))) {
         return null;
     }
-    return champ.role === "switch" ? c.getAttribute("aria-checked") : c.inputValue().catch(() => c.innerText());
+    if (champ.role === "switch" || champ.role === "slider") {
+        return c.getAttribute(champ.role === "switch" ? "aria-checked" : "aria-valuenow");
+    }
+    return c.inputValue({ timeout: 1000 }).catch(() => c.innerText());
 }
 
+// geste d'un onglet dont les réglages ne sont pas des champs : { geste, apres } (relu dans le dump seulement)
+const GESTES = {
+    auxiliary: async (p, contenu) => {
+        await contenu.getByRole("button", { name: fr.auxiliaryAddRange.message }).first().click({ timeout: 5000 });
+        // la voie « auto » n'est pas une commande que le CLI accepte : AUX 1 est choisie
+        await contenu.getByRole("combobox").first().click({ timeout: 3000 });
+        await p.getByRole("option", { name: "AUX 1", exact: true }).click({ timeout: 3000 });
+        return { geste: `${fr.auxiliaryAddRange.message}, AUX 1` };
+    },
+};
+
 // un réglage changé (premier champ numérique qui change vraiment, sinon premier interrupteur), puis « Enregistrer »
-async function modifierEtEnregistrer(p, notes) {
+async function modifierEtEnregistrer(p, nom, notes) {
     const contenu = p.locator("#content, main").first();
-    let champ = null;
-    for (const role of ["spinbutton", "switch"]) {
+    let champ = GESTES[nom] ? await GESTES[nom](p, contenu) : null;
+    for (const role of champ ? [] : ["spinbutton", "switch", "slider", "combobox"]) {
         const n = Math.min(await contenu.getByRole(role).count(), 40);
         for (let i = 0; i < n && !champ; i++) {
             const c = contenu.getByRole(role).nth(i);
@@ -155,10 +175,15 @@ async function modifierEtEnregistrer(p, notes) {
                 continue;
             }
             const avant = await valeurChamp(p, { role, i });
-            const touches = role === "switch" ? ["clic"] : ["ArrowUp", "ArrowDown"];
+            const touches = { switch: ["clic"], combobox: ["choix"] }[role] ?? ["ArrowUp", "ArrowDown"];
             for (const t of touches) {
                 if (t === "clic") {
                     await c.click({ timeout: 2000 }).catch(() => {});
+                } else if (t === "choix") {
+                    await c.click({ timeout: 2000 }).catch(() => {});
+                    await attendre(300);
+                    const autre = p.locator('[role="option"][aria-selected="false"]:not([data-disabled])').first();
+                    await autre.click({ timeout: 2000 }).catch(() => p.keyboard.press("Escape"));
                 } else {
                     await c.focus().catch(() => {});
                     await c.press(t).catch(() => {});
@@ -178,6 +203,15 @@ async function modifierEtEnregistrer(p, notes) {
         }
     }
     await attendre(500);
+    if (nom === "trueglide_tune") {
+        // le bouton n'est actif qu'après « ces choix sont les miens »
+        await contenu
+            .getByRole("switch")
+            .last()
+            .click({ timeout: 2000 })
+            .catch(() => {});
+        await attendre(500);
+    }
     const boutons = contenu.getByRole("button", { name: /^(Enregistrer|Sauvegarder|Save|Appliquer)(?! sous)/i });
     for (let i = 0; i < (await boutons.count()); i++) {
         const b = boutons.nth(i);
@@ -201,6 +235,14 @@ const dumpReel = (p) =>
             .map((l) => l.trim())
             .filter((l) => l && !l.startsWith("#"));
     });
+
+const cliReel = (p, commandes) =>
+    p.evaluate(async (commandes) => {
+        const { send } = await import("/composables/useMspCliSession.ts");
+        for (const c of commandes) {
+            await send(c, { timeoutMs: 5000 }).catch(() => null);
+        }
+    }, commandes);
 
 // lignes du dump, chacune avec son profil
 function parProfil(lignes) {
@@ -242,7 +284,7 @@ async function envoyer(p, origine, nom, champ) {
                 .isVisible()
                 .catch(() => false))
         ) {
-            r.resultat = "bouton d'envoi absent";
+            r.resultat = `bouton d'envoi absent : ${(await p.locator("#content, main").first().innerText()).replace(/\s+/g, " ").slice(0, 1500)}`;
             return r;
         }
         await bouton.first().click();
@@ -278,14 +320,179 @@ async function envoyer(p, origine, nom, champ) {
         ...apres.filter((l) => !avant.includes(l)),
         ...avant.filter((l) => !apres.includes(l)).map((l) => `(avant) ${l}`),
     ];
-    r.restent = (await etat(p)).gardes.length;
-    if (champ) {
+    const e = await etat(p);
+    r.restent = e.gardes.length + (e.commandes?.length ?? 0);
+    r.aCorriger = e.aCorriger;
+    if (champ && !champ.geste) {
         await onglet(p, nom);
         await attendre(2500);
         await fenetres(p, false, []);
         r.relu = await valeurChamp(p, champ);
     }
     return r;
+}
+
+// ce que le pilote tape dans l'onglet CLI ; « save » et « exit » ferment la liaison, qui revient toute seule
+async function taper(p, lignes) {
+    await onglet(p, "cli");
+    await attendre(2500);
+    const champ = p.locator('textarea[name="commands"]').first();
+    for (const l of lignes) {
+        await champ.fill(l);
+        await champ.press("Enter");
+        await attendre(500);
+    }
+    await attendre(2500);
+}
+async function revenir(p) {
+    await jusqua(async () => (await etat(p)).valide, 8000);
+    if (!(await etat(p)).valide) {
+        await brancher(p, "offline");
+    }
+    await fenetres(p, true, []);
+}
+
+// preset local : ses lignes sont choisies (le dépôt des presets n'est pas joignable ici), puis appliquées par le bouton
+async function preset(p, lignes, { malgre = null } = {}) {
+    await onglet(p, "presets");
+    await attendre(2000);
+    await p.evaluate(async (cli) => {
+        const { usePresetsStore } = await import("/stores/presets.ts");
+        const { default: PickedPreset } = await import("/components/tabs/presets/PickedPreset.ts");
+        usePresetsStore().pickedPresetList = [new PickedPreset({ title: "essai" }, cli, undefined, undefined)];
+    }, lignes);
+    await attendre(300);
+    await p.getByRole("button", { name: fr.saveAndReboot.message, exact: true }).first().click();
+    if (malgre !== null) {
+        const texte = malgre ? fr.presetsSaveAnyway.message : fr.cancel.message;
+        await p.getByRole("button", { name: texte, exact: true }).last().click({ timeout: 20000 });
+    }
+    await attendre(4000);
+    await revenir(p);
+}
+
+async function changerChamp(p, nom) {
+    await onglet(p, nom);
+    await attendre(1800);
+    await fenetres(p, false, []);
+    const g = await modifierEtEnregistrer(p, nom, []);
+    await attendre(4500);
+    await revenir(p);
+    return g.champ;
+}
+
+// carte simulée : la liste à envoyer est recalculée après l'enregistrement
+const listeCalculee = (p) =>
+    jusqua(
+        () =>
+            p.evaluate(() => {
+                const o = JSON.parse(localStorage.getItem("trueglide-cartes-hors-ligne"));
+                return !o.slots[o.active].simulee?.listePerimee;
+            }),
+        40000,
+    );
+
+// Le CLI, les onglets et un preset ensemble, comme sur une carte branchée. attendues : lignes du dump de la vraie carte
+// après l'envoi ; absentes : lignes qui ne doivent pas y être.
+const SCENARIOS = {
+    cli: async (p) => {
+        await taper(p, ["set min_check = 1077", "save"]);
+        await revenir(p);
+        await taper(p, ["set max_check = 1950", "save noreboot", "exit"]);
+        await revenir(p);
+        await taper(p, ["set deadband = 9", "exit"]);
+        await revenir(p);
+        return { attendues: [" | set min_check = 1077", " | set max_check = 1950"], absentes: [" | set deadband = 9"] };
+    },
+    melange: async (p) => {
+        // même page : l'onglet Récepteur change min_check, le CLI max_check, puis l'onglet encore
+        const a = await changerChamp(p, "receiver");
+        await taper(p, ["set max_check = 1960", "save"]);
+        await revenir(p);
+        await preset(p, [
+            "set motor_kv = 2000",
+            "aux 5 1 2 1300 1700 0 0",
+            "profile 1",
+            "set p_roll = 51",
+            "profile 0",
+            "set i_roll = 88",
+        ]);
+        const c = await changerChamp(p, "receiver");
+        const d = await changerChamp(p, "pid_tuning");
+        const e = await changerChamp(p, "tf_radio");
+        return {
+            champs: [a, c, d, e],
+            attendues: [
+                ` | set min_check = ${c.apres.replace(/\D/g, "")}`,
+                " | set max_check = 1960",
+                " | set motor_kv = 2000",
+                " | aux 5 1 2 1300 1700 0 0",
+                "profile 1 | set p_roll = 51",
+                "profile 0 | set i_roll = 88",
+                `profile 0 | set p_roll = ${d.apres}`,
+                " | set crsf_tlm_esc_temp = ON",
+            ],
+        };
+    },
+    abandon: async (p) => {
+        await preset(p, ["set motor_kv = 2100", "set zz_nexiste_pas = 1"], { malgre: false });
+        const e = await etat(p);
+        return { rien: e.gardes.length + (e.commandes?.length ?? 0) + e.aCorriger.length === 0 };
+    },
+    acorriger: async (p) => {
+        await preset(p, ["set motor_kv = 1800", "set zz_nexiste_pas = 1"], { malgre: true });
+        await onglet(p, "dashboard");
+        await attendre(1000);
+        const vue = await p
+            .getByTestId("to-fix")
+            .innerText({ timeout: 5000 })
+            .catch(() => "");
+        return {
+            defauts: /zz_nexiste_pas/.test(vue) ? [] : ["le réglage refusé n'est pas dans « À corriger »"],
+            attendues: [" | set motor_kv = 1800"],
+            question: /à corriger ne partiront PAS/,
+        };
+    },
+};
+const CHOISIS = option("--scenarios", Object.keys(SCENARIOS).join(","))
+    .split(",")
+    .filter((x) => x !== "aucun");
+
+async function scenario(p, nom, origine, reelle) {
+    await debrancher(p);
+    await p.evaluate((o) => localStorage.setItem("trueglide-cartes-hors-ligne", o), origine);
+    await brancher(p, "offline");
+    await fenetres(p, false, []);
+    await journal(p);
+    const fait = await SCENARIOS[nom](p);
+    await listeCalculee(p);
+    const e = await etat(p);
+    const o = { nom, ouvert: true, ...fait, apres: e, journal: await journal(p) };
+    o.defauts = [...(fait.defauts ?? [])];
+    if (fait.rien === false) {
+        o.defauts.push(`il reste quelque chose : ${[...e.gardes, ...(e.commandes ?? []), ...e.aCorriger].join(" ; ")}`);
+    }
+    if (fait.attendues) {
+        o.envoi = await envoyer(p, reelle, null, null);
+        const { changees = [], questions } = o.envoi;
+        o.defauts.push(
+            ...fait.attendues.filter((l) => !changees.includes(l)).map((l) => `pas sur la vraie carte : ${l}`),
+            ...(fait.absentes ?? [])
+                .filter((l) => changees.includes(l))
+                .map((l) => `envoyé sans avoir été enregistré : ${l}`),
+        );
+        if (fait.question && !questions.some((q) => fait.question.test(q))) {
+            o.defauts.push("la question « à corriger » n'a pas été posée");
+        }
+    }
+    dire(`${o.defauts.length ? "DÉFAUT" : "ok"} scénario ${nom} :`, o.defauts, {
+        gardes: e.gardes,
+        commandes: e.commandes,
+        aCorriger: e.aCorriger,
+        envoi: o.envoi?.resultat,
+        changees: o.envoi?.changees?.filter((l) => !l.startsWith("(avant)")),
+    });
+    return o;
 }
 
 const journal = (p) => p.evaluate(() => (window.__journal ?? []).splice(0));
@@ -306,6 +513,17 @@ function juger(o) {
     if (/rien n['’]est (enregistré|gardé)|rien n['’]a (donc )?été enregistré/i.test(texte) && prepares) {
         d.push("l'écran dit que rien n'est enregistré, mais des changements sont préparés");
     }
+    // fonction GPS sans port série : le firmware la coupe en enregistrant (validateAndFixConfig). Le logiciel doit le dire :
+    // tout de suite sur la carte simulée ; à l'envoi sur la carte récoltée, le reste partant à l'envoi suivant
+    if (o.nom === "gps") {
+        if (![...e.aCorriger, ...(o.envoi?.aCorriger ?? [])].some((l) => /GPS|FEATURE_CONFIG/.test(l))) {
+            d.push("fonction GPS coupée par la carte, sans le dire");
+        }
+        if (o.envoi && (o.envoi.restent || !o.envoi.changees)) {
+            d.push(`envoi pas fait : ${o.envoi.resultat}`);
+        }
+        return d;
+    }
     if (o.bouton && o.champ && !prepares && !/refus|pas pris en charge|jamais préparé/i.test(texte)) {
         d.push("enregistré sans erreur à l'écran, mais rien n'est préparé");
     }
@@ -314,12 +532,13 @@ function juger(o) {
     }
     if (o.envoi) {
         const v = o.envoi;
-        if (DEFAIT_PAR_LA_CARTE[o.nom]?.test(v.resultat ?? "")) {
+        // protocole moteur ou DShot bidirectionnel changé sans lecture récente des ESC : arrêt voulu (règle carte / ESC)
+        if (v.resultat === ESC_PAS_LUS && /dshot_bidir|motor_pwm_protocol/.test(e.commandes?.join() ?? "")) {
             return d;
         }
         if (v.restent || !v.changees) {
             d.push(`envoi pas fait : ${v.resultat}`);
-        } else if (o.champ && v.relu !== o.champ.apres) {
+        } else if (o.champ && !o.champ.geste && v.relu !== o.champ.apres) {
             d.push(`champ demandé ${o.champ.apres}, relu ${v.relu} sur la vraie carte`);
         }
         if (v.changees && !v.restent && !v.changees.length) {
@@ -345,6 +564,13 @@ async function parcours(p, carte, dossier) {
     }, dossier);
     r.connexion = await brancher(p, "reelle");
     await fenetres(p, false, []);
+    if (NOM) {
+        await cliReel(p, [`set craft_name = ${NOM}`, "save"]);
+        await attendre(3000);
+        await debrancher(p);
+        await brancher(p, "reelle");
+        await fenetres(p, false, []);
+    }
     // récolte par son bouton, au Tableau de bord
     const recolter = async () => {
         await onglet(p, "dashboard");
@@ -397,11 +623,18 @@ async function parcours(p, carte, dossier) {
         // avertissements déjà là à l'ouverture (accéléromètre pas calibré…) : sans rapport avec le geste
         await fenetres(p, false, []);
         await journal(p);
-        Object.assign(o, await modifierEtEnregistrer(p, notes));
+        Object.assign(o, await modifierEtEnregistrer(p, nom, notes));
         await attendre(1500);
         await fenetres(p, true, notes);
         await attendre(3500);
         await fenetres(p, true, notes);
+        // carte simulée : la liste à envoyer est recalculée après l'enregistrement (long pour l'OSD)
+        if (o.champ && o.bouton) {
+            await jusqua(async () => {
+                const x = await etat(p);
+                return x.gardes.length + (x.commandes?.length ?? 0) > 0;
+            }, 25000);
+        }
         const e = await etat(p);
         Object.assign(o, { apres: e, notes, journal: await journal(p) });
         if (!e.valide) {
@@ -412,6 +645,9 @@ async function parcours(p, carte, dossier) {
         }
         if (ENVOI && e.gardes.length + (e.commandes?.length ?? 0)) {
             o.envoi = await envoyer(p, reelle, nom, o.champ);
+            if (nom === "gps" && o.envoi.restent) {
+                o.envoi = await envoyer(p, reelle, nom, o.champ);
+            }
         }
         o.defauts = juger(o);
         dire(
@@ -420,6 +656,9 @@ async function parcours(p, carte, dossier) {
             { champ: o.champ, bouton: o.bouton, gardes: e.gardes, commandes: e.commandes },
             o.envoi ? { envoi: o.envoi.resultat, changees: o.envoi.changees?.slice(0, 12), relu: o.envoi.relu } : "",
         );
+    }
+    for (const nom of CHOISIS) {
+        r.onglets[`scénario ${nom}`] = await scenario(p, nom, origine, reelle);
     }
 }
 
@@ -465,8 +704,11 @@ async function parcours(p, carte, dossier) {
             const p = await ctx.newPage();
             const erreurs = [];
             p.on("pageerror", (e) => erreurs.push(String(e).slice(0, 200)));
+            const console_ = [];
+            p.on("console", (m) => m.type() === "error" && console_.push(m.text().slice(0, 300)));
             await parcours(p, carte, s.dossier);
             rapport.cartes[carte].erreurs = erreurs;
+            rapport.cartes[carte].console = console_;
             const tous = Object.entries(rapport.cartes[carte].onglets);
             const defauts = tous.filter(([, o]) => o.defauts?.length || !o.ouvert).length + new Set(erreurs).size;
             total += defauts + (rapport.cartes[carte].recolte ? 0 : 1);

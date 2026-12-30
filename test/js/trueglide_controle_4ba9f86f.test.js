@@ -193,7 +193,7 @@ describe("G12 et G13 : carte simulée", () => {
         await port.send(new TextEncoder().encode("#set p_roll = 50\nexit\r"));
         await vi.waitFor(() => expect(port.carte.demarrer).toHaveBeenCalledTimes(1));
         await new Promise((r) => setTimeout(r, 100));
-        expect(logs.join()).toMatch(/1 réglage\(s\) tapé\(s\) dans le CLI sans « save » : oubliés/);
+        expect(logs.join()).toMatch(/1 commande\(s\) tapée\(s\) dans le CLI sans « save » : oubliées/);
         expect(closed).not.toHaveBeenCalled();
         expect(port.connectionId).toBe("offline");
     });

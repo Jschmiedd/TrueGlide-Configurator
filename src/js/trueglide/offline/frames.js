@@ -193,6 +193,13 @@ export function encodeResponse(version, code, payload = new Uint8Array(0), error
     return Uint8Array.from([...head, ...data, sum]);
 }
 
+// Demande MSP version 2 du logiciel vers la carte.
+export function encodeRequest(code, payload = new Uint8Array(0)) {
+    const out = encodeResponse(2, code, payload);
+    out[2] = TO_FC;
+    return out;
+}
+
 // Réponse du CLI sur MSP : STX, lignes séparées par « \r\n », ETX.
 export function encodeCli(lines) {
     const text = (lines ?? []).join("\r\n");

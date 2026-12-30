@@ -8,6 +8,10 @@
 //  - envoi : les commandes sont l'écart entre le « dump all » de départ et celui de la carte simulée réglée.
 
 import { dumpDelta, dumpLines } from "./delta.js";
+import { retirerACorriger } from "./a_corriger.js";
+import { commandKey } from "./board.js";
+import { FrameReader, encodeRequest, fromHex, hex } from "./frames.js";
+import { loadBoardById, saveBoard } from "./store.js";
 
 let manifeste = null;
 
@@ -105,6 +109,35 @@ export class CarteSimulee extends EventTarget {
 
     envoyer(octets) {
         this.worker?.postMessage({ type: "entree", octets: Uint8Array.from(octets) });
+    }
+
+    // Lectures MSP « code:paramètres », une par une ; celles que la carte refuse sont absentes.
+    async lireMsp(cles, delaiMs = 3000) {
+        const lues = {};
+        for (const cle of cles) {
+            const [code, param] = cle.split(":");
+            const lecteur = new FrameReader("response");
+            const reponse = new Promise((resolve) => {
+                const ecoute = (e) => {
+                    const m = lecteur.feed(e.detail).find((x) => x.type === "msp" && x.code === Number(code));
+                    if (m) {
+                        this.removeEventListener("sortie", ecoute);
+                        resolve(m);
+                    }
+                };
+                this.addEventListener("sortie", ecoute);
+                attendre(delaiMs).then(() => {
+                    this.removeEventListener("sortie", ecoute);
+                    resolve(null);
+                });
+            });
+            this.envoyer(encodeRequest(Number(code), fromHex(param)));
+            const m = await reponse;
+            if (m && !m.error) {
+                lues[cle] = hex(m.payload);
+            }
+        }
+        return lues;
     }
 
     // Une commande du CLI ; rend sa réponse (lignes, sans l'invite).
@@ -206,14 +239,63 @@ export async function preparer(rec, simulation, base = globalThis.location?.href
     }
 }
 
+// L'enregistrement est gardé tout de suite, sa liste de commandes quelques secondes après. `listePerimee` marque
+// l'intervalle : page fermée ou calcul en erreur entre les deux, la liste est recalculée avant l'envoi, qui sinon
+// partirait sans les derniers réglages. Rend true si la liste de cette carte est à jour.
+export async function actualiserListe(id, base = globalThis.location?.href) {
+    const rec = loadBoardById(id);
+    if (!rec) {
+        return false;
+    }
+    if (!rec.simulee?.listePerimee) {
+        return true;
+    }
+    const simulation = simulationPour(rec.carte, await cartesSimulees(base));
+    if (!simulation) {
+        return false;
+    }
+    try {
+        const { commandes, dump } = await commandesPreparees(
+            rec.simulee,
+            simulation,
+            uidNombres(rec.carte?.uid),
+            [],
+            base,
+        );
+        const now = loadBoardById(id);
+        if (now?.simulee?.eeprom !== rec.simulee.eeprom) {
+            return false;
+        }
+        noterListe(now, commandes, dump);
+        saveBoard(now);
+        return true;
+    } catch (e) {
+        console.warn("Carte simulée : liste à envoyer non recalculée :", e);
+        return false;
+    }
+}
+
+export function noterListe(rec, commandes, dump) {
+    rec.simulee.commandes = commandes;
+    rec.simulee.baseApres = dump;
+    delete rec.simulee.listePerimee;
+    // commande mise de côté, puis corrigée hors ligne : elle n'est plus dans la liste, sa ligne « À corriger » non plus
+    const exclues = rec.simulee.exclues ?? [];
+    const corrigees = exclues.filter((c) => !commandes.includes(c)).map(commandKey);
+    rec.simulee.exclues = exclues.filter((c) => commandes.includes(c));
+    retirerACorriger(rec, (cle) => corrigees.includes(cle));
+}
+
 // Commandes à envoyer : écart entre le départ et la carte simulée réglée (mémoire des réglages `eeprom`).
-export async function commandesPreparees(simulee, simulation, uid, base = globalThis.location?.href) {
+// lectures : clés MSP « code:paramètres » lues d'abord sur cette carte redémarrée ({ clé: hex }, sans celles refusées).
+export async function commandesPreparees(simulee, simulation, uid, lectures = [], base = globalThis.location?.href) {
     const carte = new CarteSimulee(simulation, base);
     try {
         await carte.demarrer(depuisBase64(simulee.eeprom), uid);
+        const lues = await carte.lireMsp(lectures);
         await carte.entrerCli();
         const dump = await carte.cli("dump all");
-        return { commandes: dumpDelta(simulee.base, dump), dump };
+        return { commandes: dumpDelta(simulee.base, dump), dump, lues };
     } finally {
         carte.arreter();
     }

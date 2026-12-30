@@ -4,6 +4,11 @@
 // Messages vers la page : { type: 'prete' } ; { type: 'sortie', port, octets } ; { type: 'redemarrage', eeprom } ;
 // { type: 'memoire', eeprom } (réponse à « lire » ; eeprom null si rien n'est encore enregistré).
 /* global TrueGlideCarte */
+// Horloge toujours croissante : deux lectures égales (ordinateur chargé, horloge arrondie par le navigateur) donnent une
+// durée nulle au firmware, qui s'arrête sur une division par zéro.
+const heure = performance.now.bind(performance);
+let derniere = 0;
+performance.now = () => (derniere = Math.max(heure(), derniere + 0.002));
 importScripts('carte.js');
 
 let carte = null;

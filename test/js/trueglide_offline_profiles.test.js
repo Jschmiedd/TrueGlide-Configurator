@@ -55,11 +55,14 @@ describe("Carte hors ligne : réglages de chaque profil", () => {
         const b = board(rec);
         b.cli("profile 3");
         b.cli("set p_roll = 55");
-        expect(rec.cli["get p_roll"][0]).toBe("p_roll = 45");
         b.cli("profile 1");
         expect(b.cli("get p_roll")[0]).toBe("p_roll = 45");
         b.cli("set p_roll = 47");
-        expect(rec.cli["get p_roll"][0]).toBe("p_roll = 47");
+        expect(b.cli("get p_roll")[0]).toBe("p_roll = 47");
+        b.cli("profile 3");
+        expect(b.cli("get p_roll")[0]).toBe("p_roll = 55");
+        // la récolte elle-même n'est jamais modifiée
+        expect(rec.cli["get p_roll"][0]).toBe("p_roll = 45");
     });
 
     it("un réglage général reste un réglage général après un changement de profil", () => {
@@ -67,7 +70,7 @@ describe("Carte hors ligne : réglages de chaque profil", () => {
         const b = board(rec);
         b.cli("profile 3");
         b.cli("set craft_name = DRONE1");
-        expect(rec.cli["get craft_name"][0]).toBe("craft_name = DRONE1");
+        expect(b.cli("get craft_name")[0]).toBe("craft_name = DRONE1");
     });
 
     it("refuse un profil inexistant, et tout changement si la récolte ne donne pas les profils actifs", () => {
@@ -147,7 +150,6 @@ describe("Carte hors ligne : dump all dans l'ordre réel du firmware (simulateur
         const b = board(rec);
         b.cli("rateprofile 2");
         b.cli("set vbat_min_cell_voltage = 340");
-        expect(rec.cli["get vbat_min_cell_voltage"][0]).toBe("vbat_min_cell_voltage = 340");
         expect(b.cli("get vbat_min_cell_voltage")[0]).toBe("vbat_min_cell_voltage = 340");
     });
 
@@ -206,7 +208,7 @@ describe("CLI hors ligne : texte collé", () => {
         // comme la vraie carte : écho, puis « nom set to valeur » (contre-audit de b6528127, D14)
         expect(type(b, "set craft_name = Drone\n")).toBe("set craft_name = Drone\r\ncraft_name set to Drone\r\n# ");
         expect(rec.writes).toEqual([{ cli: "set craft_name = Drone" }]);
-        expect(type(b, "save\n").startsWith("save\r\n# save : ")).toBe(true);
+        expect(type(b, "save\n").startsWith("save\r\n# saving : ")).toBe(true);
     });
 
     it("accents lus en UTF-8 (« é » ne devient plus « Ã© »)", () => {

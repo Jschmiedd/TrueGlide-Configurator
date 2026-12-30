@@ -140,9 +140,16 @@ export function placeFor(uid, storage = globalThis.localStorage) {
     return own >= 0 ? own : slots.findIndex((rec) => !rec);
 }
 
+/** Commandes de la carte simulée à envoyer : sans celles que la vraie carte a refusées ou que le pilote a retirées. */
+export function commandesSimulees(rec) {
+    const exclues = rec?.simulee?.exclues ?? [];
+    return (rec?.simulee?.commandes ?? []).filter((c) => !exclues.includes(c));
+}
+
 /** Changements préparés pas encore envoyés d'une carte gardée : commandes de la carte simulée, sinon écritures. */
 export function pendingCount(rec) {
-    return rec?.simulee?.commandes?.length || (rec?.writes?.length ?? 0);
+    // liste pas encore recalculée : au moins un changement
+    return commandesSimulees(rec).length || rec?.writes?.length || (rec?.simulee?.listePerimee ? 1 : 0);
 }
 
 /**

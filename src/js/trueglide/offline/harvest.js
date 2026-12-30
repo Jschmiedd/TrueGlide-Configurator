@@ -11,7 +11,10 @@ import { switchTab } from "../../tab_switch";
 import { sidebarItems } from "../../../components/sidebar/sidebar_items";
 import { send, isMspCliSupported, MIN_FC_VERSION_FOR_MSP_CLI } from "../../../composables/useMspCliSession";
 import { addBoard } from "./store.js";
+import { controlerTable, lecturesUtiles } from "./accord.js";
 import { writeCodes } from "./board.js";
+import { fromHex } from "./frames.js";
+import MSP from "../../msp";
 import { harvestTabs } from "./harvest_tabs.js";
 import { boardIdentity } from "./identity.js";
 import { boardChanged, offlineState } from "./harvest_state.js";
@@ -30,6 +33,22 @@ function wait(ms) {
 function harvested() {
     const d = serial.recorder?.data;
     return d ? Object.keys(d.msp).length + Object.keys(d.unsupported).length + Object.keys(d.cli).length : 0;
+}
+
+// Lectures qu'aucun onglet n'a faites (table VTX, noms, LED d'une carte sans la fonction…) mais qui relient CLI et onglets.
+// Sans réponse : les réglages en cause ne seront pas reliés, la récolte continue.
+async function readTheRest() {
+    const data = serial.recorder.data;
+    // deux tours : la table VTX dit d'abord combien de bandes elle a
+    for (let i = 0; i < 2; i++) {
+        const missing = lecturesUtiles(data, MSPCodes).filter((k) => !(k in data.msp) && !(k in data.unsupported));
+        for (const k of missing) {
+            const [code, param] = k.split(":");
+            await MSP.promise(Number(code), param ? fromHex(param) : undefined, { notifyTimeout: false }).catch(
+                () => null,
+            );
+        }
+    }
 }
 
 // TrueGlide (28/12/2026) : réponse de « diff all » ou « dump all » inutilisable (vide, erreur de la carte, sans les
@@ -248,6 +267,7 @@ export async function harvest() {
                 `Récolte arrêtée, rien n'est gardé : lecture(s) de la carte absente(s) : ${missing.join(", ")}.`,
             );
         }
+        await readTheRest();
         Object.assign(offlineState, { step: offlineState.total, tab: "tabCLI" });
         for (const [command, timeoutMs] of [
             ["diff all", 20000],
@@ -265,6 +285,8 @@ export async function harvest() {
         recording.date = new Date().toISOString();
         recording.carte = boardIdentity(fcConfig());
         recording.writes = [];
+        // CLI et onglets reliés : contrôlé sur les réponses de cette carte
+        controlerTable(recording, MSPCodes);
         // TrueGlide (29/12/2026, défaut 8) : aucun changement de profil sur la carte pendant la récolte (avant : chaque
         // profil était choisi un moment en mémoire vive). Les réglages de tous les profils sont dans le « dump all »
         // récolté ; hors ligne, l'onglet ne montre que les profils actifs (changer de profil y est refusé).

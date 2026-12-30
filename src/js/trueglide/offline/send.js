@@ -22,10 +22,12 @@ import {
     tabWriteBefore,
     TAB_WRITE_SETTINGS,
 } from "../write_guard.js";
+import { dumpApresEnvoi } from "./delta.js";
 import { fromHex } from "./frames.js";
 import { boardIdentity, sameBoard } from "./identity.js";
 import { recordingSerialProblem } from "./serial_rules.js";
-import { findBoardIndex, loadBoard, saveBoard, setActiveBoard } from "./store.js";
+import { boardId, commandesSimulees, findBoardIndex, loadBoard, saveBoard, setActiveBoard } from "./store.js";
+import { actualiserListe } from "./simulation.js";
 import { boardChanged } from "./harvest_state.js";
 import { cliRefused, listingRefused } from "../studio_tab.js";
 import { apiTooNew } from "../api_guard";
@@ -33,7 +35,9 @@ import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
 import { forbiddenWrite } from "./safety.js";
 import { finalProfiles, harvestedProfiles, unknownSettingWrite } from "./profiles.js";
 import { applyWrite } from "./writes.js";
-import { invalidSetValue } from "./board.js";
+import { commandKey, invalidSetValue, refairePreparation, writeCodes } from "./board.js";
+import { nouveauDepart } from "./accord.js";
+import { ajouterACorriger, fonctionsCoupees, ligneACorriger, lignesLisibles } from "./a_corriger.js";
 import {
     escCoherenceProblems,
     escLegacyPendingCount,
@@ -65,7 +69,7 @@ const say = (key, args) => i18n.getMessage(key, args) || key;
 // simulée (« profile N » envoyés) ; sans cela, l'envoi suivant était refusé (« autres profils actifs »). Pas pour la
 // carte récoltée : ses lectures restent celles de l'ancien profil, il faut une nouvelle récolte (refus gardé).
 function followSentProfiles(rec) {
-    const last = finalProfiles(rec.simulee.commandes);
+    const last = finalProfiles(commandesSimulees(rec));
     for (const [kind, field] of [
         ["profile", "profil"],
         ["rateprofile", "profilRate"],
@@ -102,6 +106,7 @@ export function sentResult(count, saved, file) {
         unchecked: saved.unchecked,
         profiles: saved.profiles,
         replaced: saved.replaced,
+        toFix: saved.toFix,
         file,
     };
 }
@@ -130,7 +135,7 @@ export async function previewTabChanges() {
         setActiveBoard(own);
     }
     const rec = loadBoard();
-    const writes = rec?.simulee?.commandes?.length ? [] : (rec?.writes ?? []);
+    const writes = commandesSimulees(rec).length ? [] : (rec?.writes ?? []);
     if (!writes.some((w) => w.cli === undefined)) {
         return [];
     }
@@ -206,13 +211,12 @@ export function settlePendingSendDetails(uid, result) {
         rec.enAttenteRelecture = false;
         return { settled: false, storageError: keepBoard(rec) };
     }
-    rec.writes = [];
+    nouveauDepart(rec);
     rec.notReread = [];
     rec.enAttenteRelecture = false;
-    if (rec.simulee?.commandes?.length) {
+    if (commandesSimulees(rec).length) {
         followSentProfiles(rec);
-        rec.simulee.base = rec.simulee.baseApres ?? rec.simulee.base;
-        rec.simulee.commandes = [];
+        simulatedSent(rec.simulee);
     }
     const storageError = keepBoard(rec);
     return { settled: storageError === null, storageError };
@@ -244,6 +248,59 @@ export function defaultLines(dump, diff) {
     return out;
 }
 
+// Envoi relu depuis la carte simulée : la vraie carte est comme elle, sauf les commandes mises de côté
+function simulatedSent(simulee) {
+    const exclues = simulee.exclues ?? [];
+    simulee.base = dumpApresEnvoi(simulee.base, simulee.baseApres ?? simulee.base, exclues);
+    simulee.commandes = [...exclues];
+}
+
+// Écriture refusée par la vraie carte : elle passe dans « À corriger » et ne repart pas toute seule ; le reste demeure
+// préparé, et le pilote choisit à l'envoi suivant.
+function setAside(rec, w, raison) {
+    const name = Object.keys(MSPCodes).find((k) => MSPCodes[k] === Number(w.code)) ?? `MSP ${w.code}`;
+    const set = w.cli?.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
+    const ligne = ligneACorriger({
+        cle: w.cli === undefined ? `msp:${w.code}` : commandKey(w.cli),
+        reglage: set ? set[1] : (w.cli ?? name),
+        valeur: set?.[2] ?? "",
+        raison: `refusé par la vraie carte (${raison})`,
+    });
+    if (commandesSimulees(rec).length) {
+        rec.simulee.exclues = [...(rec.simulee.exclues ?? []), w.cli];
+    } else {
+        const at = (rec.writes ?? []).findIndex((x) => x.cli === w.cli && x.code === w.code && x.payload === w.payload);
+        refairePreparation(
+            rec,
+            writeCodes(MSPCodes),
+            rec.writes.filter((_, i) => i !== at),
+        );
+    }
+    ajouterACorriger(rec, [ligne]);
+    return keepBoard(rec);
+}
+
+// Fonction que le firmware a coupée en enregistrant (GPS sans port série) : la carte l'a acceptée avant « save », la
+// renvoyer telle quelle donnerait le même résultat. Elle passe dans « À corriger », le reste de l'envoi est confirmé.
+async function functionsCutBySave(rec, saved, expected, commands, read) {
+    const code = MSPCodes.MSP_FEATURE_CONFIG;
+    const key = Object.keys(expected).find((k) => Number(k.split(":")[0]) === code);
+    if (!key && !commands.some((c) => /^feature\s/i.test(c))) {
+        return saved;
+    }
+    const got = await read(code, "").catch(() => null);
+    if (!got) {
+        return saved;
+    }
+    const { lignes, seules } = fonctionsCoupees(key ?? `${code}:`, expected[key] ?? null, got, commands);
+    if (!lignes.length) {
+        return saved;
+    }
+    ajouterACorriger(rec, lignes);
+    const mismatches = saved.mismatches.filter((m) => !(seules && m.startsWith("MSP_FEATURE_CONFIG")));
+    return { ...saved, mismatches, toFix: lignesLisibles(lignes) };
+}
+
 // Rend { ok } ou { ok: false, reason, index, write, reply }.
 // TrueGlide (28/12/2026, audit) : contrôles faits avant toute sauvegarde ou question (firmware, carte, écritures,
 // valeurs, ports). Rend { ok: true, rec, writes } ou le refus { ok: false, reason, … }.
@@ -270,16 +327,23 @@ export async function checkBeforeSend() {
     if (own >= 0) {
         setActiveBoard(own);
     }
+    if (loadBoard()?.simulee?.listePerimee) {
+        const fresh = await actualiserListe(boardId(loadBoard()));
+        boardChanged();
+        if (!fresh) {
+            return { ok: false, reason: "listePerimee" };
+        }
+    }
     const rec = loadBoard();
     // carte simulée : commandes du CLI tirées des « dump all » ; sinon, écritures gardées par la carte hors ligne.
     // TrueGlide (08/12/2026) : plus de retour aux profils actifs récoltés ; le dernier profil choisi reste actif.
     // TrueGlide (contre-audit de 0829b0a1, E7) : changements préparés sur la carte simulée ET sur la carte récoltée
     // (carte gardée par une version d'avant) : un envoi ne prendrait que les premiers et effacerait les autres
-    if (rec?.simulee?.commandes?.length && rec.writes?.length) {
+    if (commandesSimulees(rec).length && rec.writes?.length) {
         return { ok: false, reason: "deuxCartes" };
     }
-    const writes = rec?.simulee?.commandes?.length
-        ? rec.simulee.commandes.map((cli) => ({ cli }))
+    const writes = commandesSimulees(rec).length
+        ? commandesSimulees(rec).map((cli) => ({ cli }))
         : [...(rec?.writes ?? [])];
     if (!writes.length) {
         return { ok: false, reason: "vide" };
@@ -314,7 +378,7 @@ export async function checkBeforeSend() {
     // TrueGlide (contre-audit de b6528127, D11) : carte simulée aussi (règle 5), sur ses commandes à envoyer (avant :
     // pas de contrôle, « le firmware simulé les a jugés »)
     const ports = recordingSerialProblem(
-        rec.simulee?.commandes?.length ? { ...rec, writes: rec.simulee.commandes.map((cli) => ({ cli })) } : rec,
+        commandesSimulees(rec).length ? { ...rec, writes: commandesSimulees(rec).map((cli) => ({ cli })) } : rec,
         MSPCodes,
     );
     if (ports) {
@@ -448,10 +512,20 @@ async function sendPreparedSteps({
     const plan = planTabWrites(writes, MSPCodes, rec.msp);
     const read = mspReader(MSP);
     const tabUnchecked = plan.filter((p) => !p.checkable).length;
-    const stop = async (i, w, reply) => {
+    const stop = async (i, w, reply, unread = false) => {
         const { reinitializeConnection } = await import("../../serial_backend");
         reinitializeConnection();
-        return { ok: false, reason: "refus", index: i, write: w, reply, file: backup.file };
+        const storageError = unread ? null : setAside(rec, w, reply);
+        return {
+            ok: false,
+            reason: "refus",
+            index: i,
+            write: w,
+            reply,
+            file: backup.file,
+            aside: !unread,
+            storageError,
+        };
     };
     // le redémarrage d'avant l'envoi est utilisé : le prochain envoi en demandera un autre
     consumeCleanBoot();
@@ -477,7 +551,7 @@ async function sendPreparedSteps({
                     const c = await writeAndCheck(p, MSPCodes, read, writeNow);
                     if (!refused && c.unreadable) {
                         // TrueGlide (29/12/2026, défaut 7) : lecture impossible : arrêt, à risque ou non
-                        return await stop(i, w, say("tfOfflineReplyRiskyUnread"));
+                        return await stop(i, w, say("tfOfflineReplyRiskyUnread"), true);
                     } else if (!refused && !c.ok) {
                         refused = say("tfOfflineReplyNotTaken", [c.mismatches.slice(0, 3).join(" ; ")]);
                     }
@@ -534,7 +608,7 @@ async function sendPreparedSteps({
     ];
     // TrueGlide (contre-audit de 0829b0a1, E10) : envoi depuis la carte récoltée : le « dump all » de la récolte n'est
     // plus celui de la vraie carte ; la carte simulée, qui en part, ne s'ouvre plus avant une nouvelle récolte
-    if (!rec.simulee?.commandes?.length) {
+    if (!commandesSimulees(rec).length) {
         rec.recolteDepassee = true;
     }
     let saved = await saveAndVerify(backup.lines, {
@@ -545,6 +619,9 @@ async function sendPreparedSteps({
     });
     if (saved.ok && tabPlan.total) {
         saved = await withTabReread(saved, tabPlan);
+    }
+    if (saved.ok && saved.verified && !saved.lost) {
+        saved = await functionsCutBySave(rec, saved, expected, cliCommands, read);
     }
     if (!saved.ok) {
         // TrueGlide (28/12/2026) : enregistrement non confirmé : la carte redémarre sans enregistrer, pour que les
@@ -586,14 +663,13 @@ async function sendPreparedSteps({
         // kept : changements encore préparés, dit à l'écran (l'envoi a eu lieu, mais rien n'est confirmé)
         return { ...sentResult(writes.length, saved, backup.file), kept: writes.length, storageError };
     }
-    rec.writes = [];
+    nouveauDepart(rec);
     rec.notReread = [];
     rec.enAttenteRelecture = false;
-    if (rec.simulee?.commandes?.length) {
+    if (commandesSimulees(rec).length) {
         // la vraie carte est maintenant comme la carte simulée : nouveau départ
         followSentProfiles(rec);
-        rec.simulee.base = rec.simulee.baseApres ?? rec.simulee.base;
-        rec.simulee.commandes = [];
+        simulatedSent(rec.simulee);
     }
     rec.envoye = new Date().toISOString();
     // référence pour le prochain envoi : la carte relue après l'enregistrement (sinon inconnue)

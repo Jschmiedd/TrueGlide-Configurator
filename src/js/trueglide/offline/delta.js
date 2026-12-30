@@ -87,3 +87,26 @@ export function dumpDelta(realDump, simDump) {
     }
     return commands;
 }
+
+// Même réglage dans deux dumps : « set nom », sinon la commande et son rang (« aux 0 »).
+const cleLigne = (l) => l.match(/^set\s+\w+/i)?.[0] ?? l.split(/\s+/).slice(0, 2).join(" ");
+
+// « dump all » de la vraie carte après l'envoi : celui de la carte simulée, sauf les commandes pas envoyées (exclues), qui
+// gardent leur ligne d'avant.
+export function dumpApresEnvoi(avant, apres, exclues) {
+    if (!exclues.length) {
+        return apres;
+    }
+    const anciennes = new Map(withContext(dumpLines(avant)).map((e) => [`${e.context}\n${cleLigne(e.line)}`, e.line]));
+    let contexte = "";
+    return dumpLines(apres)
+        .map((l) => {
+            if (PROFIL.test(l)) {
+                contexte = l;
+                return l;
+            }
+            const cle = `${l.startsWith("set ") ? contexte : ""}\n${cleLigne(l)}`;
+            return exclues.includes(l) ? (anciennes.get(cle) ?? l) : l;
+        })
+        .join("\n");
+}

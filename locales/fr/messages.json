@@ -10181,6 +10181,54 @@
     "tfOfflineSendChangedElsewhere": {
         "message": "Rien n'a été envoyé : la carte hors ligne a changé depuis les questions (autre onglet du navigateur ?). Vérifiez les changements, puis envoyez à nouveau."
     },
+    "tfCliSaveRefused": {
+        "message": "Enregistrement refusé par la carte : $1. Rien n'est enregistré."
+    },
+    "tfToFixTitle": {
+        "message": "À corriger ($1)"
+    },
+    "tfToFixHelp": {
+        "message": "Réglages demandés que la carte n'a pas gardés. Corrigez-les hors ligne ou, si vous préférez, sur la vraie carte. Une ligne corrigée disparaît d'elle-même."
+    },
+    "tfToFixRemove": {
+        "message": "Retirer"
+    },
+    "tfToFixRemoveHelp": {
+        "message": "Retire seulement cette ligne de la liste : le réglage n'est pas changé."
+    },
+    "tfToFixSendConfirm": {
+        "message": "$1 réglage(s) à corriger ne partiront PAS avec cet envoi :\n$2\n\nRevenir en arrière pour les corriger, ou envoyer le reste et les corriger ensuite sur la carte ?"
+    },
+    "tfToFixSendRadio": {
+        "message": "ATTENTION : un de ces réglages touche le récepteur. La radio peut ne plus marcher après l'envoi."
+    },
+    "tfToFixSendAnyway": {
+        "message": "Envoyer le reste"
+    },
+    "tfToFixGoBack": {
+        "message": "Revenir"
+    },
+    "tfToFixAfterSend": {
+        "message": "À corriger : la carte n'a pas gardé :\n$1"
+    },
+    "tfToFixAside": {
+        "message": "Ce réglage est dans la liste « À corriger » ; les autres changements restent préparés."
+    },
+    "tfPreparedTitle": {
+        "message": "Changements préparés ($1)"
+    },
+    "tfTableReport": {
+        "message": "CLI et onglets : $1 réglages confirmés par votre carte, $2 peu prouvés (valeur 0), $3 pas reliés : tapés au CLI, ils sont gardés, mais l'onglet montre l'ancienne valeur."
+    },
+    "tfTableNotMeasured": {
+        "message": "Version $1 : pas mesurée sur un firmware, contrôlée seulement sur cette récolte."
+    },
+    "tfTableMissing": {
+        "message": "CLI et onglets pas reliés sur cette carte (récolte sans contrôle) : refaites une récolte."
+    },
+    "tfOfflineSendListStale": {
+        "message": "Rien n'a été envoyé : la liste des derniers réglages de la carte simulée n'a pas pu être préparée. Ouvrez la carte hors ligne, enregistrez de nouveau, puis envoyez."
+    },
     "tfOfflineSendTwoSources": {
         "message": "Rien n'a été envoyé : cette carte hors ligne garde des changements faits de deux façons (carte simulée et carte récoltée), et une partie seulement partirait. Supprimez cette carte hors ligne, refaites une récolte, puis préparez de nouveau les changements."
     },
@@ -10192,6 +10240,9 @@
     },
     "tfOfflinePrepareConfirmList": {
         "message": "Préparer ces $1 commande(s) sur la carte hors ligne ?\n\n$2\n\nRien n'est envoyé à la vraie carte maintenant : vous les enverrez plus tard, depuis le Tableau de bord."
+    },
+    "tfUnreadWriteRefused": {
+        "message": "Rien n'a été enregistré : la carte n'a pas répondu à la lecture de ces réglages ($1). Rouvrez l'onglet, puis recommencez."
     },
     "tfOfflineActionRefused": {
         "message": "Carte hors ligne : $1 non exécuté (cela n'agit que sur une vraie carte). Rien n'a été changé."

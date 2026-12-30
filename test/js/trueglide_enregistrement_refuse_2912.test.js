@@ -92,14 +92,13 @@ describe("enregistrement refusé par la carte", () => {
         }
     });
 
-    it("carte hors ligne : après une écriture refusée, l'enregistrement suivant est refusé (tous les onglets), puis tout repart", async () => {
+    it("carte hors ligne : seule écriture refusée : l'enregistrement est refusé (tous les onglets), puis tout repart", async () => {
         const MSPCodes = (await import("../../src/js/msp/MSPCodes")).default;
         const { OfflineBoard, emptyRecording, writeCodes } = await import("../../src/js/trueglide/offline/board.js");
         const rec = emptyRecording();
         const b = new OfflineBoard(rec, writeCodes(MSPCodes));
         const eeprom = () => b.msp({ version: 1, code: MSPCodes.MSP_EEPROM_WRITE, payload: new Uint8Array(0) });
-        // MSP_SELECT_SETTING sans profils récoltés : refusé
-        const refused = b.msp({ version: 1, code: MSPCodes.MSP_SELECT_SETTING, payload: Uint8Array.from([2]) });
+        const refused = b.msp({ version: 1, code: MSPCodes.MSP_SET_RESET_CURR_PID, payload: new Uint8Array(0) });
         expect(refused.reply[2]).toBe(0x21);
         const first = eeprom();
         expect(first.reply[2]).toBe(0x21);
@@ -108,7 +107,7 @@ describe("enregistrement refusé par la carte", () => {
         expect(eeprom().reply[2]).not.toBe(0x21);
     });
 
-    it("onglet Réglages de PID : rien n'est marqué enregistré si une écriture ou l'enregistrement échoue", async () => {
+    it("onglet Réglages de PID : rien n'est marqué enregistré si l'enregistrement échoue", async () => {
         const { readFileSync } = await import("node:fs");
         const tab = readFileSync("src/components/tabs/PidTuningTab.vue", "utf8");
         const start = tab.indexOf("function save()");
@@ -119,11 +118,5 @@ describe("enregistrement refusé par la carte", () => {
         expect(write).toBeGreaterThan(0);
         expect(eeprom).toBeGreaterThan(write);
         expect(clean).toBeGreaterThan(eeprom);
-        // writePidTuningConfig rejette sur une réponse « non gérée » (trueglide_onglet_pid_hors_ligne_2912) : la suite
-        // (saveToEeprom, markEditsClean) ne s'exécute pas
-        const msp = readFileSync("src/composables/pidTuning/usePidTuningMsp.ts", "utf8");
-        expect(msp).toMatch(
-            /if \(response\?\.unsupported && useConnectionStore\(\)\.connectedTo === OFFLINE_PATH\) \{\s*throw new Error/,
-        );
     });
 });

@@ -61,36 +61,11 @@ describe("relecture de dcd797ad", () => {
         vi.useRealTimers();
     });
 
-    it("audit de 53f8b736 : refus → lecture → écriture → enregistrement en moins de 2 s = refusé ; après 3 s = accepté", () => {
-        vi.useFakeTimers();
-        try {
-            const rec = emptyRecording();
-            rec.msp[`${MSPCodes.MSP_FEATURE_CONFIG}:`] = "00000000";
-            const b = new OfflineBoard(rec, writeCodes(MSPCodes));
-            const send = (code, payload = []) => b.msp({ version: 1, code, payload: Uint8Array.from(payload) });
-            vi.setSystemTime(new Date("2026-12-30T10:00:00Z"));
-            expect(send(MSPCodes.MSP_SELECT_SETTING, [2]).reply[2]).toBe(0x21);
-            send(MSPCodes.MSP_FEATURE_CONFIG);
-            send(MSPCodes.MSP_SET_FEATURE_CONFIG, [1, 0, 0, 0]);
-            vi.setSystemTime(new Date("2026-12-30T10:00:01Z"));
-            expect(send(MSPCodes.MSP_EEPROM_WRITE).reply[2]).toBe(0x21);
-            // même suite, mais l'enregistrement arrive 3 s après le refus
-            vi.setSystemTime(new Date("2026-12-30T10:00:10Z"));
-            expect(send(MSPCodes.MSP_SELECT_SETTING, [2]).reply[2]).toBe(0x21);
-            send(MSPCodes.MSP_FEATURE_CONFIG);
-            send(MSPCodes.MSP_SET_FEATURE_CONFIG, [1, 0, 0, 0]);
-            vi.setSystemTime(new Date("2026-12-30T10:00:13Z"));
-            expect(send(MSPCodes.MSP_EEPROM_WRITE).reply[2]).not.toBe(0x21);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
-
-    it("1 : dans le même « Enregistrer », un refus refuse toujours l'enregistrement", () => {
+    it("1 : rien d'accepté dans l'« Enregistrer » : l'enregistrement est refusé", () => {
         const rec = emptyRecording();
         const b = new OfflineBoard(rec, writeCodes(MSPCodes));
         const send = (code, payload = []) => b.msp({ version: 1, code, payload: Uint8Array.from(payload) });
-        expect(send(MSPCodes.MSP_SELECT_SETTING, [2]).reply[2]).toBe(0x21);
+        expect(send(MSPCodes.MSP_SET_RESET_CURR_PID).reply[2]).toBe(0x21);
         expect(send(MSPCodes.MSP_EEPROM_WRITE).reply[2]).toBe(0x21);
     });
 

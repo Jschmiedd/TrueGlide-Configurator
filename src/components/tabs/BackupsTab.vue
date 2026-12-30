@@ -251,10 +251,12 @@ import Dialog from "../elements/Dialog.vue";
 import TabLoadingState from "../elements/TabLoadingState.vue";
 import loginManager from "@/js/LoginManager";
 import { gui_log } from "@/js/gui_log";
+import { i18n } from "@/js/localization";
 import { useConnectionStore } from "@/stores/connection";
 import {
     MIN_FC_VERSION_FOR_MSP_CLI,
     cancelScheduledReconnect,
+    describeSaveError,
     isConnectionClosedError,
     isMspCliSupported,
     saveAndReconnect,
@@ -519,7 +521,9 @@ async function restoreBackup(backup: Backup) {
 
     restoreProgressOpen.value = false;
 
+    // onglet quitté pendant la remise : aucune de ses lignes ne reste en mémoire vive
     if (result.cancelled) {
+        await leaveWithoutSaving();
         return;
     }
 
@@ -529,8 +533,16 @@ async function restoreBackup(backup: Backup) {
         return;
     }
 
-    gui_log(t("userBackupRestoreSuccess"));
-    await saveAndReconnect();
+    await saveOrTell();
+}
+
+async function saveOrTell() {
+    const saved = await saveAndReconnect();
+    gui_log(
+        saved.ok
+            ? t("userBackupRestoreSuccess")
+            : i18n.getMessage("tfCliSaveRefused", [describeSaveError(saved.error)]),
+    );
 }
 
 function closeRestoreErrors(saveAnyway: boolean) {
@@ -544,10 +556,13 @@ async function handleRestoreErrorsClose() {
     restoreSavePressed.value = false;
 
     if (savePressed) {
-        await saveAndReconnect();
+        await saveOrTell();
         return;
     }
+    await leaveWithoutSaving();
+}
 
+async function leaveWithoutSaving() {
     try {
         await cliSession.send("exit");
     } catch (error) {

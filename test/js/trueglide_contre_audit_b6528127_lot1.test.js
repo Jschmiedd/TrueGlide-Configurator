@@ -47,33 +47,36 @@ describe("D1 : réglages à risque sous leur vrai nom (dump all TRUEGLIDE)", () 
     }
 });
 
-describe("D4 : tout refus d'écriture suit la même règle (raison dite, « Enregistrer » entier retiré)", () => {
-    it("écriture acceptée puis copie de profil refusée dans le même « Enregistrer » : rien n'est gardé", () => {
+// Décision du 30/12/2026 : ce qui est accepté reste, ce qui est refusé va dans « À corriger »
+describe("D4 : un refus est dit, et n'enlève pas le reste", () => {
+    it("écriture acceptée puis remise à zéro de profil refusée : le reste est gardé, le refus est dans la liste", () => {
         const rec = recording();
         const b = new OfflineBoard(rec, writeCodes(MSPCodes));
         expect(ask(b, C.MSP_SET_PID, [50, 0x50, 0]).error).toBe(false);
-        expect(rec.writes.length).toBe(1);
-        const refused = ask(b, C.MSP_COPY_PROFILE, [0, 0, 1]);
+        const refused = ask(b, C.MSP_SET_RESET_CURR_PID);
         expect(refused.error).toBe(true);
-        expect(refused.event?.refus).toMatch(/copie ou remise à zéro/);
-        expect(refused.event?.refus).toMatch(/Rien de cet « Enregistrer » n'est gardé \(1 écriture/);
-        expect(rec.writes).toEqual([]);
-        expect(ask(b, C.MSP_PID).payload).toBe("2d5000");
+        expect(refused.event?.refus).toMatch(/remise à zéro d'un profil/);
+        const saved = ask(b, C.MSP_EEPROM_WRITE);
+        expect(saved.error).toBe(false);
+        expect(saved.event.note).toMatch(/1 réglage\(s\) gardé\(s\), 1 à corriger/);
+        expect(rec.writes.map((w) => w.code)).toEqual([C.MSP_SET_PID]);
+        expect(rec.aCorriger).toMatchObject([{ reglage: "MSP_SET_RESET_CURR_PID" }]);
     });
 
-    it("après le refus, l'écriture suivante du même « Enregistrer » est refusée, puis « save » aussi", () => {
+    it("rien d'accepté : l'enregistrement est refusé aussi, avec la raison", () => {
         const rec = recording();
         const b = new OfflineBoard(rec, writeCodes(MSPCodes));
-        expect(ask(b, C.MSP_COPY_PROFILE, [0, 0, 1]).error).toBe(true);
-        expect(ask(b, C.MSP_SET_PID, [50, 0x50, 0]).error).toBe(true);
-        expect(ask(b, C.MSP_EEPROM_WRITE).error).toBe(true);
+        expect(ask(b, C.MSP_SET_RESET_CURR_PID).error).toBe(true);
+        const saved = ask(b, C.MSP_EEPROM_WRITE);
+        expect(saved.error).toBe(true);
+        expect(saved.event.refus).toMatch(/enregistrement refusé : rien n'a été gardé/);
         expect(rec.writes).toEqual([]);
     });
 
     it("changer de profil reste possible juste après un « Enregistrer » refusé, et n'est pas retiré", () => {
         const rec = recording();
         const b = new OfflineBoard(rec, writeCodes(MSPCodes));
-        expect(ask(b, C.MSP_COPY_PROFILE, [0, 0, 1]).error).toBe(true);
+        expect(ask(b, C.MSP_SET_RESET_CURR_PID).error).toBe(true);
         expect(ask(b, C.MSP_SELECT_SETTING, [1]).error).toBe(false);
         expect(rec.writes).toEqual([{ cli: "profile 1" }]);
     });

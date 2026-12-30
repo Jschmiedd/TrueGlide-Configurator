@@ -107,12 +107,12 @@ describe("Capteurs : « Enregistrer » avec l'écran qui lit l'attitude en même
         ]);
     });
 
-    it("vrai refus au milieu : tout l'« Enregistrer » est retiré, même avec une lecture d'attitude entre deux", () => {
+    it("vrai refus au milieu : le reste est gardé, le refus est dit et mis dans « À corriger »", () => {
         const { rec, board } = make();
         ask(board, "MSP_SET_SENSOR_CONFIG", "010000");
         ask(board, "MSP_ATTITUDE_QUATERNION");
-        ask(board, "MSP_SET_OSD_CONFIG", "00");
-        expect(rec.writes).toEqual([]);
-        expect(ask(board, "MSP_EEPROM_WRITE").event.refus).toMatch(/enregistrement refusé/);
+        ask(board, "MSP2_SET_MOTOR_OUTPUT_REORDERING", "0401000203");
+        expect(ask(board, "MSP_EEPROM_WRITE").event.note).toMatch(/1 à corriger/);
+        expect(rec.writes.map((w) => w.code)).toEqual([C.MSP_SET_SENSOR_CONFIG]);
     });
 });

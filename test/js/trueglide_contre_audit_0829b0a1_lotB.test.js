@@ -168,6 +168,13 @@ describe("E7 et E8 : contrôles de l'envoi", () => {
         return { r: await sendPrepared({ risksOk: true }), sent };
     }
 
+    it("liste de la carte simulée pas à jour et pas recalculable : arrêt, l'ancienne liste n'est pas envoyée", async () => {
+        const board = recording({ simulee: { eeprom: "AAAA", commandes: ["set p_roll = 50"], listePerimee: true } });
+        const { r, sent } = await sendWith(board, ["set p_roll = 45"]);
+        expect(r).toEqual({ ok: false, reason: "listePerimee" });
+        expect(sent).toEqual([]);
+    });
+
     it("E7 : changements sur les deux cartes à la fois : refus, rien n'est envoyé", async () => {
         const board = recording({
             writes: [{ cli: "set i_roll = 90" }],

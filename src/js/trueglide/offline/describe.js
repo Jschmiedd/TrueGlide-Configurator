@@ -5,6 +5,7 @@
 //  - carte hors ligne qui rejoue la récolte : les écritures MSP, par leur nom.
 
 import { finalProfiles } from "./profiles.js";
+import { commandesSimulees } from "./store.js";
 
 const MAX_LIGNES = 40;
 
@@ -33,7 +34,7 @@ function profileChanges(rec, fin) {
  * les commandes en changent ; null sinon.
  */
 export function describePrepared(rec, MSPCodes) {
-    const commandes = rec?.simulee?.commandes ?? [];
+    const commandes = commandesSimulees(rec);
     let tout;
     let profils = null;
     if (commandes.length) {

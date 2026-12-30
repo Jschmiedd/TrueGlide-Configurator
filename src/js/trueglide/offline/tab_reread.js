@@ -37,9 +37,9 @@ export function readKeysOf(code, payload, names, msp) {
 // trouver les lectures) ; read(code, paramHex) -> hex | null : lecture sur la vraie carte.
 // Rend { expected: { clé: hex }, unchecked: nombre d'écritures d'onglet sans relecture possible, total }.
 // Plan, sans rien lire : pour chaque écriture d'onglet (dans l'ordre), { write, code, payload, keys, checkable }.
-// checkable : la carte peut la relire (lecture connue, et pas une lecture de profil quand l'envoi change de profil).
+// checkable : la carte peut la relire (lecture connue). autreProfil : lecture d'un profil, quand l'envoi en change : relue
+// au moment de l'écriture et après « save », mais pas prévisible avant (l'aperçu le dit).
 export function planTabWrites(writes, names, harvested) {
-    // un changement de profil dans l'envoi : les lectures d'un profil ne relisent plus le même profil après « save »
     const switched = writes.some((w) => PROFILE_SWITCH.test(String(w.cli ?? "").trim()));
     const profileCodes = new Set(
         Object.values(READS)
@@ -52,9 +52,8 @@ export function planTabWrites(writes, names, harvested) {
         .map((w) => {
             const payload = fromHex(w.payload ?? "");
             const keys = readKeysOf(Number(w.code), payload, names, harvested);
-            const checkable =
-                keys.length > 0 && !(switched && keys.some((k) => profileCodes.has(Number(k.split(":")[0]))));
-            return { write: w, code: Number(w.code), payload, keys, checkable };
+            const autreProfil = switched && keys.some((k) => profileCodes.has(Number(k.split(":")[0])));
+            return { write: w, code: Number(w.code), payload, keys, checkable: keys.length > 0, autreProfil };
         });
 }
 
@@ -104,7 +103,10 @@ export async function readExpected(keys, names, read) {
 }
 
 export async function prepareTabReread(writes, names, harvested, read) {
-    const plan = planTabWrites(writes, names, harvested);
+    const plan = planTabWrites(writes, names, harvested).map((p) => ({
+        ...p,
+        checkable: p.checkable && !p.autreProfil,
+    }));
     const tab = plan;
     const before = {};
     for (const k of new Set(plan.filter((p) => p.checkable).flatMap((p) => p.keys))) {

@@ -162,7 +162,7 @@ describe("onglet CLI en carte hors ligne (texte brut)", () => {
         expect(txt(b.handle(bytes("motor 0 2000\n")))).toMatch(/refusée hors ligne/);
         b.handle(bytes("set p_roll = 50\n"));
         expect(rec.writes).toEqual([{ cli: "set p_roll = 50" }]);
-        expect(txt(b.handle(bytes("save\n")))).toMatch(/rien à enregistrer/);
+        expect(txt(b.handle(bytes("save\n")))).toMatch(/gardé hors ligne/);
         const fin = b.handle(bytes("exit\n"));
         expect(txt(fin)).toMatch(/Leaving CLI/);
         expect(fin.events).toEqual([]);

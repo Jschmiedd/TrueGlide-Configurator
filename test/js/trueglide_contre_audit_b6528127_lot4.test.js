@@ -230,6 +230,6 @@ describe("D11 : carte simulée", () => {
     it("contrôle des ports aussi pour la carte simulée (règle 5)", () => {
         const src = source("src/js/trueglide/offline/send.js");
         expect(src).not.toMatch(/rec\.simulee\?\.commandes\?\.length \? null : recordingSerialProblem/);
-        expect(src).toMatch(/writes: rec\.simulee\.commandes\.map\(\(cli\) => \(\{ cli \}\)\)/);
+        expect(src).toMatch(/writes: commandesSimulees\(rec\)\.map\(\(cli\) => \(\{ cli \}\)\)/);
     });
 });

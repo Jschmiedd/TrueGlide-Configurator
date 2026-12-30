@@ -66,15 +66,15 @@ describe("D16 : ligne refusée hors ligne signalée comme une erreur du firmware
 });
 
 describe("D20 : écritures du chemin générique (même ordre que la lecture)", () => {
-    it("MSP_SET_VTX_CONFIG (ordre différent de MSP_VTX_CONFIG) : refusée dès la préparation", () => {
+    it("MSP_SET_VTX_CONFIG (ordre différent de MSP_VTX_CONFIG) : gardée, et lue dans l'ordre de la lecture", () => {
         const rec = recording();
         rec.msp[key(C.MSP_VTX_CONFIG, "")] = "03010203000f160100000000000000";
         const b = board(rec);
         const r = ask(b, C.MSP_SET_VTX_CONFIG, [0x9a, 0x16, 2, 0, 0, 0, 0, 1, 3, 0x9a, 0x16, 5, 8, 5, 0]);
-        expect(r.error).toBe(true);
-        expect(r.event?.refus).toMatch(/onglet VTX/);
-        expect(rec.writes).toEqual([]);
-        expect(ask(b, C.MSP_VTX_CONFIG).payload).toBe("03010203000f160100000000000000");
+        expect(r.error).toBe(false);
+        expect(rec.writes).toHaveLength(1);
+        // type, bande 1, canal 3, puissance 2, fréquence, 5 bandes de 8 canaux, 5 puissances
+        expect(ask(b, C.MSP_VTX_CONFIG).payload).toBe("03010302009a160100000000050805");
     });
 
     it("MSP_SET_RX_CONFIG : les anciens octets ignorés (12, 13, 23, 24, 28) gardent la valeur lue", () => {
@@ -112,12 +112,12 @@ describe("D20 : écritures du chemin générique (même ordre que la lecture)", 
     });
 
     it("MSP2_COMMON_SET_SERIAL_CONFIG : seulement si la lecture a 9 octets par port", () => {
-        const ok = { msp: { [key(C.MSP2_COMMON_SERIAL_CONFIG, "")]: `01${  "00".repeat(9)}` } };
+        const ok = { msp: { [key(C.MSP2_COMMON_SERIAL_CONFIG, "")]: `01${"00".repeat(9)}` } };
         expect(
             applyWrite(ok, MSPCodes, C.MSP2_COMMON_SET_SERIAL_CONFIG, Uint8Array.from([1, 20, 1, 0, 0, 0, 5, 4, 0, 0])),
         ).toBe(true);
         expect(ok.msp[key(C.MSP2_COMMON_SERIAL_CONFIG, "")]).toBe("01140100000005040000");
-        const other = { msp: { [key(C.MSP2_COMMON_SERIAL_CONFIG, "")]: `01${  "00".repeat(11)}` } };
+        const other = { msp: { [key(C.MSP2_COMMON_SERIAL_CONFIG, "")]: `01${"00".repeat(11)}` } };
         expect(
             applyWrite(
                 other,
@@ -126,6 +126,6 @@ describe("D20 : écritures du chemin générique (même ordre que la lecture)", 
                 Uint8Array.from([1, 20, 1, 0, 0, 0, 5, 4, 0, 0]),
             ),
         ).toBe(false);
-        expect(other.msp[key(C.MSP2_COMMON_SERIAL_CONFIG, "")]).toBe(`01${  "00".repeat(11)}`);
+        expect(other.msp[key(C.MSP2_COMMON_SERIAL_CONFIG, "")]).toBe(`01${"00".repeat(11)}`);
     });
 });

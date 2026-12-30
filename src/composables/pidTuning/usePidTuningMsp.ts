@@ -25,8 +25,6 @@ import MSPCodes, { MSP2TextType } from "@/js/msp/MSPCodes";
 import { mspHelper } from "@/js/msp/MSPHelper";
 import { API_VERSION_1_45, API_VERSION_1_47, API_VERSION_1_49 } from "@/js/data_storage";
 import { useFlightControllerStore } from "@/stores/fc";
-import { useConnectionStore } from "@/stores/connection";
-import { OFFLINE_PATH } from "@/js/protocols/OfflineBoardSerial.js";
 
 /** `fcStore.copyProfile.type`: which kind of profile MSP_COPY_PROFILE copies. */
 export enum CopyProfileType {
@@ -91,44 +89,32 @@ export function usePidTuningMsp() {
      * Write the tab's config to the FC (RAM only; the caller persists to EEPROM). Profile names are
      * sent from fcStore.config, so the caller mirrors its inputs there first.
      */
-    // TrueGlide (audit de 1aec7018 puis de e7fd3009) : MSP.promise ne rejette pas une écriture refusée (réponse « non
-    // gérée »). Sur la carte hors ligne, une écriture refusée arrête l'« Enregistrer » (sinon l'onglet marquait comme
-    // enregistrées des valeurs qui ne sont pas gardées). Sur une vraie carte, rien ne change : un firmware compilé sans
-    // une fonction (curseurs, noms de profils, aile) répond « non gérée » et l'onglet enregistre le reste, comme avant.
-    const write = async (...args: Parameters<typeof MSP.promise>) => {
-        const response = await MSP.promise(...args);
-        if (response?.unsupported && useConnectionStore().connectedTo === OFFLINE_PATH) {
-            throw new Error(`écriture refusée par la carte hors ligne (MSP ${args[0]})`);
-        }
-        return response;
-    };
-
     const writePidTuningConfig = async () => {
         // Save PIDs
-        await write(MSPCodes.MSP_SET_PID, mspHelper.crunch(MSPCodes.MSP_SET_PID));
+        await MSP.promise(MSPCodes.MSP_SET_PID, mspHelper.crunch(MSPCodes.MSP_SET_PID));
 
         // Save advanced tuning
-        await write(MSPCodes.MSP_SET_PID_ADVANCED, mspHelper.crunch(MSPCodes.MSP_SET_PID_ADVANCED));
+        await MSP.promise(MSPCodes.MSP_SET_PID_ADVANCED, mspHelper.crunch(MSPCodes.MSP_SET_PID_ADVANCED));
 
         // Save RC tuning
-        await write(MSPCodes.MSP_SET_RC_TUNING, mspHelper.crunch(MSPCodes.MSP_SET_RC_TUNING));
+        await MSP.promise(MSPCodes.MSP_SET_RC_TUNING, mspHelper.crunch(MSPCodes.MSP_SET_RC_TUNING));
 
         // Save filter config
-        await write(MSPCodes.MSP_SET_FILTER_CONFIG, mspHelper.crunch(MSPCodes.MSP_SET_FILTER_CONFIG));
+        await MSP.promise(MSPCodes.MSP_SET_FILTER_CONFIG, mspHelper.crunch(MSPCodes.MSP_SET_FILTER_CONFIG));
 
         // Save simplified tuning (sliders)
-        await write(MSPCodes.MSP_SET_SIMPLIFIED_TUNING, mspHelper.crunch(MSPCodes.MSP_SET_SIMPLIFIED_TUNING));
+        await MSP.promise(MSPCodes.MSP_SET_SIMPLIFIED_TUNING, mspHelper.crunch(MSPCodes.MSP_SET_SIMPLIFIED_TUNING));
 
         // Save profile names to firmware (API 1.45+)
         if (semver.gte(fcStore.config.apiVersion, API_VERSION_1_45)) {
             if (fcStore.config.pidProfileNames) {
-                await write(
+                await MSP.promise(
                     MSPCodes.MSP2_SET_TEXT,
                     mspHelper.crunch(MSPCodes.MSP2_SET_TEXT, MSP2TextType.PID_PROFILE_NAME),
                 );
             }
             if (fcStore.config.rateProfileNames) {
-                await write(
+                await MSP.promise(
                     MSPCodes.MSP2_SET_TEXT,
                     mspHelper.crunch(MSPCodes.MSP2_SET_TEXT, MSP2TextType.RATE_PROFILE_NAME),
                 );
@@ -137,7 +123,7 @@ export function usePidTuningMsp() {
 
         // Save Wing config (API 1.49+, WING build)
         if (hasWing()) {
-            await write(MSPCodes.MSP_SET_WING, mspHelper.crunch(MSPCodes.MSP_SET_WING));
+            await MSP.promise(MSPCodes.MSP_SET_WING, mspHelper.crunch(MSPCodes.MSP_SET_WING));
         }
     };
 

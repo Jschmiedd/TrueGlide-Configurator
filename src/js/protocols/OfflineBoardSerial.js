@@ -5,13 +5,21 @@
 //    TrueGlide exact de la carte qui répond, dans un Web Worker (src/js/trueglide/offline/simulation.js) ;
 //  - récolte : sinon, il répond avec ce que la carte a répondu pendant la récolte (src/js/trueglide/offline/board.js).
 
-import { MOTOR_ORDER_REASON, OfflineBoard, writeCodes } from "../trueglide/offline/board.js";
+import {
+    CLI_READ,
+    MOTOR_ORDER_REASON,
+    OfflineBoard,
+    Recorder,
+    commandKey,
+    writeCodes,
+} from "../trueglide/offline/board.js";
 import { FrameReader, encodeCli, encodeResponse } from "../trueglide/offline/frames.js";
 import {
     CarteSimulee,
     cartesSimulees,
     commandesPreparees,
     depuisBase64,
+    noterListe,
     preparer,
     simulationPour,
     uidNombres,
@@ -26,8 +34,19 @@ import {
     saveBoard,
 } from "../trueglide/offline/store.js";
 import { boardChanged, offlineState } from "../trueglide/offline/harvest_state.js";
+import { isSettingCommand } from "../trueglide/cli_safety.js";
 import MSPCodes from "../msp/MSPCodes";
 import { gui_log } from "../gui_log";
+import {
+    ajouterACorriger,
+    ecartsApresEnregistrement,
+    ligneACorriger,
+    lecturesAttendues,
+    lignesLisibles,
+    listeACorriger,
+    retirerACorriger,
+} from "../trueglide/offline/a_corriger.js";
+import { ongletActif } from "../trueglide/offline/onglet_actif.js";
 
 export const OFFLINE_PATH = "offline";
 
@@ -49,6 +68,7 @@ const SANS_EFFET = new Set([MSPCodes.MSP_SET_MOTOR, MSPCodes.MSP_SET_PASSTHROUGH
 // (un « set » tapé n'est préparé qu'après « save », comme sur une vraie carte).
 const CLI_REFUSEES = /^(defaults|motor|bl|dfu|flash_erase|msc)\b|^set\s+motor_output_reordering\s*=/i;
 const ORDRE_MOTEURS = /^set\s+motor_output_reordering\s*=/i;
+const CODES = writeCodes(MSPCodes);
 const HASH = 0x23;
 const TAB = 9;
 const LF = 10;
@@ -153,7 +173,7 @@ class OfflineBoardSerial extends EventTarget {
                 console.warn(`${this.logHead} carte simulée inutilisable :`, e);
                 this.carte?.arreter();
                 this.carte = null;
-                if (recording.simulee?.commandes?.length) {
+                if (recording.simulee?.commandes?.length || recording.simulee?.listePerimee) {
                     // (contre-audit de 0829b0a1, E7) ses changements préparés restent, à envoyer ; rien d'autre n'est
                     // préparé avant (board.js)
                     gui_log("Carte hors ligne : carte simulée inutilisable, ses changements préparés sont gardés.");
@@ -167,6 +187,7 @@ class OfflineBoardSerial extends EventTarget {
             }
         }
         this.board = new OfflineBoard(recording, writeCodes(MSPCodes));
+        this.board.onglet = ongletActif;
         this.annoncer();
         return true;
     }
@@ -196,15 +217,19 @@ class OfflineBoardSerial extends EventTarget {
         this.carte = new CarteSimulee(simulation);
         this.carte.addEventListener("sortie", (e) => {
             // relance en cours : réponses aux essais de démarrage, pas à une demande du logiciel
-            if (this.enRelance) {
+            if (this.muette) {
                 return;
             }
             this.bytesReceived += e.detail.byteLength;
+            this.lectures.received(e.detail);
+            this.noterReponsesCli(e.detail);
             this.dispatchEvent(new CustomEvent("receive", { detail: e.detail }));
         });
         this.carte.addEventListener("redemarrage", (e) => this.redemarrage(e.detail, simulation, uid));
         this.simulation = simulation;
         this.uid = uid;
+        // ce que les onglets ont lu, et ce qu'ils ont écrit depuis le dernier enregistrement
+        this.lectures = new Recorder();
         await this.carte.demarrer(depuisBase64(recording.simulee.eeprom), uid);
         this.reader = new FrameReader("request");
         this.viderEntree();
@@ -228,6 +253,9 @@ class OfflineBoardSerial extends EventTarget {
     // TrueGlide (contre-audit de b6528127, D11) : déconnexion avant cette relecture : elle est faite d'abord (avant :
     // l'enregistrement de l'onglet était perdu)
     enregistrementSansRedemarrage() {
+        // tout ce qui est en mémoire vive est enregistré, CLI compris
+        this.nonEnregistres = 0;
+        clearTimeout(this.relectureEnAttente?.timer);
         const carte = this.carte;
         const lire = async () => {
             if (this.relectureEnAttente !== lire) {
@@ -252,17 +280,31 @@ class OfflineBoardSerial extends EventTarget {
             return;
         }
         rec.simulee.eeprom = versBase64(eeprom);
+        rec.simulee.listePerimee = true;
         if (!this.garder(rec)) {
             return;
         }
+        const demandees = this.demandees ?? { lectures: {} };
+        this.demandees = null;
         try {
-            const { commandes, dump } = await commandesPreparees(rec.simulee, simulation, uid);
+            const cles = Object.keys(demandees.lectures);
+            const { commandes, dump, lues } = await commandesPreparees(rec.simulee, simulation, uid, cles);
+            const refus = this.refusGardes ?? new Map();
+            this.refusGardes = null;
+            const { ecarts, message } = await this.ecartsDe(demandees, lues, [...refus.values()].filter(Boolean));
             const now = loadBoardById(this.boardId);
-            if (now?.simulee && now.simulee.eeprom === rec.simulee.eeprom) {
-                now.simulee.commandes = commandes;
-                now.simulee.baseApres = dump;
+            if (now?.simulee?.listePerimee && now.simulee.eeprom === rec.simulee.eeprom) {
+                noterListe(now, commandes, dump);
+                retirerACorriger(now, (cle) => refus.has(cle) || cles.some((k) => cle.startsWith(`msp:${k}:`)));
+                ajouterACorriger(now, ecarts);
+                if (!listeACorriger(now).length) {
+                    delete now.aCorriger;
+                }
                 if (this.garder(now)) {
                     boardChanged();
+                }
+                if (message) {
+                    gui_log(message);
                 }
             }
         } catch (e) {
@@ -275,17 +317,78 @@ class OfflineBoardSerial extends EventTarget {
         }
     }
 
+    // carte récoltée qui redémarre ou se ferme : ce qui n'a pas été enregistré est oublié, et c'est dit
+    oublier() {
+        const n = this.board?.forget() ?? 0;
+        if (n) {
+            gui_log(
+                `Carte hors ligne : ${n} changement(s) sans enregistrement : oublié(s), comme sur une vraie carte.`,
+            );
+        }
+    }
+
+    // enregistrement en cours : sa mémoire est relue avant de fermer ou de relancer la carte simulée
+    async finirEnregistrement() {
+        const enAttente = this.relectureEnAttente;
+        if (!enAttente) {
+            return;
+        }
+        clearTimeout(enAttente.timer);
+        // le firmware simulé finit d'écrire sa mémoire (comme l'attente d'une seconde ci-dessus)
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        await enAttente().catch((e) => console.warn(`${this.logHead} mémoire non relue :`, e));
+    }
+
+    // Réponses du firmware aux commandes d'un onglet ou d'un preset : un réglage refusé ira dans « À corriger »
+    noterReponsesCli(octets) {
+        for (const m of this.cliReponses.feed(octets).filter((x) => x.type === "cli")) {
+            const commande = this.cliDemandees.shift();
+            const erreur = m.lines.find((l) => /###ERROR|Invalid/i.test(l));
+            if (!commande || !isSettingCommand(commande)) {
+                continue;
+            }
+            const cle = commandKey(commande);
+            const set = commande.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
+            this.refusees.set(
+                cle,
+                erreur
+                    ? ligneACorriger({
+                          cle,
+                          onglet: ongletActif(),
+                          reglage: set ? set[1] : commande,
+                          valeur: set?.[2] ?? "",
+                          raison: erreur.replaceAll("###", ""),
+                      })
+                    : null,
+            );
+        }
+    }
+
+    // enregistrement demandé : les refus d'avant sont gardés avec lui (sans enregistrement, ils sont oubliés avec le reste)
+    garderRefus() {
+        this.refusGardes = this.refusees;
+        this.refusees = new Map();
+    }
+
+    // Ce qu'un onglet a écrit et que le firmware simulé n'a pas gardé (fonction GPS sans port série…) : dit à l'écran
+    async ecartsDe({ onglet = "", lectures }, lues, refusees) {
+        const { decodeIsolated } = await import("../msp/MSPHelper");
+        const { lignes } = await ecartsApresEnregistrement(lectures, lues ?? {}, MSPCodes, decodeIsolated);
+        const ecarts = [...refusees, ...lignes.map((l) => ({ ...l, onglet }))];
+        return {
+            ecarts,
+            message: ecarts.length
+                ? `Carte hors ligne : ${ecarts.length} réglage(s) pas gardé(s) par la carte, à corriger :\n${lignesLisibles(ecarts).join("\n")}`
+                : null,
+        };
+    }
+
     async disconnect() {
         if (!this.connectionId) {
             return false;
         }
-        const enAttente = this.relectureEnAttente;
-        if (enAttente) {
-            clearTimeout(enAttente.timer);
-            // le firmware simulé finit d'écrire sa mémoire (comme l'attente d'une seconde ci-dessus)
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-            await enAttente().catch((e) => console.warn(`${this.logHead} mémoire non relue :`, e));
-        }
+        await this.finirEnregistrement();
+        this.oublier();
         this.connected = false;
         this.connectionId = false;
         this.bitrate = 0;
@@ -306,10 +409,10 @@ class OfflineBoardSerial extends EventTarget {
             return { bytesSent: 0 };
         }
         this.bytesSent += octets.byteLength;
-        const avant = JSON.stringify(this.board.rec.writes);
         const { replies, events } = this.board.handle(octets);
-        if (JSON.stringify(this.board.rec.writes) !== avant) {
-            // les écritures gardées restent dans la carte hors ligne, même après une fermeture du logiciel ;
+        if (this.board.toStore) {
+            this.board.toStore = false;
+            // les changements enregistrés restent dans la carte hors ligne, même après une fermeture du logiciel ;
             // impossible (autre onglet, mémoire pleine) : pas de réponse, la raison est dite et la carte fermée
             if (!this.garder(this.board.rec)) {
                 return { bytesSent: octets.byteLength };
@@ -326,9 +429,12 @@ class OfflineBoardSerial extends EventTarget {
             for (const e of events) {
                 if (e && typeof e === "object" && e.refus) {
                     gui_log(`Carte hors ligne : ${e.refus}`);
+                } else if (e?.note) {
+                    gui_log(`Carte hors ligne : ${e.note}`);
                 }
             }
             if (events.includes("reboot")) {
+                this.oublier();
                 // une vraie carte redémarre : le port se ferme
                 setTimeout(() => this.disconnect(), 50);
             }
@@ -346,23 +452,28 @@ class OfflineBoardSerial extends EventTarget {
         reponses.push(Uint8Array.from("exit\r\nLeaving CLI mode (carte simulée)\r\n", (c) => c.charCodeAt(0) & 0xff));
         if (perdus) {
             gui_log(
-                `Carte hors ligne : ${perdus} réglage(s) tapé(s) dans le CLI sans « save » : oubliés, comme sur une vraie carte.`,
+                `Carte hors ligne : ${perdus} commande(s) tapée(s) dans le CLI sans « save » : oubliées, comme sur une vraie carte.`,
             );
         }
         const carte = this.carte;
-        const eeprom = loadBoardById(this.boardId)?.simulee?.eeprom;
         this.enRelance = [];
-        carte
-            .demarrer(eeprom ? depuisBase64(eeprom) : null, this.uid)
+        this.finirEnregistrement()
+            .then(() => {
+                const eeprom = loadBoardById(this.boardId)?.simulee?.eeprom;
+                this.muette = true;
+                return carte.demarrer(eeprom ? depuisBase64(eeprom) : null, this.uid);
+            })
             .then(() => {
                 const attente = this.enRelance ?? [];
                 this.enRelance = null;
+                this.muette = false;
                 if (this.carte === carte && attente.length) {
                     carte.envoyer(Uint8Array.from(attente));
                 }
             })
             .catch((e) => {
                 this.enRelance = null;
+                this.muette = false;
                 gui_log(`Carte hors ligne : la carte simulée n'a pas redémarré (${e?.message ?? e}).`);
                 this.disconnect();
             });
@@ -371,9 +482,14 @@ class OfflineBoardSerial extends EventTarget {
     viderEntree() {
         this.nonEnregistres = 0;
         this.enRelance = null;
+        this.muette = false;
         this.cliBrut = false;
         this.ligneBrute = [];
         this.trame = [];
+        this.ecritures = [];
+        this.cliDemandees = [];
+        this.cliReponses = new FrameReader("response");
+        this.refusees = new Map();
     }
 
     // Octets du logiciel vers la carte simulée. TrueGlide (contre-audit de 0829b0a1, F2) : rien ne passe sans être
@@ -399,6 +515,7 @@ class OfflineBoardSerial extends EventTarget {
                 }
             }
             this.trame.push(o);
+            this.lectures?.sent([o]);
             for (const m of this.reader.feed([o])) {
                 const reponse = this.jugerMessage(m);
                 if (reponse) {
@@ -428,10 +545,25 @@ class OfflineBoardSerial extends EventTarget {
     jugerMessage(m) {
         if (m.type === "cli") {
             const refus = refusCli(m.command);
-            return refus ? encodeCli([refus]) : null;
+            if (refus) {
+                return encodeCli([refus]);
+            }
+            this.cliDemandees.push(m.command.trim().replace(/\s+/g, " "));
+            if (/^save\b/i.test(m.command.trim())) {
+                this.garderRefus();
+            }
+            return null;
         }
         if (m.code === MSPCodes.MSP_EEPROM_WRITE) {
+            this.garderRefus();
+            this.demandees = {
+                onglet: ongletActif(),
+                lectures: lecturesAttendues(this.ecritures, this.lectures.data.msp, MSPCodes),
+            };
+            this.ecritures = [];
             this.enregistrementSansRedemarrage();
+        } else if (CODES.writes.has(m.code) && !CODES.live.has(m.code) && !REFUSEES.has(m.code)) {
+            this.ecritures.push({ code: m.code, payload: m.payload });
         }
         if (!REFUSEES.has(m.code) && !SANS_EFFET.has(m.code)) {
             return null;
@@ -463,11 +595,15 @@ class OfflineBoardSerial extends EventTarget {
                 reponses.push(Uint8Array.from(reponse, (c) => c.charCodeAt(0) & 0xff));
                 return;
             }
-            if (/^exit\b/i.test(ligne)) {
+            if (/^exit\s+noreboot$/i.test(ligne)) {
+                // comme sur la vraie carte : le CLI se ferme sans redémarrage, la mémoire vive est gardée
+                this.cliBrut = false;
+            } else if (/^exit\b/i.test(ligne)) {
                 this.quitterCli(reponses);
                 return;
-            }
-            if (/^set\s+\w+\s*=/i.test(ligne)) {
+            } else if (/^save\s+noreboot$/i.test(ligne)) {
+                this.enregistrementSansRedemarrage();
+            } else if (ligne && !/^save\b|^batch\b/i.test(ligne) && !CLI_READ.test(ligne)) {
                 this.nonEnregistres++;
             }
             passe.push(...Array.from(ligne, (c) => c.charCodeAt(0)), o);

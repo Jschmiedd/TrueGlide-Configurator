@@ -8,33 +8,27 @@
 import { isSettingCommand } from "../cli_safety.js";
 import { hasSendCheck } from "../studio_tab.js";
 import { FrameReader, encodeCli, encodeResponse, fromHex, hex } from "./frames.js";
-import { applyCliSet, applyWrite } from "./writes.js";
+import { applyWrite } from "./writes.js";
 import {
-    currentProfiles,
-    harvestedProfiles,
-    knownSettings,
-    profileGet,
-    profileSwitch,
-    setName,
-    setOutsideActive,
-} from "./profiles.js";
+    apresCommande,
+    apresEcriture,
+    apresSet,
+    commandesCopie,
+    commandesCurseurs,
+    avantChangement,
+    controlerTable,
+    ecrireCurseurs,
+    lireCli,
+    rejouerApresOnglets,
+    repondreCurseurs,
+    retourRecolte,
+    vueDe,
+} from "./accord.js";
+import { currentProfiles, harvestedProfiles, knownSettings, profileSwitch, setName } from "./profiles.js";
 import { applyToViewedProfile, profileResponse, selectProfile, shareCommonBytes } from "./profile_harvest.js";
-import { planTabWrites } from "./tab_reread.js";
-
-// TrueGlide (audit du 29/12, point 9) : une écriture d'onglet qui lit un profil ne peut pas être relue par la carte si
-// l'envoi change aussi de profil (tab_reread.js, planTabWrites). Refusée dès la préparation (avant : à l'envoi), avec la
-// raison : avec ces écritures, une écriture d'onglet de profil non relisible ; null si tout reste relisible.
-export const PROFILE_TAB_REFUSAL =
-    "écriture d'onglet d'un profil (PID, rates, filtres, batterie) et changement de profil dans le même envoi : la carte ne pourrait pas la relire. Envoyez d'abord l'un, puis l'autre.";
-function profileTabBlocked(writes, names, msp) {
-    if (!names) {
-        return false;
-    }
-    const switched = writes.some((w) =>
-        /^(profile|rateprofile|battery_profile)\s+\d+$/i.test(String(w.cli ?? "").trim()),
-    );
-    return switched && planTabWrites(writes, names, msp).some((p) => p.keys.length > 0 && !p.checkable);
-}
+import { plageMesuree, suiteFausse } from "./table.js";
+import { readKeysOf } from "./tab_reread.js";
+import { ajouterACorriger, ligneACorriger, lignesLisibles, retirerACorriger } from "./a_corriger.js";
 
 export const FORMAT = "trueglide-carte";
 export const VERSION = 1;
@@ -161,33 +155,24 @@ export const LIVE_CODE_NAMES = [
     "MSP2_SEND_DSHOT_COMMAND",
 ];
 
-// Copie ou remise à zéro d'un profil : refusées hors ligne (le logiciel affiche l'erreur habituelle). Le changement de
-// profil (MSP_SELECT_SETTING) est accepté si la récolte a lu chaque profil (profile_harvest.js), refusé sinon.
+// Jamais gardés tels quels pour l'envoi : changement et copie de profil deviennent des commandes du CLI ; remise à zéro
+// d'un profil : refusée (valeurs d'usine de cette carte pas connues ici).
 export const OFFLINE_REFUSED_NAMES = ["MSP_SELECT_SETTING", "MSP_COPY_PROFILE", "MSP_SET_RESET_CURR_PID"];
-// TrueGlide (contre-audit de b6528127, D6 et D12) : écritures « une entrée à la fois » (index dans la demande) que la
-// carte hors ligne ne sait pas reporter dans sa lecture, ou qui n'ont pas de lecture relisible à l'envoi : refusées dès
-// la préparation, avec l'onglet en cause (avant : affichage faux, puis tout l'envoi refusé avec un texte faux).
-const UNMODELED_WRITES = {
-    MSP_SET_OSD_CONFIG: "onglet OSD",
-    MSP_SET_LED_STRIP_CONFIG: "onglet LED",
-    MSP_SET_LED_STRIP_MODECOLOR: "onglet LED",
-    MSP2_SET_LED_STRIP_CONFIG_VALUES: "onglet LED",
-    // (D20) MSP_SET_VTX_CONFIG n'a pas l'ordre des champs de MSP_VTX_CONFIG (MSPHelper.ts, crunch / décodage)
-    MSP_SET_VTX_CONFIG: "onglet VTX",
-    MSP_SET_VTXTABLE_BAND: "table VTX",
-    MSP_SET_VTXTABLE_POWERLEVEL: "table VTX",
-    MSP_SET_SERVO_CONFIGURATION: "onglet Servos",
-    MSP_SET_SERVO_MIX_RULE: "onglet Servos",
-    MSP2_SET_MOTOR_OUTPUT_REORDERING: "ordre des moteurs",
-};
 // TrueGlide (contre-audit de b6528127, D8) : l'ordre des moteurs se trouve en faisant tourner chaque moteur : jamais
 // préparé hors ligne (l'ordre cliqué serait au hasard), ni par l'assistant ni par le CLI
 export const MOTOR_ORDER_REASON =
     "ordre des moteurs : jamais préparé hors ligne (les moteurs ne tournent pas, l'ordre serait au hasard). Faites-le carte branchée.";
-const unmodeledReason = (label) =>
-    label === "ordre des moteurs"
-        ? MOTOR_ORDER_REASON
-        : `${label} : pas pris en charge hors ligne (ce changement ne pourrait pas être relu sur la vraie carte). Faites-le carte branchée, ou par le CLI (set …).`;
+// Écritures dont la carte refuse un rang ou une valeur hors limites (writes.js les refuse comme elle)
+const CHECKED_WRITES = [
+    "MSP_SET_OSD_CONFIG",
+    "MSP_SET_LED_STRIP_CONFIG",
+    "MSP_SET_LED_STRIP_MODECOLOR",
+    "MSP_SET_VTX_CONFIG",
+    "MSP_SET_VTXTABLE_BAND",
+    "MSP_SET_VTXTABLE_POWERLEVEL",
+    "MSP_SET_SERVO_CONFIGURATION",
+    "MSP_SET_SERVO_MIX_RULE",
+];
 // TrueGlide (contre-audit de b6528127, D19) : actions refusées hors ligne qui ne sont pas des écritures de réglage :
 // la raison est dite (avant : refus sans message).
 const OFFLINE_ACTIONS = {
@@ -195,12 +180,10 @@ const OFFLINE_ACTIONS = {
     MSP2_BETAFLIGHT_BIND: "appairage du récepteur : impossible hors ligne (rien n'est fait).",
     MSP_OSD_CHAR_WRITE: "envoi de la police OSD : impossible hors ligne (rien n'est envoyé).",
 };
-// TrueGlide (relecture de ed035187 puis de 1057299f) : MSP_SET_SIMPLIFIED_TUNING : le firmware recalcule alors les PID et
-// les filtres (applySimplifiedTuning), que la carte hors ligne ne connaît pas. L'onglet Réglages de PID l'envoie à
-// chaque « Enregistrer » : curseurs inchangés (octets des curseurs égaux à la lecture récoltée) = accepté, rien n'est
-// gardé (les filtres partent par MSP_SET_FILTER_CONFIG) ; curseurs changés = refusé.
+// MSP_SET_SIMPLIFIED_TUNING : la carte recalcule les PID et les filtres ; la carte hors ligne aussi (curseurs.js), si la
+// récolte a confirmé tous les réglages en jeu. Sinon : curseurs inchangés = accepté, rien n'est gardé ; changés = refusé.
 export const SIMPLIFIED_REFUSAL =
-    "curseurs du réglage simplifié changés : la carte recalculerait les PID, que la carte hors ligne ne connaît pas. Remettez les curseurs, et changez les PID un par un.";
+    "curseurs du réglage simplifié changés : la carte recalculerait les PID, et cette récolte ne permet pas de le faire ici. Remettez les curseurs, et changez les PID un par un.";
 // octets des curseurs dans MSP_SET_SIMPLIFIED_TUNING / MSP_SIMPLIFIED_TUNING (src/js/msp/MSPHelper.ts) : PID 0-8,
 // filtre D 17-18, filtre gyro 35-36 ; le reste : fréquences des filtres et octets réservés
 const SLIDER_BYTES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 17, 18, 35, 36];
@@ -230,34 +213,6 @@ function sliderChanges(payload, harvestedHex) {
     }
     return off;
 }
-// lectures répétées en arrière-plan (état, batterie, GPS…) : elles ne coupent pas un « Enregistrer » en cours
-const LIVE_READ_NAMES = [
-    "MSP_STATUS",
-    "MSP_STATUS_EX",
-    "MSP_BATTERY_STATE",
-    "MSP_ANALOG",
-    "MSP_BOXNAMES",
-    "MSP_RAW_GPS",
-    "MSP_RAW_IMU",
-    "MSP_ATTITUDE",
-    "MSP_ATTITUDE_QUATERNION",
-    "MSP_ALTITUDE",
-    "MSP_SONAR_ALTITUDE",
-    "MSP_MOTOR",
-    "MSP_MOTOR_TELEMETRY",
-    "MSP_SERVO",
-    "MSP_RC",
-    "MSP_COMP_GPS",
-    "MSP_GPSSVINFO",
-    "MSP_DEBUG",
-    "MSP_SDCARD_SUMMARY",
-    "MSP_DATAFLASH_SUMMARY",
-    "MSP2_GET_VTX_DEVICE_STATUS",
-    "MSP2_GET_OSD_WARNINGS",
-];
-// au-delà, deux écritures ne sont plus du même « Enregistrer »
-const BURST_GAP_MS = 2000;
-
 const HASH = 0x23;
 const LF = 0x0a;
 const CR = 0x0d;
@@ -265,7 +220,7 @@ const TAB = 0x09;
 
 // Commandes du CLI qui ne changent pas la configuration : rendues depuis la récolte.
 // « waypoint list » : lecture (contre-audit de b6528127, D15), rien n'est gardé
-const CLI_READ =
+export const CLI_READ =
     /^(get|diff|dump|version|status|help|tasks|waypoint\s+list$|resource|serial$|feature$|map$|aux$|mmix$|smix$|vtxtable$|led$|color$|mode_color$|adjrange$|rxrange$|rxfail$|profile$|rateprofile$|batch\s+end|#)|^(mixer|feature|beeper|beacon|timer|dma|resource|mmix|smix|servo)\s+(list|show)\b|^(timer|dma|beeper|beacon|mixer)$/i;
 
 // TrueGlide (contre-audit de b6528127, D14) : réponse d'une commande gardée, comme celle du firmware (cli.c), pour
@@ -309,16 +264,13 @@ function firmwareValue(rec, name, value) {
             }
         }
     }
-    return value;
+    const mesuree = plageMesuree(wanted);
+    if (mesuree && typeof mesuree[0] === "string") {
+        return mesuree.find((v) => v.toLowerCase() === value.toLowerCase()) ?? value;
+    }
+    return mesuree && /^-?\d+$/.test(value) ? String(Number(value)) : value;
 }
 
-// TrueGlide (audit de d3ccc4b3, D18) : un « set » du CLI ne change pas les lectures MSP des onglets : un « Enregistrer »
-// d'onglet renverrait l'ancienne valeur après lui et le déferait, sans écart à la relecture. Pas de mélange dans une
-// même préparation : changement de profil et « mode = OFF » des curseurs (gardés par l'onglet) mis à part.
-const NEUTRAL_CLI =
-    /^(profile|rateprofile|battery_profile)\s+\d+$|^set\s+(simplified_pids_mode|simplified_dterm_filter|simplified_gyro_filter)\s*=\s*OFF$/i;
-const hasCliSettings = (rec) => (rec.writes ?? []).some((w) => w.cli !== undefined && !NEUTRAL_CLI.test(String(w.cli)));
-const hasTabWrites = (rec) => (rec.writes ?? []).some((w) => w.cli === undefined);
 // TrueGlide (contre-audit de 0829b0a1, E6) : un envoi attend sa relecture (« save » pas confirmé) : rien de nouveau
 // n'est préparé avant elle (la relecture réussie efface les changements préparés : un nouveau serait perdu)
 export const PENDING_REREAD_REFUSAL =
@@ -329,12 +281,21 @@ function preparationBlocked(rec) {
     if (rec.enAttenteRelecture) {
         return PENDING_REREAD_REFUSAL;
     }
-    return rec.simulee?.commandes?.length ? SIMULATED_FIRST_REFUSAL : null;
+    return rec.simulee?.commandes?.length || rec.simulee?.listePerimee ? SIMULATED_FIRST_REFUSAL : null;
 }
-export const MIX_CLI_FIRST =
-    "un réglage tapé au CLI est déjà préparé : continuez au CLI, ou envoyez d'abord (l'onglet montre encore l'ancienne valeur, son « Enregistrer » déferait ce réglage).";
-export const MIX_TAB_FIRST =
-    "un changement d'onglet est déjà préparé : continuez dans les onglets, ou envoyez d'abord (les onglets ne verraient pas ce réglage du CLI).";
+// ce que « save » garde et que « exit » remet
+const TRACKED = [
+    "writes",
+    "msp",
+    "profils",
+    "notReread",
+    "lignes",
+    "familles",
+    "mspAvant",
+    "profilsAvant",
+    "aCorriger",
+];
+const ERROR_REPLY = 0x21; // « ! »
 
 // Carte hors ligne. codes : { writes: Set des codes d'écriture, live: Set des codes immédiats, eepromWrite, reboot }.
 export class OfflineBoard {
@@ -342,9 +303,19 @@ export class OfflineBoard {
         this.rec = recording;
         this.codes = codes;
         this.reader = new FrameReader("request");
+        this.cliEvents = [];
         if (!Array.isArray(this.rec.writes)) {
             this.rec.writes = [];
         }
+        // récolte pas encore contrôlée (avant tout changement seulement : après, ses lectures ne sont plus celles du dump)
+        if (codes.names && this.rec.table === undefined && this.rec.cli?.["dump all"]) {
+            if (this.rec.writes.length || this.rec.recolteDepassee) {
+                this.rec.table = null;
+            } else {
+                controlerTable(this.rec, codes.names);
+            }
+        }
+        this.keepState();
     }
 
     // Octets reçus du logiciel -> { replies: [Uint8Array], events: ["reboot" | "save"] }
@@ -358,6 +329,7 @@ export class OfflineBoard {
                 if (text !== null) {
                     replies.push(Uint8Array.from(Array.from(text, (c) => c.charCodeAt(0) & 0xff)));
                 }
+                this.flushCliEvents(events);
                 continue;
             }
             this.handleMessages(this.reader.feed([o]), replies, events);
@@ -397,22 +369,30 @@ export class OfflineBoard {
         // TrueGlide (14/12/2026, essai TG-2612-L3) : la ligne tapée est réaffichée après l'invite « # », comme l'écho de la
         // vraie carte (avant : « get rx_uart » n'apparaissait pas, seulement « # # » puis la réponse) ; la réponse qui
         // répète déjà la ligne (« set … », commentaire) n'est pas écrite deux fois.
-        if (/^exit$/i.test(line)) {
+        if (/^exit(\s+noreboot)?$/i.test(line)) {
             this.rawCli = false;
+            if (!/noreboot/i.test(line)) {
+                this.exitCli();
+            }
             return `${line}\r\nLeaving CLI mode (carte hors ligne)\r\n`;
-        }
-        if (/^save$/i.test(line)) {
-            return `${line}\r\n# save : rien à enregistrer hors ligne, les réglages sont déjà gardés. Envoi à la vraie carte : Tableau de bord.\r\n# `;
         }
         const reply = line ? this.cli(line) : [];
         const lines = reply[0] === line || reply[0] === `# ${line}` ? reply.slice(1) : reply;
         return `${line}\r\n${lines.map((l) => `${l}\r\n`).join("")}# `;
     }
 
+    // « save » et « exit » passés par le CLI : dits au transport (carte à garder, redémarrage)
+    flushCliEvents(events) {
+        for (const e of this.cliEvents.splice(0)) {
+            events.push(e);
+        }
+    }
+
     handleMessages(messages, replies, events) {
         for (const m of messages) {
             if (m.type === "cli") {
-                replies.push(encodeCli(this.cli(m.command)));
+                replies.push(encodeCli(this.cliFromTab(m.command)));
+                this.flushCliEvents(events);
                 continue;
             }
             const { reply, event } = this.msp(m);
@@ -423,25 +403,10 @@ export class OfflineBoard {
         }
     }
 
-    // TrueGlide (audit de 1aec7018) : une écriture refusée depuis le dernier enregistrement : l'enregistrement de l'onglet
-    // (MSP_EEPROM_WRITE) est refusé aussi, pour que l'onglet ne marque pas comme enregistrées des valeurs refusées
+    // Comme sur la vraie carte, un « Enregistrer » garde ce qui a été accepté. Ce qui a été refusé est dit, et va dans la
+    // liste « À corriger » ; si rien n'a été accepté, l'enregistrement est refusé.
     msp(m) {
         const { writes, live, eepromWrite } = this.codes;
-        // (audit de 53f8b736) le refus vaut jusqu'à l'enregistrement suivant, ou 2 s après la dernière écriture refusée
-        // (onglet arrêté sans enregistrer : l'« Enregistrer » correct suivant n'est pas refusé à tort) ; une lecture ne
-        // l'efface jamais
-        if (this.refusedSinceSave && Date.now() - this.refusedAt > BURST_GAP_MS) {
-            this.refusedSinceSave = false;
-        }
-        if (m.code === eepromWrite && this.refusedSinceSave) {
-            this.refusedSinceSave = false;
-            return {
-                reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                event: {
-                    refus: "enregistrement refusé : une écriture de cet enregistrement a été refusée (voir plus haut) ; relisez l'onglet.",
-                },
-            };
-        }
         const names = this.codes.names ?? {};
         const action = Object.keys(OFFLINE_ACTIONS).find((n) => names[n] !== undefined && names[n] === m.code);
         if (action) {
@@ -450,67 +415,100 @@ export class OfflineBoard {
                 event: { refus: OFFLINE_ACTIONS[action] },
             };
         }
-        const out = this.mspInner(m);
         if (m.code === eepromWrite) {
-            this.refusedSinceSave = false;
-        } else if (writes.has(m.code) && !live.has(m.code) && out.reply?.[2] === 0x21 && !out.event?.absente) {
-            // réponse en erreur (« ! ») à une écriture
-            this.refusedSinceSave = true;
-            this.refusedAt = Date.now();
-            // (contre-audit de b6528127, D4) tout refus suit la règle des curseurs : raison dite, toute la suite
-            // (« Enregistrer ») retirée, écritures suivantes refusées
-            const undone = this.undoBurst();
-            this.burstRefused = true;
-            const reason = out.event?.refus ?? this.refusalReason(m.code);
-            out.event = {
-                ...(out.event ?? {}),
-                refus: undone
-                    ? `${reason} Rien de cet « Enregistrer » n'est gardé (${undone} écriture(s) retirée(s)).`
-                    : reason,
-            };
+            if (this.refused.length && !this.changedSinceSave()) {
+                const n = this.refused.length;
+                this.refused = [];
+                return {
+                    reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                    event: {
+                        refus: `enregistrement refusé : rien n'a été gardé, ${n} écriture(s) refusée(s) (voir plus haut).`,
+                    },
+                };
+            }
+            const note = this.save();
+            return { reply: encodeResponse(m.version, m.code), event: note ? { save: true, note } : "save" };
+        }
+        const out = this.mspInner(m);
+        const isWrite = writes.has(m.code) && !live.has(m.code);
+        if (isWrite && out.reply?.[2] === ERROR_REPLY && !out.event?.absente) {
+            const raison = out.event?.refus ?? this.refusalReason(m.code);
+            out.event = { ...(out.event ?? {}), refus: raison };
+            if (m.code !== names.MSP_SELECT_SETTING) {
+                this.refused.push({ cle: `msp:${m.code}`, reglage: this.nameOf(m.code), raison });
+            }
+        } else if (isWrite) {
+            this.accepted.add(`msp:${m.code}`);
         }
         return out;
     }
 
+    changedSinceSave() {
+        return JSON.stringify(this.rec.writes) !== this.saved.ecritures;
+    }
+
+    // Mémoire vive et mémoire enregistrée : seul « save » (ou l'« Enregistrer » d'un onglet) garde les changements ;
+    // « exit » et le redémarrage les oublient, comme sur la vraie carte.
+    keepState() {
+        const etat = {};
+        for (const k of TRACKED) {
+            if (this.rec[k] !== undefined) {
+                etat[k] = structuredClone(this.rec[k]);
+            }
+        }
+        this.saved = { etat, ecritures: JSON.stringify(this.rec.writes) };
+        this.refused = [];
+        this.accepted = new Set();
+    }
+
+    // rend le message à montrer, ou null
+    save() {
+        const names = this.codes.names;
+        const notes = [];
+        if (names) {
+            const lectures = (w) => readKeysOf(Number(w.code), fromHex(w.payload ?? ""), names, this.rec.msp);
+            const cachees = rejouerApresOnglets(this.rec, names, lectures);
+            if (cachees.length) {
+                notes.push(
+                    `l'onglet ne sait pas montrer ${cachees.join(" ; ")} : c'est la valeur tapée au CLI qui sera envoyée.`,
+                );
+            }
+        }
+        retirerACorriger(this.rec, (cle) => this.accepted.has(cle));
+        const refusees = this.refused.filter((x) => !this.accepted.has(x.cle)).map((x) => ligneACorriger(x));
+        if (refusees.length) {
+            const gardes = this.rec.writes.length - JSON.parse(this.saved.ecritures).length;
+            for (const l of refusees) {
+                l.onglet = this.onglet?.() ?? "";
+            }
+            ajouterACorriger(this.rec, refusees);
+            notes.push(
+                `${Math.max(0, gardes)} réglage(s) gardé(s), ${refusees.length} à corriger :\n${lignesLisibles(refusees).join("\n")}`,
+            );
+        }
+        this.keepState();
+        this.toStore = true;
+        return notes.length ? notes.join("\n") : null;
+    }
+
+    // rend le nombre de changements oubliés
+    forget() {
+        const n = Math.abs(this.rec.writes.length - JSON.parse(this.saved.ecritures).length);
+        if (this.changedSinceSave()) {
+            for (const k of TRACKED) {
+                delete this.rec[k];
+            }
+            Object.assign(this.rec, structuredClone(this.saved.etat));
+        }
+        this.refused = [];
+        this.accepted = new Set();
+        return n;
+    }
+
     mspInner(m) {
         const k = key(m.code, m.payload);
-        const { writes, live, eepromWrite, reboot } = this.codes;
-        // TrueGlide (audit de e3b6e37d) : un « Enregistrer » d'onglet est une suite d'écritures sans lecture entre elles.
-        // L'état d'avant la première est gardé : si une écriture de la suite est refusée (curseurs changés), toute la
-        // suite est retirée (rien d'un « Enregistrer » refusé ne reste préparé).
+        const { writes, live, reboot } = this.codes;
         const names = this.codes.names ?? {};
-        // Changer de profil est un choix à part, pas une écriture d'« Enregistrer » : il ferme la suite en cours, n'est
-        // jamais refusé à cause d'elle, et n'est pas retiré si l'« Enregistrer » suivant est refusé.
-        const isSelect = m.code === names.MSP_SELECT_SETTING;
-        const isWrite = writes.has(m.code) && !live.has(m.code) && !isSelect;
-        const liveRead = LIVE_READ_NAMES.some((n) => names[n] === m.code);
-        if ((this.burst || this.burstRefused) && isWrite && Date.now() - this.burstAt > BURST_GAP_MS) {
-            this.burst = null;
-            this.burstRefused = false;
-        }
-        if (isSelect || (!isWrite && !liveRead)) {
-            this.burst = null;
-            this.burstRefused = false;
-        } else if (isWrite && !this.burst) {
-            this.burst = structuredClone({
-                writes: this.rec.writes,
-                msp: this.rec.msp,
-                profils: this.rec.profils ?? null,
-                notReread: this.rec.notReread ?? null,
-            });
-        }
-        if (isWrite) {
-            this.burstAt = Date.now();
-        }
-        // TrueGlide (audit de 5266f631) : MSP.promise ne rejette pas une réponse en erreur (elle revient « non
-        // gérée ») : l'onglet continue sa suite d'écritures après le refus. Les écritures suivantes du même
-        // « Enregistrer » sont refusées aussi : rien ne reste préparé.
-        if (isWrite && this.burstRefused) {
-            return {
-                reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                event: { refus: "écriture refusée : elle suit, dans le même « Enregistrer », une écriture refusée." },
-            };
-        }
         // changement de profil dans l'onglet « Réglages de PID » : gardé pour l'envoi comme « profile N »
         if (m.code === this.codes.names?.MSP_SELECT_SETTING) {
             if (preparationBlocked(this.rec)) {
@@ -520,12 +518,6 @@ export class OfflineBoard {
                 };
             }
             const sel = selectProfile(this.rec, m.payload?.[0] ?? 0);
-            if (sel.ok && profileTabBlocked([...this.rec.writes, { cli: sel.cli }], this.codes.names, this.rec.msp)) {
-                return {
-                    reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                    event: { refus: PROFILE_TAB_REFUSAL },
-                };
-            }
             if (sel.ok) {
                 this.rec.writes.push({ cli: sel.cli });
                 return { reply: encodeResponse(m.version, m.code) };
@@ -565,56 +557,69 @@ export class OfflineBoard {
             const harvested = profileResponse(this.rec, this.codes.names, readKey) ?? this.rec.msp[readKey];
             // lecture absente (récolte d'avant) : refus, avec la vraie raison
             if (typeof harvested !== "string") {
-                const undone = this.undoBurst();
-                this.burstRefused = true;
                 return {
                     reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                    event: {
-                        refus: `réglage simplifié non récolté : récoltez de nouveau la carte.${undone ? ` Rien de cet « Enregistrer » n'est gardé (${undone} écriture(s) retirée(s)).` : ""}`,
-                    },
+                    event: { refus: "réglage simplifié non récolté : récoltez de nouveau la carte." },
                 };
             }
-            const off = sliderChanges(m.payload ?? new Uint8Array(0), harvested);
-            if (off && off.every((i) => this.keepSliderOff(SLIDER_MODE_OFF[i]))) {
-                // la lecture hors ligne suit : modes remis à 0, dans la réponse du profil affiché (carte récoltée avec
-                // ses profils) ou dans celle du profil actif
-                if (off.length) {
-                    const patch = (r) => {
-                        if (typeof r.msp[readKey] !== "string") {
-                            return false;
-                        }
-                        const b = fromHex(r.msp[readKey]);
-                        for (const i of off) {
-                            b[i] = 0;
-                        }
-                        r.msp[readKey] = hex(b);
-                        return true;
-                    };
-                    if (applyToViewedProfile(this.rec, this.codes.names, patch) === null) {
-                        patch(this.rec);
-                    }
-                }
-                return { reply: encodeResponse(m.version, m.code) };
+            const blocked = preparationBlocked(this.rec);
+            if (blocked) {
+                return {
+                    reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                    event: { refus: `réglage simplifié refusé : ${blocked}` },
+                };
             }
-            const undone = this.undoBurst();
-            this.burstRefused = true;
+            if (!ecrireCurseurs(this.rec, names, m.payload ?? new Uint8Array(0))) {
+                const off = sliderChanges(m.payload ?? new Uint8Array(0), harvested);
+                if (off && off.every((i) => this.keepSliderOff(SLIDER_MODE_OFF[i]))) {
+                    // la lecture hors ligne suit : modes remis à 0, dans la réponse du profil affiché (carte récoltée avec
+                    // ses profils) ou dans celle du profil actif
+                    if (off.length) {
+                        const patch = (r) => {
+                            if (typeof r.msp[readKey] !== "string") {
+                                return false;
+                            }
+                            const b = fromHex(r.msp[readKey]);
+                            for (const i of off) {
+                                b[i] = 0;
+                            }
+                            r.msp[readKey] = hex(b);
+                            return true;
+                        };
+                        if (applyToViewedProfile(this.rec, this.codes.names, patch) === null) {
+                            patch(this.rec);
+                        }
+                    }
+                    return { reply: encodeResponse(m.version, m.code) };
+                }
+                return {
+                    reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                    event: { refus: SIMPLIFIED_REFUSAL },
+                };
+            }
+            this.rec.writes.push({ code: m.code, payload: hex(m.payload) });
+            return { reply: encodeResponse(m.version, m.code) };
+        }
+        const calcul = repondreCurseurs(this.rec, names, m.code, m.payload ?? new Uint8Array(0));
+        if (calcul) {
+            return { reply: encodeResponse(m.version, m.code, Uint8Array.from(calcul)) };
+        }
+        if (m.code === names.MSP_COPY_PROFILE) {
+            const [sorte, dst, src] = m.payload ?? [];
+            const commandes = preparationBlocked(this.rec) ? null : commandesCopie(this.rec, sorte, dst, src);
+            const refusee = !commandes || commandes.some((c) => /^###ERROR/.test(this.cli(c)[0]));
             return {
-                reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                event: {
-                    refus: undone
-                        ? `${SIMPLIFIED_REFUSAL} Rien de cet « Enregistrer » n'est gardé (${undone} écriture(s) retirée(s)).`
-                        : SIMPLIFIED_REFUSAL,
-                },
+                reply: encodeResponse(m.version, m.code, new Uint8Array(0), refusee),
+                event: refusee ? { refus: "copie de profil impossible avec cette récolte." } : null,
             };
         }
         if (this.codes.refused?.has(m.code)) {
             return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
         }
-        const unmodeled = Object.keys(UNMODELED_WRITES).find((n) => names[n] !== undefined && names[n] === m.code);
-        if (unmodeled) {
+        if (m.code === names.MSP2_SET_MOTOR_OUTPUT_REORDERING) {
             return {
                 reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                event: { refus: unmodeledReason(UNMODELED_WRITES[unmodeled]) },
+                event: { refus: MOTOR_ORDER_REASON },
             };
         }
         // écriture d'une fonction que la carte récoltée n'a pas (lecture refusée à la récolte) : refusée comme par la
@@ -633,38 +638,35 @@ export class OfflineBoard {
                 },
             };
         }
-        if (writes.has(m.code) && !live.has(m.code) && hasCliSettings(this.rec)) {
-            return {
-                reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                event: {
-                    refus: `${this.refusalReason(m.code).replace(/ refusé hors ligne\.$/, "")} refusé : ${MIX_CLI_FIRST}`,
-                },
-            };
-        }
         if (writes.has(m.code) && !live.has(m.code)) {
             const write = { code: m.code, payload: hex(m.payload) };
-            if (profileTabBlocked([...this.rec.writes, write], this.codes.names, this.rec.msp)) {
-                return {
-                    reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                    event: { refus: PROFILE_TAB_REFUSAL },
-                };
-            }
-            this.rec.writes.push(write);
-            // la lecture correspondante rend la nouvelle valeur ; sinon, elle est notée (affichage pas à jour)
             const names = this.codes.names;
+            const cles = names ? readKeysOf(m.code, m.payload, names, this.rec.msp) : [];
+            const avant = names ? vueDe(this.rec, names, cles) : {};
+            avantChangement(this.rec);
+            // la lecture correspondante rend la nouvelle valeur ; sinon, elle est notée (affichage pas à jour)
             const onProfile = names
                 ? applyToViewedProfile(this.rec, names, (r) => applyWrite(r, names, m.code, m.payload))
                 : null;
-            if (names && !(onProfile ?? applyWrite(this.rec, names, m.code, m.payload))) {
+            const applied = !names || (onProfile ?? applyWrite(this.rec, names, m.code, m.payload));
+            if (!applied && CHECKED_WRITES.some((n) => names[n] === m.code)) {
+                return {
+                    reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                    event: { refus: `${this.nameOf(m.code)} refusé : valeur hors des limites de cette carte.` },
+                };
+            }
+            this.rec.writes.push(write);
+            if (!applied) {
                 this.rec.notReread = [...new Set([...(this.rec.notReread ?? []), m.code])];
             }
             if (names) {
                 shareCommonBytes(this.rec, names);
+                apresEcriture(this.rec, names, avant);
             }
             return { reply: encodeResponse(m.version, m.code) };
         }
         if (live.has(m.code)) {
-            const event = m.code === reboot ? "reboot" : m.code === eepromWrite ? "save" : null;
+            const event = m.code === reboot ? "reboot" : null;
             return { reply: encodeResponse(m.version, m.code), event };
         }
         const shown = this.codes.names ? profileResponse(this.rec, this.codes.names, k) : undefined;
@@ -680,15 +682,20 @@ export class OfflineBoard {
         return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
     }
 
+    nameOf(code) {
+        const names = this.codes.names ?? {};
+        return Object.keys(names).find((n) => names[n] === code) ?? `MSP ${code}`;
+    }
+
     // raison d'un refus d'écriture qui n'en donne pas déjà une (D4)
     refusalReason(code) {
         const names = this.codes.names ?? {};
-        const name = Object.keys(names).find((n) => names[n] === code) ?? `MSP ${code}`;
+        const name = this.nameOf(code);
         if (code === names.MSP_SELECT_SETTING) {
             return "changement de profil refusé hors ligne : la récolte ne connaît que les profils actifs (changez de profil carte branchée).";
         }
-        if (code === names.MSP_COPY_PROFILE || code === names.MSP_SET_RESET_CURR_PID) {
-            return "copie ou remise à zéro d'un profil : refusées hors ligne.";
+        if (code === names.MSP_SET_RESET_CURR_PID) {
+            return "remise à zéro d'un profil : refusée hors ligne (les valeurs d'usine de cette carte ne sont pas connues ici).";
         }
         if (this.readRefused(code)) {
             return `${name} refusé : la carte récoltée n'a pas cette fonction (sa lecture a été refusée à la récolte). Le reste de l'« Enregistrer » n'est pas touché.`;
@@ -707,30 +714,32 @@ export class OfflineBoard {
         return this.rec.writes.length > before;
     }
 
-    // retire les écritures de la suite en cours (« Enregistrer » refusé) ; rend leur nombre
-    undoBurst() {
-        if (!this.burst) {
-            return 0;
-        }
-        const undone = this.rec.writes.length - this.burst.writes.length;
-        this.rec.writes = this.burst.writes;
-        this.rec.msp = this.burst.msp;
-        if (this.burst.profils) {
-            this.rec.profils = this.burst.profils;
-        }
-        if (this.burst.notReread) {
-            this.rec.notReread = this.burst.notReread;
-        } else {
-            delete this.rec.notReread;
-        }
-        this.burst = null;
-        return Math.max(0, undone);
-    }
-
     readRefused(code) {
         const name = Object.keys(this.codes.names ?? {}).find((k) => this.codes.names[k] === code);
         const read = this.codes.names?.[name?.replace("_COMMON_SET_", "_COMMON_").replace("_SET_", "_")];
         return read !== undefined && `${read}:` in this.rec.unsupported;
+    }
+
+    // Commande venue d'un onglet ou d'un preset : un réglage refusé ira dans « À corriger » à l'enregistrement. Tapée dans
+    // l'onglet CLI (rawCliByte), le pilote voit la réponse et la corrige lui-même.
+    cliFromTab(command) {
+        const c = String(command).trim().replace(/\s+/g, " ");
+        const reply = this.cli(command);
+        const cle = commandKey(c);
+        if (/^###ERROR/.test(String(reply[0] ?? ""))) {
+            if (isSettingCommand(c) && !setsMotorOrder(c)) {
+                const set = c.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
+                const raison = String(reply[0])
+                    .replace(/^###ERROR\s*/, "")
+                    .replace(c, "")
+                    .replace(/^[\s:]+/, "");
+                this.refused = this.refused.filter((x) => x.cle !== cle);
+                this.refused.push({ cle, reglage: set ? set[1] : c, valeur: set?.[2] ?? "", raison });
+            }
+        } else {
+            this.accepted.add(cle);
+        }
+        return reply;
     }
 
     cli(command) {
@@ -746,14 +755,9 @@ export class OfflineBoard {
         if (c.startsWith("#")) {
             return [c];
         }
-        // réglage d'un autre profil que l'actif : valeur du dump all récolté et des réglages gardés pour ce profil
-        const fromProfile = profileGet(this.rec, c);
-        if (fromProfile) {
-            return fromProfile;
-        }
-        // (contre-audit de 0829b0a1, E9) seulement les réponses récoltées : jamais « constructor », « toString »…
-        if (Object.hasOwn(this.rec.cli, c)) {
-            return this.rec.cli[c];
+        const lu = lireCli(this.rec, c);
+        if (lu) {
+            return lu;
         }
         // changement de profil : gardé pour l'envoi, les « set » suivants vont dans ce profil
         const sw = profileSwitch(this.rec, c);
@@ -761,10 +765,6 @@ export class OfflineBoard {
             return [`###ERROR ${c} : refusée hors ligne : ${preparationBlocked(this.rec)}`];
         }
         if (sw) {
-            const kept = { cli: c.toLowerCase().replace(/\s+/g, " ") };
-            if (sw.ok && profileTabBlocked([...this.rec.writes, kept], this.codes.names, this.rec.msp)) {
-                return [`###ERROR ${c} : refusé hors ligne : ${PROFILE_TAB_REFUSAL}`];
-            }
             if (sw.ok) {
                 this.rec.writes.push({ cli: c.toLowerCase().replace(/\s+/g, " ") });
                 return sw.reply;
@@ -790,11 +790,18 @@ export class OfflineBoard {
         if (CLI_READ.test(c)) {
             return [`# ${c} : pas de réponse récoltée (carte hors ligne)`];
         }
-        // réglages déjà gardés : « save » n'a rien à faire, ce n'est pas un refus
-        if (/^save$/i.test(c)) {
-            return ["# save : réglages déjà gardés hors ligne, rien n'est envoyé à la vraie carte"];
+        if (/^save(\s+noreboot)?$/i.test(c)) {
+            const note = this.save();
+            this.cliEvents.push(note ? { save: true, note } : "save");
+            return ["# saving : gardé hors ligne, rien n'est envoyé à la vraie carte (Tableau de bord pour l'envoi)"];
         }
-        if (/^(save|exit|defaults|bl|dfu|reboot|flash_erase)\b/i.test(c)) {
+        if (/^exit(\s+noreboot)?$/i.test(c)) {
+            if (!/noreboot/i.test(c)) {
+                this.exitCli();
+            }
+            return ["# leaving CLI mode"];
+        }
+        if (/^(defaults|bl|dfu|reboot|flash_erase)\b/i.test(c)) {
             return [`###ERROR ${c} : impossible hors ligne`];
         }
         // TrueGlide (28/12/2026) : « set nom » sans « = » est une lecture sur la vraie carte : réponse de « get nom »,
@@ -803,16 +810,15 @@ export class OfflineBoard {
         if (read) {
             return this.cli(`get ${read[1]}`);
         }
-        // TrueGlide (audit du 29/12, point 3) : « simplified_tuning apply » recalcule des PID que l'envoi ne pourrait pas
-        // montrer un par un dans la question des risques : refusé hors ligne
-        if (/^simplified_tuning\b/i.test(c)) {
-            return [`###ERROR ${c} : refusée hors ligne (changez les PID un par un)`];
+        const curseurs = c.match(/^simplified_tuning\s+(apply|disable)$/i);
+        if (curseurs) {
+            return this.applySliders(c, curseurs[1].toLowerCase());
         }
         // seulement des réglages : jamais une commande qui agit tout de suite sur la carte (moteurs, passerelle…)
         if (!isSettingCommand(c)) {
             return [`###ERROR ${c} : refusée hors ligne (seuls les réglages sont gardés pour l'envoi)`];
         }
-        if (/^set\s+motor_output_reordering\s*=/i.test(c)) {
+        if (setsMotorOrder(c)) {
             return [`###ERROR ${c} : refusée hors ligne : ${MOTOR_ORDER_REASON}`];
         }
         if (!hasSendCheck(c)) {
@@ -844,16 +850,68 @@ export class OfflineBoard {
         if (preparationBlocked(this.rec)) {
             return [`###ERROR ${c} : refusée hors ligne : ${preparationBlocked(this.rec)}`];
         }
-        if (!NEUTRAL_CLI.test(c) && hasTabWrites(this.rec)) {
-            return [`###ERROR ${c} : refusée hors ligne : ${MIX_TAB_FIRST}`];
+        const names = this.codes.names;
+        const value = set ? firmwareValue(this.rec, name, c.replace(/^[^=]*=/, "").trim()) : null;
+        if (set && suiteFausse(name, value)) {
+            return [`###ERROR ${c} : nombre de valeurs faux, refusé (rien n'est gardé pour l'envoi)`];
+        }
+        avantChangement(this.rec);
+        if (set) {
+            apresSet(this.rec, names, name, value);
+        } else if (!apresCommande(this.rec, names, c)) {
+            return [
+                `###ERROR ${c} : refusée comme par la carte (nom inconnu, valeur hors limites ou nombre de valeurs faux)`,
+            ];
         }
         this.rec.writes.push({ cli: c });
-        // les onglets montrent le profil actif : un réglage d'un autre profil ne change pas leur affichage
-        if (!set || !setOutsideActive(this.rec, set[1])) {
-            applyCliSet(this.rec, c);
-        }
         return [firmwareReply(c, this.rec)];
     }
+
+    // « exit » : la carte redémarre, ce qui n'a pas été enregistré est oublié
+    exitCli() {
+        const n = this.forget();
+        if (n) {
+            this.cliEvents.push({
+                note: `${n} commande(s) sans « save » : oubliée(s), comme sur une vraie carte.`,
+            });
+        }
+    }
+
+    // « simplified_tuning apply | disable » : gardé comme les « set » qui font la même chose
+    applySliders(c, action) {
+        const commandes = preparationBlocked(this.rec) ? null : commandesCurseurs(this.rec, action);
+        const reply = commandes
+            ? commandes.map((x) => this.cli(x)[0]).find((x) => /^###ERROR/.test(x))
+            : `###ERROR ${c} : refusée hors ligne : ${preparationBlocked(this.rec) ?? "cette récolte ne permet pas de calculer les PID (changez-les un par un)"}`;
+        return [reply ?? (action === "apply" ? "Applied simplified tuning." : "Disabled simplified tuning.")];
+    }
+}
+
+export { commandKey };
+
+const setsMotorOrder = (c) => /^set\s+motor_output_reordering\s*=/i.test(c);
+
+// Le même réglage : « cli:set p_roll », « cli:feature gps », « cli:aux 0 », « cli:vtxtable band 1 »
+function commandKey(c) {
+    const words = c.toLowerCase().replace("=", " = ").split(/\s+/);
+    if (words[0] === "vtxtable") {
+        return `cli:${words.slice(0, words[1] === "band" ? 3 : 2).join(" ")}`;
+    }
+    return `cli:${words[0]} ${(words[1] ?? "").replace(/^-/, "")}`.trim();
+}
+
+/** Refait la préparation avec ces écritures seulement (une ligne retirée par le pilote, ou refusée par la vraie carte). */
+export function refairePreparation(rec, codes, writes) {
+    retourRecolte(rec);
+    const board = new OfflineBoard(rec, codes);
+    for (const w of writes) {
+        if (w.cli === undefined) {
+            board.msp({ type: "msp", version: 2, code: Number(w.code), payload: fromHex(w.payload ?? "") });
+        } else {
+            board.cli(w.cli);
+        }
+    }
+    board.save();
 }
 
 // Dernière valeur gardée pour l'envoi par « set nom = valeur » (nom sans tenir compte des majuscules), ou null.
