@@ -10173,6 +10173,9 @@
     "tfOfflineEscLegacyConfirm": {
         "message": "$1 ESC changes prepared offline belong to a drone kept by an older ESC Configurator: its board is not known, they may belong to this drone. The ESCs may not be in the expected state.\n\nSend the board changes anyway?"
     },
+    "tfEepromRefused": {
+        "message": "Save refused by the board: nothing is saved, the board does not restart. Check that it is disarmed, and read the log above."
+    },
     "tfOfflineSendRebootFirst": {
         "message": "The board restarts first, without saving anything (its memory is then what it has saved). When it is connected again, click Send again."
     },
