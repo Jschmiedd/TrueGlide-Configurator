@@ -25,8 +25,8 @@ describe("E4 : réglages à risque par le CLI, comme par les onglets", () => {
     }
 
     it("même valeur dans un autre profil PID : la question est posée quand même", () => {
-        const backup = ["profile 0", "set motor_output_limit = 90", "profile 1", "set motor_output_limit = 50"];
-        expect(offline(["set motor_output_limit = 50"], backup, 0)).toEqual([
+        const backup = ["profile 0", "set motor_output_limit = 50", "profile 1", "set motor_output_limit = 90"];
+        expect(riskyChanges(["set motor_output_limit = 50"], backup, 1)).toEqual([
             { command: "set motor_output_limit = 50", before: "set motor_output_limit = 90" },
         ]);
     });
