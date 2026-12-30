@@ -6,6 +6,7 @@
 // Format du fichier carte : « trueglide-carte » (propre à TrueGlide).
 
 import { isSettingCommand } from "../cli_safety.js";
+import { hasSendCheck } from "../studio_tab.js";
 import { FrameReader, encodeCli, encodeResponse, fromHex, hex } from "./frames.js";
 import { applyCliSet, applyWrite } from "./writes.js";
 import {
@@ -289,6 +290,17 @@ export class OfflineBoard {
             // réponse en erreur (« ! ») à une écriture
             this.refusedSinceSave = true;
             this.refusedAt = Date.now();
+            // (contre-audit de b6528127, D4) tout refus suit la règle des curseurs : raison dite, toute la suite
+            // (« Enregistrer ») retirée, écritures suivantes refusées
+            const undone = this.undoBurst();
+            this.burstRefused = true;
+            const reason = out.event?.refus ?? this.refusalReason(m.code);
+            out.event = {
+                ...(out.event ?? {}),
+                refus: undone
+                    ? `${reason} Rien de cet « Enregistrer » n'est gardé (${undone} écriture(s) retirée(s)).`
+                    : reason,
+            };
         }
         return out;
     }
@@ -299,14 +311,17 @@ export class OfflineBoard {
         // TrueGlide (audit de e3b6e37d) : un « Enregistrer » d'onglet est une suite d'écritures sans lecture entre elles.
         // L'état d'avant la première est gardé : si une écriture de la suite est refusée (curseurs changés), toute la
         // suite est retirée (rien d'un « Enregistrer » refusé ne reste préparé).
-        const isWrite = writes.has(m.code) && !live.has(m.code);
         const names = this.codes.names ?? {};
+        // Changer de profil est un choix à part, pas une écriture d'« Enregistrer » : il ferme la suite en cours, n'est
+        // jamais refusé à cause d'elle, et n'est pas retiré si l'« Enregistrer » suivant est refusé.
+        const isSelect = m.code === names.MSP_SELECT_SETTING;
+        const isWrite = writes.has(m.code) && !live.has(m.code) && !isSelect;
         const liveRead = LIVE_READ_NAMES.some((n) => names[n] === m.code);
         if ((this.burst || this.burstRefused) && isWrite && Date.now() - this.burstAt > BURST_GAP_MS) {
             this.burst = null;
             this.burstRefused = false;
         }
-        if (!isWrite && !liveRead) {
+        if (isSelect || (!isWrite && !liveRead)) {
             this.burst = null;
             this.burstRefused = false;
         } else if (isWrite && !this.burst) {
@@ -469,6 +484,22 @@ export class OfflineBoard {
         return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
     }
 
+    // raison d'un refus d'écriture qui n'en donne pas déjà une (D4)
+    refusalReason(code) {
+        const names = this.codes.names ?? {};
+        const name = Object.keys(names).find((n) => names[n] === code) ?? `MSP ${code}`;
+        if (code === names.MSP_SELECT_SETTING) {
+            return "changement de profil refusé hors ligne : la récolte ne connaît que les profils actifs (changez de profil carte branchée).";
+        }
+        if (code === names.MSP_COPY_PROFILE || code === names.MSP_SET_RESET_CURR_PID) {
+            return "copie ou remise à zéro d'un profil : refusées hors ligne.";
+        }
+        if (this.readRefused(code)) {
+            return `${name} refusé : la carte récoltée n'a pas cette fonction (sa lecture a été refusée à la récolte).`;
+        }
+        return `${name} refusé hors ligne.`;
+    }
+
     // « set <mode> = OFF » gardé pour l'envoi (contrôles habituels du CLI hors ligne) ; true si gardé ou déjà gardé
     keepSliderOff(name) {
         const cmd = `set ${name} = OFF`;
@@ -573,6 +604,11 @@ export class OfflineBoard {
         // seulement des réglages : jamais une commande qui agit tout de suite sur la carte (moteurs, passerelle…)
         if (!isSettingCommand(c)) {
             return [`# ${c} : refusée hors ligne (seuls les réglages sont gardés pour l'envoi)`];
+        }
+        if (!hasSendCheck(c)) {
+            return [
+                `# ${c} : refusée hors ligne : l'envoi ne pourrait pas vérifier que la carte l'a prise (rien n'est gardé pour l'envoi)`,
+            ];
         }
         // nom de réglage inconnu de la carte récoltée (faute de frappe) : refusé, rien n'est gardé pour l'envoi
         const name = setName(c);

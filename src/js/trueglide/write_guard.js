@@ -209,7 +209,11 @@ export function lowCurrentLimit(commands) {
 // Commandes à risque (moteurs, mélangeur, ressources, failsafe, armement, orientation) avec leur valeur avant
 // (lue dans la sauvegarde) : [{ command, before }]. Contre-audit N4.
 const RISKY_SET =
-    /^set\s+(failsafe_\w+|yaw_motors_reversed|motor_output_reordering|3d_\w+|motor_pwm_protocol|align_board_\w+|small_angle|runaway_takeoff_\w+|mixer_type|min_command|max_throttle|dshot_idle_value|gyro_\w*sensor_align\w*|ap_rx_loss_policy|serialrx_\w+|\w+_uart)\s*=/i;
+    /^set\s+(failsafe_\w+|yaw_motors_reversed|motor_output_reordering|3d_\w+|motor_pwm_protocol|motor_pwm_rate|dshot_bidir|align_board_\w+|small_angle|runaway_takeoff_\w+|mixer_type|min_command|max_throttle|dshot_idle_value|motor_idle|motor_output_limit|gyro_\w*sensor_align\w*|gyro_\d+_align_\w+|gyro_offset_yaw|align_mag|mag_align_\w+|ap_rx_loss_policy|serialrx_\w+|\w+_uart)\s*=/i;
+// TrueGlide (contre-audit de b6528127, D1) : noms réels du « dump all » TRUEGLIDE / Betaflight 2025.12-2026.12 : le
+// ralenti DShot est motor_idle (dshot_idle_value n'existe plus, gardé pour les anciens firmwares) ; orientation du
+// gyro (gyro_1_sensor_align, gyro_1_align_roll…, gyro_offset_yaw) et du compas (align_mag, mag_align_*) ; fréquence et DShot
+// bidirectionnel des moteurs ; limite des moteurs.
 // TrueGlide (audit du 07/11/2026, F5) : aussi l'arrêt moteur (MOTOR_STOP) et les ports série (port du récepteur).
 // Firmware 2026.12 : les ports sont des réglages par fonction (rx_uart, msp_1_uart…), dans RISKY_SET (15/12/2026).
 // TrueGlide (28/12/2026) : aussi le protocole du récepteur (serialrx_provider, serialrx_inverted…).

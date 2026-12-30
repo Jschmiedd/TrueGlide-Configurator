@@ -130,6 +130,8 @@ describe("Carte hors ligne : profils batterie", () => {
         const rec = recording();
         const b = board(rec);
         ask(b, C.MSP_SELECT_SETTING, [2 | 0x40]);
+        // relecture après le changement de profil (comme l'onglet), qui ferme la rafale
+        ask(b, C.MSP_BATTERY_CONFIG);
         const written = "1e2b232003" + "0201" + "2c01ae015e01";
         expect(ask(b, C.MSP_SET_BATTERY_CONFIG, bytes(written)).error).toBe(true);
         ask(b, C.MSP_SELECT_SETTING, [0 | 0x40]);

@@ -67,6 +67,8 @@ describe("Carte hors ligne : profils dans l'onglet Réglages de PID", () => {
         const rec = recording();
         const b = board(rec);
         ask(b, C.MSP_SELECT_SETTING, [2]);
+        // comme l'onglet PID : changer de profil relit la carte, ce qui ferme la rafale
+        expect(ask(b, C.MSP_PID).payload).toBe(PID_P2);
         expect(ask(b, C.MSP_SET_PID, [55, 0x50, 0]).error).toBe(true);
         expect(ask(b, C.MSP_PID).payload).toBe(PID_P2);
         ask(b, C.MSP_SELECT_SETTING, [0]);
@@ -146,6 +148,7 @@ describe("Audit 3989d1b : PID forts par profil, filtres communs à tous les prof
         rec.profils.pid[2][k] = `64` + `c800${"00".repeat(46)}`;
         const b = board(rec);
         ask(b, C.MSP_SELECT_SETTING, [2]);
+        expect(ask(b, C.MSP_FILTER_CONFIG).payload.slice(0, 6)).toBe("64c800");
         const written = `78` + `c800${"00".repeat(46)}`;
         expect(
             ask(

@@ -162,6 +162,19 @@ const LISTED = new Set([
     "dma",
 ]);
 
+// (contre-audit de b6528127, D7) vrai si listingRefused sait contrôler cette commande après l'envoi. Hors ligne, une
+// commande sans contrôle (name, osd_profile, waypoint…) est refusée dès la préparation, pas seulement à l'envoi.
+export function hasSendCheck(command) {
+    const text = String(command).trim();
+    const head = text.split(/\s+/)[0].toLowerCase();
+    return (
+        CONFIRMED_BY_REPLY.has(head) ||
+        LISTED.has(head) ||
+        ["beeper", "beacon", "mixer"].includes(head) ||
+        /^batch\s+(start|end)$/i.test(text)
+    );
+}
+
 function sameTokens(a, b) {
     const ta = a.trim().split(/\s+/);
     const tb = b.trim().split(/\s+/);
