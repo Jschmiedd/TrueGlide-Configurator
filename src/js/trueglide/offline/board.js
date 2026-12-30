@@ -368,7 +368,24 @@ export class OfflineBoard {
         }
         if (m.code === this.codes.names?.MSP_SET_SIMPLIFIED_TUNING) {
             const readKey = key(this.codes.names.MSP_SIMPLIFIED_TUNING, "");
+            // (audit de 6c2baf81) firmware sans réglage simplifié : lecture récoltée « non gérée ». Il n'y a pas de
+            // curseurs : rien n'est gardé, l'« Enregistrer » continue (comme en ligne, où cette écriture « non gérée »
+            // ne l'arrête pas) ; ce n'est pas un refus
+            if (readKey in (this.rec.unsupported ?? {}) && !(readKey in this.rec.msp)) {
+                return { reply: encodeResponse(m.version, m.code) };
+            }
             const harvested = profileResponse(this.rec, this.codes.names, readKey) ?? this.rec.msp[readKey];
+            // lecture absente (récolte d'avant) : refus, avec la vraie raison
+            if (typeof harvested !== "string") {
+                const undone = this.undoBurst();
+                this.burstRefused = true;
+                return {
+                    reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                    event: {
+                        refus: `réglage simplifié non récolté : récoltez de nouveau la carte.${undone ? ` Rien de cet « Enregistrer » n'est gardé (${undone} écriture(s) retirée(s)).` : ""}`,
+                    },
+                };
+            }
             const off = sliderChanges(m.payload ?? new Uint8Array(0), harvested);
             if (off && off.every((i) => this.keepSliderOff(SLIDER_MODE_OFF[i]))) {
                 // la lecture hors ligne suit : modes remis à 0, dans la réponse du profil affiché (carte récoltée avec

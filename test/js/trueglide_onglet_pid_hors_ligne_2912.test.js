@@ -286,6 +286,34 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         await expect(usePidTuningMsp().writePidTuningConfig()).resolves.toBeUndefined();
     });
 
+    it("audit de 6c2baf81 (a) : firmware sans réglage simplifié (lecture « non gérée ») : « Enregistrer » accepté, rien de gardé pour les curseurs", async () => {
+        const { fc, rec } = setup();
+        const readKey = key(MSPCodes.MSP_SIMPLIFIED_TUNING, "");
+        delete rec.msp[readKey];
+        rec.unsupported[readKey] = true;
+        fc.pids[0][0] += 1;
+        await expect(usePidTuningMsp().writePidTuningConfig()).resolves.toBeUndefined();
+        expect(link.events).toEqual([]);
+        const codes = rec.writes.map((w) => w.code);
+        expect(codes).toContain(MSPCodes.MSP_SET_PID);
+        expect(codes).not.toContain(MSPCodes.MSP_SET_SIMPLIFIED_TUNING);
+        expect(codes.filter((c) => c === MSPCodes.MSP2_SET_TEXT)).toHaveLength(2);
+        // l'enregistrement qui suit n'est pas refusé
+        const eeprom = link.board.msp({ version: 1, code: MSPCodes.MSP_EEPROM_WRITE, payload: new Uint8Array(0) });
+        expect(eeprom.reply[2]).not.toBe(0x21);
+    });
+
+    it("audit de 6c2baf81 (b) : lecture des curseurs absente de la récolte : refus avec la vraie raison", async () => {
+        const { fc, rec } = setup();
+        delete rec.msp[key(MSPCodes.MSP_SIMPLIFIED_TUNING, "")];
+        fc.pids[0][0] += 1;
+        await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow(/refusée par la carte hors ligne/);
+        const reasons = link.events.map((e) => e.refus).join(" ");
+        expect(reasons).toMatch(/réglage simplifié non récolté : récoltez de nouveau la carte/);
+        expect(reasons).not.toMatch(/curseurs du réglage simplifié changés/);
+        expect(rec.writes).toEqual([]);
+    });
+
     it("le texte de « simplified_tuning apply » ne conseille plus les curseurs", () => {
         setup();
         expect(link.board.cli("simplified_tuning apply").join(" ")).not.toMatch(/curseurs/);
