@@ -341,7 +341,7 @@ async function sendPreparedSteps({
     // PID absents de la sauvegarde (valeur par défaut) : valeur du « dump all » récolté sur cette carte
     const dump = rec.cli?.["dump all"] ?? null;
     const risky = [
-        ...riskyChanges(cliCommands, backup.lines, startProfile, dump),
+        ...riskyChanges(cliCommands, backup.lines, startProfile, dump, { sameAsTabs: true }),
         ...writes
             .filter((w) => w.cli === undefined && riskyCodes.has(Number(w.code)))
             .map((w) => {

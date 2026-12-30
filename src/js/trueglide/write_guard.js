@@ -356,7 +356,25 @@ export function pidAdvancedMspRisky(bytes, backupLines, profile = null, dump = n
     return out;
 }
 
-export function riskyChanges(commands, backupLines, startProfile = null, dump = null) {
+// Lignes de la sauvegarde qui comptent pour ce profil PID : tout sauf les sections des autres profils PID (profil
+// inconnu : toutes).
+function linesForProfile(before, profile) {
+    if (!Number.isInteger(profile)) {
+        return before;
+    }
+    let other = false;
+    return before.filter((l) => {
+        const h = l.match(PROFILE_HEADER);
+        if (h) {
+            other = h[1].toLowerCase() === "profile" && Number(h[2]) !== profile;
+        }
+        return !other;
+    });
+}
+
+// sameAsTabs (contre-audit de 0829b0a1, E4) : envoi hors ligne : un réglage qui pose la question depuis un onglet
+// (TAB_WRITE_SETTINGS) la pose aussi depuis le CLI. Les onglets carte branchée gardent leur liste.
+export function riskyChanges(commands, backupLines, startProfile = null, dump = null, { sameAsTabs = false } = {}) {
     const before = settingLines(backupLines);
     const out = [];
     // profil PID où vont les « set » suivants : celui de départ (actif), puis chaque « profile N » de la liste
@@ -371,16 +389,19 @@ export function riskyChanges(commands, backupLines, startProfile = null, dump = 
         let previous = null;
         const set = c.match(/^set\s+(\w+)\s*=/i);
         const pid = c.match(PID_SET);
+        const likeTab = sameAsTabs && Object.values(TAB_WRITE_SETTINGS).some((rule) => rule.test(c));
         if (pid) {
             const b = pidBefore(pid[1].toLowerCase(), before, profile, dump);
             previous = b.line;
             if (!pidChanged(b.value, Number(pid[2]))) {
                 continue;
             }
-        } else if (set && (RISKY_SET.test(c) || lowCurrentLimit([c]) !== null)) {
+        } else if (set && (likeTab || RISKY_SET.test(c) || lowCurrentLimit([c]) !== null)) {
             const name = set[1].toLowerCase();
-            previous = before.find((l) => new RegExp(`^set\\s+${name}\\s*=`, "i").test(l)) ?? null;
-        } else if (RISKY_LINE.test(c)) {
+            // la valeur d'un autre profil ne compte pas (elle cacherait la question si elle est égale)
+            previous =
+                linesForProfile(before, profile).find((l) => new RegExp(`^set\\s+${name}\\s*=`, "i").test(l)) ?? null;
+        } else if (likeTab || RISKY_LINE.test(c)) {
             const words = c.split(/\s+/);
             // même réglage : « resource MOTOR 1 », « aux 0 », « mmix 0 », « rxfail 3 », « mixer », « feature 3D »
             const key = /^(resource|timer|dma)$/i.test(words[0])
