@@ -89,10 +89,34 @@ function patchMeter(s, readCode, length, id, values, at) {
     return done && found;
 }
 
+// TrueGlide (contre-audit de b6528127, D20) : octets de la lecture que l'app ne lit pas (anciens champs, « was … » dans
+// MSPHelper.ts, pour l'API 1.46 et plus : la carte hors ligne demande le CLI par MSP, Betaflight 4.5.4 ou plus) et
+// que l'écriture remplit avec une valeur par défaut. Le firmware les ignore : la lecture garde ce qu'elle avait (avant :
+// la valeur envoyée, d'où un faux écart à la relecture de l'envoi).
+const KEPT_READ_BYTES = {
+    // rcInterpolation, rcInterpolationInterval, rcInterpolationChannels, rcSmoothingType, rcSmoothingDerivativeType
+    MSP_RX_CONFIG: [12, 13, 23, 24, 28],
+    // dynamic_THR_PID, dynamic_THR_breakpoint (API 1.45 et plus)
+    MSP_RC_TUNING: [5, 8, 9],
+    // octet bas de l'ancien dtermSetpointWeight (lu ensuite en 16 bits à l'octet 23)
+    MSP_PID_ADVANCED: [9],
+};
+// MSP2_COMMON_SERIAL_CONFIG : nombre de ports, puis 9 octets par port (identifiant, masque 32 bits, 4 vitesses), comme
+// l'écriture
+const SERIAL_PORT_BYTES = 9;
+
 // Écritures dont la lecture n'a pas le même format.
 function specialHandlers(C) {
     return {
         [C.MSP_SET_PID]: (s, p) => s.patch(C.MSP_PID, (g) => overlay(g, p)),
+        // (D20) même ordre que la lecture, si celle-ci a bien 9 octets par port ; sinon rien n'est mis à jour
+        [C.MSP2_COMMON_SET_SERIAL_CONFIG]: (s, p) => {
+            const g = s.get(C.MSP2_COMMON_SERIAL_CONFIG);
+            if (!g || p.length > g.length || g.length !== 1 + g[0] * SERIAL_PORT_BYTES) {
+                return false;
+            }
+            return s.patch(C.MSP2_COMMON_SERIAL_CONFIG, (r) => overlay(r, p));
+        },
         [C.MSP_SET_BLACKBOX_CONFIG]: (s, p) => s.patch(C.MSP_BLACKBOX_CONFIG, (g) => overlay(g, p, 1)),
         // l'alignement du gyroscope envoyé ici est ignoré par le firmware (octets 0 et 1)
         [C.MSP_SET_SENSOR_ALIGNMENT]: (s, p) =>
@@ -199,7 +223,16 @@ export function applyWrite(rec, MSPCodes, code, payload) {
     if (current && payload.length > current.length) {
         return false;
     }
-    return store.patch(read, (g) => overlay(g, payload));
+    const kept = KEPT_READ_BYTES[readName] ?? [];
+    return store.patch(read, (g) => {
+        const before = kept.map((i) => g[i]);
+        overlay(g, payload);
+        kept.forEach((i, n) => {
+            if (i < g.length && before[n] !== undefined) {
+                g[i] = before[n];
+            }
+        });
+    });
 }
 
 // « set nom = valeur » du CLI : les réponses récoltées de « get … » qui montrent ce réglage sont mises à jour, comme

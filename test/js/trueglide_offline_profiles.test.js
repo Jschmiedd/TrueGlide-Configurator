@@ -203,7 +203,8 @@ describe("CLI hors ligne : texte collé", () => {
         const get = type(b, "get zz_inconnu\n");
         expect(get.startsWith("get zz_inconnu\r\n")).toBe(true);
         expect(get.endsWith("\r\n# ")).toBe(true);
-        expect(type(b, "set craft_name = Drone\n")).toBe("set craft_name = Drone\r\n# ");
+        // comme la vraie carte : écho, puis « nom set to valeur » (contre-audit de b6528127, D14)
+        expect(type(b, "set craft_name = Drone\n")).toBe("set craft_name = Drone\r\ncraft_name set to Drone\r\n# ");
         expect(rec.writes).toEqual([{ cli: "set craft_name = Drone" }]);
         expect(type(b, "save\n").startsWith("save\r\n# save : ")).toBe(true);
     });

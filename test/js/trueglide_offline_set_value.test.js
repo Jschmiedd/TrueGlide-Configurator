@@ -28,7 +28,7 @@ describe("CLI hors ligne : valeur d'un « set »", () => {
         const b = board(rec);
         expect(b.cli("set rx_uart = UART9")[0]).toMatch(/valeur non permise \(permises : NONE, UART1, UART2, UART6\)/);
         expect(rec.writes).toEqual([]);
-        expect(b.cli("set rx_uart = uart6")).toEqual(["# set rx_uart = uart6"]);
+        expect(b.cli("set rx_uart = uart6")).toEqual(["rx_uart set to uart6"]);
         expect(rec.writes).toEqual([{ cli: "set rx_uart = uart6" }]);
     });
     it("plage annoncée : hors plage ou pas un nombre refusé ; dans la plage gardé", () => {
@@ -37,7 +37,7 @@ describe("CLI hors ligne : valeur d'un « set »", () => {
         expect(b.cli("set motor_poles = 2")[0]).toMatch(/hors plage \(4 à 255\)/);
         expect(b.cli("set motor_poles = abc")[0]).toMatch(/hors plage/);
         expect(rec.writes).toEqual([]);
-        expect(b.cli("set motor_poles = 12")).toEqual(["# set motor_poles = 12"]);
+        expect(b.cli("set motor_poles = 12")).toEqual(["motor_poles set to 12"]);
     });
     it("rien d'annoncé pour ce réglage : accepté comme avant", () => {
         expect(invalidSetValue(recording(), "set craft_name = B")).toBeNull();

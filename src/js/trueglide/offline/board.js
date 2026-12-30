@@ -172,6 +172,8 @@ const UNMODELED_WRITES = {
     MSP_SET_LED_STRIP_CONFIG: "onglet LED",
     MSP_SET_LED_STRIP_MODECOLOR: "onglet LED",
     MSP2_SET_LED_STRIP_CONFIG_VALUES: "onglet LED",
+    // (D20) MSP_SET_VTX_CONFIG n'a pas l'ordre des champs de MSP_VTX_CONFIG (MSPHelper.ts, crunch / décodage)
+    MSP_SET_VTX_CONFIG: "onglet VTX",
     MSP_SET_VTXTABLE_BAND: "table VTX",
     MSP_SET_VTXTABLE_POWERLEVEL: "table VTX",
     MSP_SET_SERVO_CONFIGURATION: "onglet Servos",
@@ -251,8 +253,25 @@ const CR = 0x0d;
 const TAB = 0x09;
 
 // Commandes du CLI qui ne changent pas la configuration : rendues depuis la récolte.
+// « waypoint list » : lecture (contre-audit de b6528127, D15), rien n'est gardé
 const CLI_READ =
-    /^(get|diff|dump|version|status|help|tasks|resource|serial$|feature$|map$|aux$|mmix$|smix$|vtxtable$|led$|color$|mode_color$|adjrange$|rxrange$|rxfail$|profile$|rateprofile$|batch\s+end|#)|^(mixer|feature|beeper|beacon|timer|dma|resource|mmix|smix|servo)\s+(list|show)\b|^(timer|dma|beeper|beacon|mixer)$/i;
+    /^(get|diff|dump|version|status|help|tasks|waypoint\s+list$|resource|serial$|feature$|map$|aux$|mmix$|smix$|vtxtable$|led$|color$|mode_color$|adjrange$|rxrange$|rxfail$|profile$|rateprofile$|batch\s+end|#)|^(mixer|feature|beeper|beacon|timer|dma|resource|mmix|smix|servo)\s+(list|show)\b|^(timer|dma|beeper|beacon|mixer)$/i;
+
+// TrueGlide (contre-audit de b6528127, D14) : réponse d'une commande gardée, comme celle du firmware (cli.c), pour
+// que les contrôles des onglets (cliRefused) la jugent comme sur la vraie carte (avant : « # commande », vu comme un
+// refus : 1re ligne gardée, puis erreur). Une seule ligne (autocomplétion du CLI, 09/12/2026).
+function firmwareReply(c) {
+    const set = c.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
+    if (set) {
+        return `${set[1]} set to ${set[2].trim()}`;
+    }
+    const feature = c.match(/^feature\s+(-?)(\S+)$/i);
+    if (feature) {
+        return `${feature[1] ? "Disabled" : "Enabled"} ${feature[2].toUpperCase()}`;
+    }
+    // aux, map, serial, mmix… : le firmware répond la ligne en place, ici celle gardée
+    return c.replace(/\s+/g, " ");
+}
 
 // Carte hors ligne. codes : { writes: Set des codes d'écriture, live: Set des codes immédiats, eepromWrite, reboot }.
 export class OfflineBoard {
@@ -619,6 +638,8 @@ export class OfflineBoard {
         // TrueGlide (08/12/2026, essai SEQURE H743 V1) : ligne vide ignorée ; commentaire d'un diff all collé renvoyé
         // tel quel, comme l'écho de la carte (avant : « pas de réponse récoltée » après chaque commentaire). L'écho est
         // nécessaire : l'autocomplétion du CLI envoie un repère « # 0.123… » et attend de le relire (09/12 : « Failed! »).
+        // TrueGlide (contre-audit de b6528127, D16) : chaque refus commence par « ###ERROR », comme ceux du firmware :
+        // les presets, le Studio et les onglets TrueGlide le voient (avant : « # … refusée », pris pour un commentaire)
         if (!c) {
             return [];
         }
@@ -638,12 +659,13 @@ export class OfflineBoard {
         if (sw) {
             const kept = { cli: c.toLowerCase().replace(/\s+/g, " ") };
             if (sw.ok && profileTabBlocked([...this.rec.writes, kept], this.codes.names, this.rec.msp)) {
-                return [`# ${c} : refusé hors ligne : ${PROFILE_TAB_REFUSAL}`];
+                return [`###ERROR ${c} : refusé hors ligne : ${PROFILE_TAB_REFUSAL}`];
             }
             if (sw.ok) {
                 this.rec.writes.push({ cli: c.toLowerCase().replace(/\s+/g, " ") });
+                return sw.reply;
             }
-            return sw.reply;
+            return sw.reply.map((l) => String(l).replace(/^#\s*/, "###ERROR "));
         }
         // TrueGlide (09/12/2026, essai SEQURE H743 V1) : « profile » seul, hors ligne : le profil qui sera actif après
         // l'envoi (dernier choisi), et celui de la récolte
@@ -665,7 +687,7 @@ export class OfflineBoard {
             return [`# ${c} : pas de réponse récoltée (carte hors ligne)`];
         }
         if (/^(save|exit|defaults|bl|dfu|reboot|flash_erase)\b/i.test(c)) {
-            return [`# ${c} : impossible hors ligne`];
+            return [`###ERROR ${c} : impossible hors ligne`];
         }
         // TrueGlide (28/12/2026) : « set nom » sans « = » est une lecture sur la vraie carte : réponse de « get nom »,
         // rien n'est gardé pour l'envoi (avant : la ligne était gardée comme changement préparé)
@@ -676,32 +698,32 @@ export class OfflineBoard {
         // TrueGlide (audit du 29/12, point 3) : « simplified_tuning apply » recalcule des PID que l'envoi ne pourrait pas
         // montrer un par un dans la question des risques : refusé hors ligne
         if (/^simplified_tuning\b/i.test(c)) {
-            return [`# ${c} : refusée hors ligne (changez les PID un par un)`];
+            return [`###ERROR ${c} : refusée hors ligne (changez les PID un par un)`];
         }
         // seulement des réglages : jamais une commande qui agit tout de suite sur la carte (moteurs, passerelle…)
         if (!isSettingCommand(c)) {
-            return [`# ${c} : refusée hors ligne (seuls les réglages sont gardés pour l'envoi)`];
+            return [`###ERROR ${c} : refusée hors ligne (seuls les réglages sont gardés pour l'envoi)`];
         }
         if (/^set\s+motor_output_reordering\s*=/i.test(c)) {
-            return [`# ${c} : refusée hors ligne : ${MOTOR_ORDER_REASON}`];
+            return [`###ERROR ${c} : refusée hors ligne : ${MOTOR_ORDER_REASON}`];
         }
         if (!hasSendCheck(c)) {
             return [
-                `# ${c} : refusée hors ligne : l'envoi ne pourrait pas vérifier que la carte l'a prise (rien n'est gardé pour l'envoi)`,
+                `###ERROR ${c} : refusée hors ligne : l'envoi ne pourrait pas vérifier que la carte l'a prise (rien n'est gardé pour l'envoi)`,
             ];
         }
         // nom de réglage inconnu de la carte récoltée (faute de frappe) : refusé, rien n'est gardé pour l'envoi
         const name = setName(c);
         const known = knownSettings(this.rec);
         if (name !== null && !known.size) {
-            return [`# ${c} : récolte incomplète (pas de dump all), refusé : refaire la récolte`];
+            return [`###ERROR ${c} : récolte incomplète (pas de dump all), refusé : refaire la récolte`];
         }
         if (name !== null && !known.has(name)) {
-            return [`# ${c} : réglage inconnu de cette carte, refusé (rien n'est gardé pour l'envoi)`];
+            return [`###ERROR ${c} : réglage inconnu de cette carte, refusé (rien n'est gardé pour l'envoi)`];
         }
         // « set nom valeur » sans « = » : la vraie carte le refuserait (nom invalide) ; rien n'est gardé
         if (/^set\s/i.test(c) && !/^set\s+\w+\s*=/i.test(c)) {
-            return [`# ${c} : il manque « = » (set nom = valeur), refusé (rien n'est gardé pour l'envoi)`];
+            return [`###ERROR ${c} : il manque « = » (set nom = valeur), refusé (rien n'est gardé pour l'envoi)`];
         }
         const set = c.match(/^set\s+(\w+)\s*=/i);
         // TrueGlide (15/12/2026, essai TG-2612-L4) : « set nom = » sans valeur, ou valeur hors de la liste ou de la plage
@@ -709,14 +731,14 @@ export class OfflineBoard {
         // n'est gardé pour l'envoi (avant : la ligne vide était gardée comme changement préparé)
         const bad = set ? invalidSetValue(this.rec, c) : null;
         if (bad) {
-            return [`# ${c} : ${bad}, refusé (rien n'est gardé pour l'envoi)`];
+            return [`###ERROR ${c} : ${bad}, refusé (rien n'est gardé pour l'envoi)`];
         }
         this.rec.writes.push({ cli: c });
         // les onglets montrent le profil actif : un réglage d'un autre profil ne change pas leur affichage
         if (!set || !setOutsideActive(this.rec, set[1])) {
             applyCliSet(this.rec, c);
         }
-        return [`# ${c}`];
+        return [firmwareReply(c)];
     }
 }
 
