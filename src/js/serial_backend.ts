@@ -53,7 +53,7 @@ import BuildApi from "./BuildApi";
 import { serial } from "./serial";
 import { OFFLINE_PATH } from "./protocols/OfflineBoardSerial.js";
 import { isEscTabHoldingPort, rebootAfterEscPassthrough, requestEscRelease } from "./trueglide/esc_tab.js";
-import { connectionClosed, connectionOpened } from "./trueglide/clean_boot";
+import { connectionClosed, connectionOpened, rebootAfterInterruptedSend } from "./trueglide/clean_boot";
 import { getConnectionState, State as ConnPhase } from "./connection_state";
 import { EventBus } from "../components/eventBus";
 import { ispConnected } from "./utils/connection";
@@ -1310,6 +1310,12 @@ function finishOpen() {
     // (rien n'est enregistré), puis relue à la connexion suivante, avant toute écriture
     if (rebootAfterEscPassthrough(() => reinitializeConnection())) {
         gui_log(i18n.getMessage("tfEscPassthroughReboot"));
+        return;
+    }
+    // TrueGlide (contre-audit de b6528127, D3) : envoi hors ligne coupé avant sa fin : la carte est redémarrée sans
+    // enregistrer (les écritures déjà faites ne restent pas en mémoire vive), puis relue
+    if (rebootAfterInterruptedSend(() => reinitializeConnection())) {
+        gui_log(i18n.getMessage("tfInterruptedSendReboot"));
         return;
     }
     connectionStore.connectionValid = true;

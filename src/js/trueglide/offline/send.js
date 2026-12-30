@@ -42,7 +42,7 @@ import {
     touchesEscLinked,
 } from "./esc_link.js";
 import { escPassthroughPending, isEscTabHoldingPort } from "../esc_tab.js";
-import { consumeCleanBoot, proveCleanBoot } from "../clean_boot";
+import { consumeCleanBoot, markSendEnded, markSendStarted, proveCleanBoot } from "../clean_boot";
 import {
     checkTabReread,
     describeTabChanges,
@@ -228,7 +228,17 @@ export async function checkBeforeSend() {
     return { ok: true, rec, writes };
 }
 
-export async function sendPrepared({ onProgress, force = false, risksOk = false, backup: earlier = null } = {}) {
+// TrueGlide (contre-audit de b6528127, D3) : la marque « envoi en cours » est retirée à la fin, quelle qu'elle soit ;
+// seule une page coupée pendant l'envoi la laisse (la carte est alors redémarrée sans enregistrer à sa connexion).
+export async function sendPrepared(options = {}) {
+    try {
+        return await sendPreparedSteps(options);
+    } finally {
+        markSendEnded();
+    }
+}
+
+async function sendPreparedSteps({ onProgress, force = false, risksOk = false, backup: earlier = null } = {}) {
     const pre = await checkBeforeSend();
     if (!pre.ok) {
         return pre;
@@ -314,6 +324,7 @@ export async function sendPrepared({ onProgress, force = false, risksOk = false,
     };
     // le redémarrage d'avant l'envoi est utilisé : le prochain envoi en demandera un autre
     consumeCleanBoot();
+    markSendStarted();
     for (let i = 0; i < writes.length; i++) {
         onProgress?.({ step: i + 1, total: writes.length });
         const w = writes[i];

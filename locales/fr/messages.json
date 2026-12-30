@@ -10172,6 +10172,9 @@
     "tfEscPassthroughReboot": {
         "message": "La carte est passée par l'onglet ESC : elle redémarre maintenant (rien n'est enregistré), puis elle est relue."
     },
+    "tfInterruptedSendReboot": {
+        "message": "Un envoi hors ligne a été coupé avant sa fin : la carte redémarre maintenant (rien n'est enregistré), puis elle est relue."
+    },
     "tfOfflineSendBadValue": {
         "message": "Envoi refusé : « $1 » a une valeur que la carte n'accepte pas (hors de sa plage ou de sa liste), ou il lui manque « = ». Rien n'a été envoyé. Corriger la valeur hors ligne, puis envoyer à nouveau."
     },

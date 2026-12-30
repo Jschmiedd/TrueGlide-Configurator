@@ -71,15 +71,55 @@ export function loadBoard(storage = globalThis.localStorage) {
     return active >= 0 ? slots[active] : null;
 }
 
-/** Garde la carte active (écritures préparées, carte simulée…). Sans carte active, prend une place comme une récolte. */
+// TrueGlide (contre-audit de b6528127, D2) : plusieurs onglets du navigateur. Chaque carte gardée a son identifiant
+// (« id », donné à son ajout) et un numéro de version (« rev », +1 à chaque enregistrement). saveBoard écrit la carte
+// dans SA place (pas dans la place active, qu'un autre onglet a pu changer), et seulement si personne ne l'a changée
+// depuis qu'elle a été lue ; sinon rien n'est écrit et l'erreur le dit (avant : la carte d'un autre drone était
+// écrasée, ou les écritures d'un autre onglet perdues).
+export const STALE_BOARD_MESSAGE =
+    "La carte hors ligne a été changée ou retirée dans un autre onglet du navigateur : rien n'est enregistré ici. Déconnectez puis reconnectez la carte hors ligne.";
+
+function newBoardId() {
+    return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+/** Identifiant d'une carte gardée ; null pour une carte gardée avant le 30/12/2026 (sans « id »). */
+export function boardId(rec) {
+    return typeof rec?.id === "string" && rec.id ? rec.id : null;
+}
+
+/** Carte gardée de cet identifiant, ou null. */
+export function loadBoardById(id, storage = globalThis.localStorage) {
+    return id ? (readAll(storage).slots.find((rec) => boardId(rec) === id) ?? null) : null;
+}
+
+/**
+ * Garde une carte dans sa place (écritures préparées, carte simulée…). Carte sans place : prend une place comme une
+ * récolte. Lève STALE_BOARD_MESSAGE si sa place a été prise ou changée ailleurs depuis sa lecture.
+ */
 export function saveBoard(recording, storage = globalThis.localStorage) {
     const state = readAll(storage);
-    if (state.active < 0) {
-        addBoard(recording, storage);
-        return;
+    const id = boardId(recording);
+    let index = id ? state.slots.findIndex((rec) => boardId(rec) === id) : -1;
+    if (!id) {
+        // carte gardée avant les identifiants : sa place est l'active, si celle-ci n'en a pas non plus
+        if (state.active < 0) {
+            addBoard(recording, storage);
+            return;
+        }
+        if (boardId(state.slots[state.active])) {
+            throw new Error(STALE_BOARD_MESSAGE);
+        }
+        index = state.active;
+        recording.id = newBoardId();
     }
-    state.slots[state.active] = recording;
+    if (index < 0 || (state.slots[index]?.rev ?? 0) !== (recording.rev ?? 0)) {
+        throw new Error(STALE_BOARD_MESSAGE);
+    }
+    const next = { ...recording, rev: (recording.rev ?? 0) + 1 };
+    state.slots[index] = next;
     writeAll(state, storage);
+    recording.rev = next.rev;
 }
 
 /** Place de la carte de ce numéro unique, ou -1. */
@@ -124,9 +164,13 @@ export function addBoard(recording, storage = globalThis.localStorage) {
             `${MAX_BOARDS} cartes hors ligne sont déjà gardées : en supprimer une (Tableau de bord) avant d'en ajouter une autre.`,
         );
     }
-    state.slots[index] = recording;
+    // nouvelle carte (récolte, fichier) : nouvel identifiant ; un onglet qui avait l'ancienne ne peut plus l'écrire
+    const next = { ...recording, id: newBoardId(), rev: 0 };
+    state.slots[index] = next;
     state.active = index;
     writeAll(state, storage);
+    recording.id = next.id;
+    recording.rev = 0;
     return index;
 }
 

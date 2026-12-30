@@ -120,3 +120,75 @@ export function consumeCleanBoot(): void {
     cleanAt = null;
     rebootRequestedAt = null;
 }
+
+// TrueGlide (contre-audit de b6528127, D3) : envoi hors ligne coupé (page rechargée, onglet fermé, navigateur planté) :
+// les écritures déjà faites restent en mémoire vive de la carte, et un « Sauvegarder » d'onglet les rendrait
+// permanentes. Une marque est gardée dans le navigateur pendant l'envoi ; à la connexion suivante, la carte est
+// redémarrée sans rien enregistrer. localStorage (pas sessionStorage) : la marque survit à la fermeture du navigateur.
+const SEND_KEY = "trueglide-envoi-en-cours";
+let sending = false;
+
+function sendStorage(): Storage | null {
+    try {
+        return globalThis.localStorage ?? null;
+    } catch {
+        return null;
+    }
+}
+
+function onBeforeUnload(event: BeforeUnloadEvent): void {
+    event.preventDefault();
+    // anciens navigateurs : le texte n'est pas montré, mais il faut une valeur pour avoir la question
+    event.returnValue = "";
+}
+
+/** Juste avant la première écriture d'un envoi : marque gardée, et question du navigateur si on quitte la page. */
+export function markSendStarted(): void {
+    sending = true;
+    try {
+        sendStorage()?.setItem(SEND_KEY, new Date().toISOString());
+    } catch {
+        // navigateur qui refuse d'écrire : la garde de la page reste
+    }
+    globalThis.addEventListener?.("beforeunload", onBeforeUnload);
+}
+
+/** Fin de l'envoi (réussi ou arrêté) : marque et garde retirées. Sans effet si cet onglet n'envoyait pas. */
+export function markSendEnded(): void {
+    if (!sending) {
+        return;
+    }
+    sending = false;
+    try {
+        sendStorage()?.removeItem(SEND_KEY);
+    } catch {
+        // rien
+    }
+    globalThis.removeEventListener?.("beforeunload", onBeforeUnload);
+}
+
+/** Vrai si un envoi a commencé sans finir (dans cet onglet ou un onglet disparu). */
+export function interruptedSendPending(): boolean {
+    try {
+        return !sending && Boolean(sendStorage()?.getItem(SEND_KEY));
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * À la connexion de la carte : si un envoi a été coupé, retire la marque, redémarre la carte (rien n'est enregistré) et
+ * rend true ; la connexion qui suit relit la carte. Sinon false.
+ */
+export function rebootAfterInterruptedSend(reboot: () => void): boolean {
+    if (!interruptedSendPending()) {
+        return false;
+    }
+    try {
+        sendStorage()?.removeItem(SEND_KEY);
+    } catch {
+        // rien
+    }
+    reboot();
+    return true;
+}

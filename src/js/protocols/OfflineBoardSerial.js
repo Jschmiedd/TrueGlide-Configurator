@@ -17,7 +17,14 @@ import {
     uidNombres,
     versBase64,
 } from "../trueglide/offline/simulation.js";
-import { listBoards, loadBoard, saveBoard } from "../trueglide/offline/store.js";
+import {
+    STALE_BOARD_MESSAGE,
+    boardId,
+    listBoards,
+    loadBoard,
+    loadBoardById,
+    saveBoard,
+} from "../trueglide/offline/store.js";
 import { boardChanged, offlineState } from "../trueglide/offline/harvest_state.js";
 import MSPCodes from "../msp/MSPCodes";
 import { gui_log } from "../gui_log";
@@ -41,6 +48,36 @@ class OfflineBoardSerial extends EventTarget {
         this.board = null;
         this.carte = null;
         this.logHead = "[OFFLINE]";
+        this.boardId = null;
+        this.onStorage = (e) => this.storageChanged(e);
+    }
+
+    // TrueGlide (contre-audit de b6528127, D2) : un autre onglet du navigateur a changé ou retiré la carte hors ligne
+    // ouverte ici : elle est fermée, avec la raison (sinon ses prochaines écritures seraient refusées sans contexte)
+    storageChanged(e) {
+        if (!this.connectionId || (e?.key !== null && e?.key !== "trueglide-cartes-hors-ligne")) {
+            return;
+        }
+        const mine = this.boardId ? loadBoardById(this.boardId) : null;
+        const rev = this.board?.rec?.rev ?? this.rev ?? 0;
+        if (!mine || (mine.rev ?? 0) !== rev) {
+            gui_log(`Carte hors ligne : ${STALE_BOARD_MESSAGE}`);
+            this.disconnect();
+        }
+    }
+
+    // garde la carte ouverte ; false (raison dite, carte fermée) si c'est impossible : autre onglet, mémoire pleine
+    garder(rec) {
+        try {
+            saveBoard(rec);
+            this.boardId = boardId(rec);
+            this.rev = rec.rev;
+            return true;
+        } catch (e) {
+            gui_log(`Carte hors ligne : ${e?.message ?? e}`);
+            setTimeout(() => this.disconnect(), 0);
+            return false;
+        }
     }
 
     async connect() {
@@ -50,6 +87,9 @@ class OfflineBoardSerial extends EventTarget {
             this.dispatchEvent(new CustomEvent("connect", { detail: false }));
             return false;
         }
+        this.boardId = boardId(recording);
+        this.rev = recording.rev ?? 0;
+        globalThis.addEventListener?.("storage", this.onStorage);
         const simulation = simulationPour(recording.carte, await cartesSimulees());
         if (simulation && !recording.simulee?.erreur) {
             try {
@@ -61,7 +101,9 @@ class OfflineBoardSerial extends EventTarget {
                 this.carte?.arreter();
                 this.carte = null;
                 recording.simulee = { erreur: String(e?.message ?? e) };
-                saveBoard(recording);
+                if (!this.garder(recording)) {
+                    return false;
+                }
                 boardChanged();
             }
         }
@@ -83,7 +125,9 @@ class OfflineBoardSerial extends EventTarget {
             try {
                 const { eeprom, base } = await preparer(recording, simulation);
                 recording.simulee = { eeprom: versBase64(eeprom), base, commandes: [], date: new Date().toISOString() };
-                saveBoard(recording);
+                if (!this.garder(recording)) {
+                    throw new Error(STALE_BOARD_MESSAGE);
+                }
                 boardChanged();
             } finally {
                 offlineState.preparing = false;
@@ -129,20 +173,25 @@ class OfflineBoardSerial extends EventTarget {
 
     // mémoire des réglages de la carte simulée gardée, et commandes à envoyer recalculées
     async memoireEnregistree(eeprom, simulation, uid) {
-        const rec = loadBoard();
-        if (!rec?.simulee) {
+        // TrueGlide (contre-audit de b6528127, D2) : la carte ouverte (son identifiant), pas la carte active
+        const rec = loadBoardById(this.boardId);
+        if (!rec?.simulee || (rec.rev ?? 0) !== (this.rev ?? 0)) {
+            gui_log(`Carte hors ligne : ${STALE_BOARD_MESSAGE}`);
             return;
         }
         rec.simulee.eeprom = versBase64(eeprom);
-        saveBoard(rec);
+        if (!this.garder(rec)) {
+            return;
+        }
         try {
             const { commandes, dump } = await commandesPreparees(rec.simulee, simulation, uid);
-            const now = loadBoard();
+            const now = loadBoardById(this.boardId);
             if (now?.simulee && now.simulee.eeprom === rec.simulee.eeprom) {
                 now.simulee.commandes = commandes;
                 now.simulee.baseApres = dump;
-                saveBoard(now);
-                boardChanged();
+                if (this.garder(now)) {
+                    boardChanged();
+                }
             }
         } catch (e) {
             console.warn(`${this.logHead} commandes non recalculées :`, e);
@@ -159,6 +208,7 @@ class OfflineBoardSerial extends EventTarget {
         this.board = null;
         this.carte?.arreter();
         this.carte = null;
+        globalThis.removeEventListener?.("storage", this.onStorage);
         this.dispatchEvent(new CustomEvent("disconnect", { detail: true }));
         return true;
     }
@@ -172,11 +222,14 @@ class OfflineBoardSerial extends EventTarget {
             return { bytesSent: 0 };
         }
         this.bytesSent += octets.byteLength;
-        const avant = this.board.rec.writes.length;
+        const avant = JSON.stringify(this.board.rec.writes);
         const { replies, events } = this.board.handle(octets);
-        if (this.board.rec.writes.length !== avant) {
-            // les écritures gardées restent dans la carte hors ligne, même après une fermeture du logiciel
-            saveBoard(this.board.rec);
+        if (JSON.stringify(this.board.rec.writes) !== avant) {
+            // les écritures gardées restent dans la carte hors ligne, même après une fermeture du logiciel ;
+            // impossible (autre onglet, mémoire pleine) : pas de réponse, la raison est dite et la carte fermée
+            if (!this.garder(this.board.rec)) {
+                return { bytesSent: octets.byteLength };
+            }
             boardChanged();
         }
         // réponse un peu plus tard, comme une vraie carte
