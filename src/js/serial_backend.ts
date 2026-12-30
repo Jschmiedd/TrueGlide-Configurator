@@ -1032,14 +1032,17 @@ function onOpen(openInfo: unknown) {
                 MSP.writeGuard = makeWriteGuard(MSPCodes);
                 MSP.onWriteRefused = warnApiTooNew;
                 warnApiTooNew();
-            } else if (connectionStore.connectedTo === OFFLINE_PATH) {
-                // TrueGlide (contre-audit de b6528127, D8) : actions sans effet hors ligne : refusées, raison dite
-                MSP.writeGuard = makeOfflineActionGuard(MSPCodes);
-                MSP.onWriteRefused = (name) => gui_log(i18n.getMessage("tfOfflineActionRefused", [name]));
             } else {
                 MSP.writeGuard = null;
                 MSP.onWriteRefused = null;
             }
+            // TrueGlide (contre-audit de b6528127, D8 ; de 0829b0a1, F1) : actions sans effet hors ligne : refusées, raison
+            // dite. Garde à part : le CLI et les réglages restent permis.
+            const offlineBoard = connectionStore.connectedTo === OFFLINE_PATH;
+            MSP.offlineActionGuard = offlineBoard ? makeOfflineActionGuard(MSPCodes) : null;
+            MSP.onOfflineActionRefused = offlineBoard
+                ? (name) => gui_log(i18n.getMessage("tfOfflineActionRefused", [name]))
+                : null;
 
             if (semver.gte(fcStore.config.apiVersion, API_VERSION_ACCEPTED)) {
                 MSP.send_message(MSPCodes.MSP_FC_VARIANT, false, false, function () {

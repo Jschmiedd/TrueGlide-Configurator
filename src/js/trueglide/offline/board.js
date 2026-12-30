@@ -362,7 +362,13 @@ export class OfflineBoard {
             this.rawLine = [];
             return "\r\nEntering CLI Mode (carte hors ligne : les réglages tapés sont gardés pour l'envoi), type 'exit' to return\r\n\r\n# ";
         }
-        if (o === CR || o === TAB) {
+        if (o === CR) {
+            return null;
+        }
+        // Tab (complétion du firmware) : rien n'est réaffiché, le logiciel renvoie donc la ligne entière : le début déjà
+        // reçu est oublié (avant : il se collait devant elle)
+        if (o === TAB) {
+            this.rawLine = [];
             return null;
         }
         if (o !== LF) {

@@ -47,7 +47,7 @@ describe("D8 : hors ligne, jamais « réussi » pour une action qui n'a pas eu l
 
     it("la garde est posée à la connexion de la carte hors ligne, avec un message", () => {
         const src = source("src/js/serial_backend.ts");
-        expect(src).toMatch(/connectedTo === OFFLINE_PATH\)\s*\{[^}]*makeOfflineActionGuard\(MSPCodes\)/);
+        // la garde elle-même est vérifiée par une vraie connexion dans serial_backend.test.ts (0829b0a1, F1)
         expect(src).toMatch(/tfOfflineActionRefused/);
         for (const lang of ["en", "fr"]) {
             const m = JSON.parse(source(`locales/${lang}/messages.json`));

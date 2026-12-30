@@ -150,6 +150,10 @@ const MSP = {
     // avertir l'écran.
     writeGuard: null as WriteGuard | null,
     onWriteRefused: null as ((name: string) => void) | null,
+    // TrueGlide (contre-audit de 0829b0a1, F1) : carte hors ligne : actions sans effet (étalonnages…), codes MSP seulement.
+    // À part de writeGuard, qui veut dire « lecture seule » partout, CLI compris.
+    offlineActionGuard: null as WriteGuard | null,
+    onOfflineActionRefused: null as ((name: string) => void) | null,
     // CRC error count; lives in the connection store so the status bar stays reactive.
     get packet_error(): number {
         return useConnectionStore(pinia).packetErrors;
@@ -511,10 +515,19 @@ const MSP = {
     ): boolean {
         const refused = this.writeGuard?.(code, data);
         if (refused) {
-            console.warn(`MSP: ${refused} refusé (garde d'écriture : API trop récente, ou carte hors ligne)`);
+            console.warn(`MSP: ${refused} refusé (API de la carte plus récente que ce logiciel, lecture seule)`);
             this.onWriteRefused?.(refused);
             if (errorAware && callback_msp) {
                 callback_msp(null, new MspCancelledError(`${refused}: lecture seule`, code, "api"));
+            }
+            return false;
+        }
+        const action = this.offlineActionGuard?.(code, data);
+        if (action) {
+            console.warn(`MSP: ${action} refusé (carte hors ligne)`);
+            this.onOfflineActionRefused?.(action);
+            if (errorAware && callback_msp) {
+                callback_msp(null, new MspCancelledError(`${action}: carte hors ligne`, code, "api"));
             }
             return false;
         }

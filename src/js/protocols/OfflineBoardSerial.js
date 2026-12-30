@@ -38,6 +38,9 @@ const REFUSEES = new Set([
     MSPCodes.MSP_MAG_CALIBRATION,
     // TrueGlide (audit du lot 4 de b6528127, P1) : ordre des moteurs, comme sur la carte récoltée
     MSPCodes.MSP2_SET_MOTOR_OUTPUT_REORDERING,
+    // remise d'usine et effacement de la mémoire de vol : déjà bloqués avant l'envoi (MSP.offlineActionGuard), ici aussi
+    MSPCodes.MSP_RESET_CONF,
+    MSPCodes.MSP_DATAFLASH_ERASE,
 ]);
 const SANS_EFFET = new Set([MSPCodes.MSP_SET_MOTOR, MSPCodes.MSP_SET_PASSTHROUGH, MSPCodes.MSP2_SEND_DSHOT_COMMAND]);
 // TrueGlide (contre-audit de b6528127, D11) : commandes du CLI jamais passées au firmware simulé : remise d'usine
@@ -46,6 +49,22 @@ const SANS_EFFET = new Set([MSPCodes.MSP_SET_MOTOR, MSPCodes.MSP_SET_PASSTHROUGH
 // (un « set » tapé n'est préparé qu'après « save », comme sur une vraie carte).
 const CLI_REFUSEES = /^(defaults|motor|bl|dfu|flash_erase|msc)\b|^set\s+motor_output_reordering\s*=/i;
 const ORDRE_MOTEURS = /^set\s+motor_output_reordering\s*=/i;
+const HASH = 0x23;
+const TAB = 9;
+const LF = 10;
+const CR = 13;
+// Raison du refus d'une commande du CLI (une seule ligne, ASCII imprimable), ou null si elle peut aller au firmware simulé.
+function refusCli(commande) {
+    const c = String(commande).trim();
+    if (!/^[\x20-\x7e]*$/.test(c)) {
+        return "###ERROR commande refusée sur la carte simulée (caractère non permis)";
+    }
+    if (!CLI_REFUSEES.test(c)) {
+        return null;
+    }
+    const why = ORDRE_MOTEURS.test(c) ? MOTOR_ORDER_REASON : "sans effet hors ligne, jamais envoyée";
+    return `###ERROR ${c} : refusée sur la carte simulée (${why})`;
+}
 
 class OfflineBoardSerial extends EventTarget {
     constructor() {
@@ -59,6 +78,7 @@ class OfflineBoardSerial extends EventTarget {
         this.board = null;
         this.carte = null;
         this.logHead = "[OFFLINE]";
+        this.viderEntree();
         this.boardId = null;
         this.onStorage = (e) => this.storageChanged(e);
     }
@@ -183,6 +203,7 @@ class OfflineBoardSerial extends EventTarget {
         this.uid = uid;
         await this.carte.demarrer(depuisBase64(recording.simulee.eeprom), uid);
         this.reader = new FrameReader("request");
+        this.viderEntree();
         this.annoncer();
     }
 
@@ -306,41 +327,104 @@ class OfflineBoardSerial extends EventTarget {
         return { bytesSent: octets.byteLength };
     }
 
+    viderEntree() {
+        this.cliBrut = false;
+        this.ligneBrute = [];
+        this.trame = [];
+    }
+
+    // Octets du logiciel vers la carte simulée. TrueGlide (contre-audit de 0829b0a1, F2) : rien ne passe sans être
+    // compris : une trame MSP ou CLI complète est jugée une par une ; le texte brut de l'onglet CLI est retenu jusqu'à la
+    // fin de la ligne, puis jugé (avant : il partait tel quel au firmware simulé, « defaults » compris) ; tout autre
+    // octet est jeté (le firmware lit aussi des octets seuls, comme « R » : redémarrage vers le bootloader).
     envoyerSimulee(octets) {
         this.bytesSent += octets.byteLength;
-        const messages = this.reader.feed(octets);
-        if (messages.some((m) => m.type === "msp" && m.code === MSPCodes.MSP_EEPROM_WRITE)) {
-            this.enregistrementSansRedemarrage();
+        const passe = [];
+        const reponses = [];
+        for (const o of octets) {
+            if (this.cliBrut) {
+                this.octetCliBrut(o, passe, reponses);
+                continue;
+            }
+            if (this.reader.state === "idle") {
+                this.trame = [];
+                if (o === HASH) {
+                    this.cliBrut = true;
+                    this.ligneBrute = [];
+                    passe.push(o);
+                    continue;
+                }
+            }
+            this.trame.push(o);
+            for (const m of this.reader.feed([o])) {
+                const reponse = this.jugerMessage(m);
+                if (reponse) {
+                    reponses.push(reponse);
+                } else {
+                    passe.push(...this.trame);
+                }
+            }
         }
-        const cliRefusees = messages.filter((m) => m.type === "cli" && CLI_REFUSEES.test(String(m.command).trim()));
-        if (cliRefusees.length) {
+        if (passe.length) {
+            this.carte.envoyer(Uint8Array.from(passe));
+        }
+        if (reponses.length) {
             setTimeout(() => {
-                for (const m of cliRefusees) {
-                    const c = String(m.command).trim();
-                    const why = ORDRE_MOTEURS.test(c) ? MOTOR_ORDER_REASON : "sans effet hors ligne, jamais envoyée";
-                    const reply = encodeCli([`###ERROR ${c} : refusée sur la carte simulée (${why})`]);
-                    this.bytesReceived += reply.byteLength;
-                    this.dispatchEvent(new CustomEvent("receive", { detail: reply }));
+                for (const reponse of reponses) {
+                    this.bytesReceived += reponse.byteLength;
+                    this.dispatchEvent(new CustomEvent("receive", { detail: reponse }));
                 }
             }, 2);
-            return { bytesSent: octets.byteLength };
         }
-        const gardees = messages.filter((m) => m.type === "msp" && (REFUSEES.has(m.code) || SANS_EFFET.has(m.code)));
-        if (!gardees.length) {
-            this.carte.envoyer(octets);
-            return { bytesSent: octets.byteLength };
-        }
-        setTimeout(() => {
-            for (const m of gardees) {
-                const reply = encodeResponse(m.version, m.code, new Uint8Array(0), REFUSEES.has(m.code));
-                if (m.code === MSPCodes.MSP2_SET_MOTOR_OUTPUT_REORDERING) {
-                    gui_log(`Carte hors ligne : ${MOTOR_ORDER_REASON}`);
-                }
-                this.bytesReceived += reply.byteLength;
-                this.dispatchEvent(new CustomEvent("receive", { detail: reply }));
-            }
-        }, 2);
         return { bytesSent: octets.byteLength };
+    }
+
+    // réponse faite ici, à la place du firmware simulé ; null : le message lui est transmis
+    jugerMessage(m) {
+        if (m.type === "cli") {
+            const refus = refusCli(m.command);
+            return refus ? encodeCli([refus]) : null;
+        }
+        if (m.code === MSPCodes.MSP_EEPROM_WRITE) {
+            this.enregistrementSansRedemarrage();
+        }
+        if (!REFUSEES.has(m.code) && !SANS_EFFET.has(m.code)) {
+            return null;
+        }
+        if (m.code === MSPCodes.MSP2_SET_MOTOR_OUTPUT_REORDERING) {
+            gui_log(`Carte hors ligne : ${MOTOR_ORDER_REASON}`);
+        }
+        return encodeResponse(m.version, m.code, new Uint8Array(0), REFUSEES.has(m.code));
+    }
+
+    // Texte brut du CLI, lu comme le firmware (cli.c) : caractères hors ASCII imprimable ignorés, retour arrière compris.
+    // Tab (complétion) : la ligne en cours est oubliée, le logiciel renvoie la ligne entière (rien n'a été réaffiché).
+    octetCliBrut(o, passe, reponses) {
+        if (o === TAB) {
+            this.ligneBrute = [];
+        } else if (o === 8 || o === 127) {
+            this.ligneBrute.pop();
+        } else if (o === CR || o === LF) {
+            const texte = String.fromCharCode(...this.ligneBrute).trim();
+            // « ? » demande aussi une complétion au firmware : « def? » deviendrait « defaults »
+            const commentaire = texte.startsWith("#");
+            const ligne = commentaire ? texte.replaceAll("?", "") : texte;
+            const refus = ligne.includes("?")
+                ? `###ERROR ${ligne} : refusée sur la carte simulée (« ? » n'est pas permis dans le CLI)`
+                : refusCli(ligne);
+            this.ligneBrute = [];
+            if (refus) {
+                const reponse = `${ligne}\r\n${refus}\r\n# `;
+                reponses.push(Uint8Array.from(reponse, (c) => c.charCodeAt(0) & 0xff));
+                return;
+            }
+            passe.push(...Array.from(ligne, (c) => c.charCodeAt(0)), o);
+            if (/^exit\b/i.test(ligne)) {
+                this.cliBrut = false;
+            }
+        } else if (o >= 32 && o <= 126) {
+            this.ligneBrute.push(o);
+        }
     }
 
     getConnectedDevice() {

@@ -1642,6 +1642,25 @@ describe("serial_backend : redémarrage avant un envoi hors ligne (audit D5)", (
         disconnect();
     });
 
+    it("carte hors ligne : garde des actions posée, pas la lecture seule (0829b0a1, F1) ; retirée ensuite", async () => {
+        initializeSerialBackend();
+        const connect = async (path: string) => {
+            DeviceHandler.devicePicker.autoConnect = true;
+            connectDisconnect({ automatic: true });
+            useConnectionStore().connectingTo = path;
+            serialHandlers.connect({ detail: true });
+            await answerUntilOpen();
+        };
+        await connect("offline");
+        expect(MSP.writeGuard ?? null).toBeNull();
+        expect(MSP.offlineActionGuard?.(MSPCodes.MSP_ACC_CALIBRATION)).toBe("MSP_ACC_CALIBRATION");
+        disconnect();
+        resetMocks();
+        await connect("serial_1");
+        expect(MSP.offlineActionGuard).toBeNull();
+        disconnect();
+    });
+
     it("passerelle ESC marquée : la connexion redémarre la carte (MSP_REBOOT) au lieu de finir", async () => {
         sessionStorage.setItem("trueglide-passerelle-esc", "1");
         DeviceHandler.devicePicker.autoConnect = true;
