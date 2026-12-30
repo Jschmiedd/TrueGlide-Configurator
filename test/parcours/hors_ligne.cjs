@@ -73,7 +73,22 @@ async function jusqua(f, ms = 60000) {
     }
 }
 
+// une connexion automatique en cours (carte qui redémarre) finit d'abord ; puis c'est bien l'appareil demandé qui est
+// branché, sinon il est débranché et l'essai recommence
 async function brancher(p, appareil) {
+    for (let essai = 0; essai < 3; essai++) {
+        if (await essayerBrancher(p, appareil)) {
+            const { port } = await etat(p);
+            if ((port === "offline") === (appareil === "offline")) {
+                return true;
+            }
+        }
+        await debrancher(p);
+    }
+    return false;
+}
+
+async function essayerBrancher(p, appareil) {
     await p.evaluate(async (appareil) => {
         const d = await import("/js/device_handler.ts");
         const H = d.default ?? d.DeviceHandler;
@@ -86,6 +101,15 @@ async function brancher(p, appareil) {
 }
 
 async function debrancher(p) {
+    await jusqua(
+        () =>
+            p.evaluate(async () => {
+                const cs = (await import("/stores/connection.ts")).useConnectionStore();
+                const { getConnectionState } = await import("/js/connection_state.ts");
+                return !cs.connectingTo && !getConnectionState().isRebootWindowOpen;
+            }),
+        20000,
+    );
     if ((await etat(p)).port) {
         await p.evaluate(async () => (await import("/js/serial_backend.ts")).connectDisconnect());
         await jusqua(async () => !(await etat(p)).port, 10000);
