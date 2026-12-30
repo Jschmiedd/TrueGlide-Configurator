@@ -136,10 +136,13 @@ onMounted(async () => {
     const { settlePendingSendDetails } = await import("@/js/trueglide/offline/send.js");
     const settle = settlePendingSendDetails(uid, r);
     // TrueGlide (22/11/2026) : chaque message dit déjà « après l'enregistrement » : pas de préfixe (texte en double)
-    const text = verificationMessage(r, r.file, msg);
+    // TrueGlide (audit du lot 4 de b6528127, P2) : changements gardés en attente pas effacés (mémoire du navigateur
+    // pleine…) : dit dans le bandeau et dans la fenêtre
+    const text = settle.storageError
+        ? `${verificationMessage(r, r.file, msg)} ${msg("tfOfflineSendStorageError", [settle.storageError])}`
+        : verificationMessage(r, r.file, msg);
     state.sentOk = r.verified && !r.lost && !r.mismatches?.length && !settle.storageError;
-    // TrueGlide (audit du lot 4 de b6528127, P2) : changements gardés en attente pas effacés : dit
-    state.sent = settle.storageError ? `${text} ${msg("tfOfflineSendStorageError", [settle.storageError])}` : text;
+    state.sent = text;
     state.sentReread = true;
     state.version++;
     // TrueGlide (14/12/2026, essai TG-2612-L3, avis de l'auditeur) : plus de fenêtre bloquante du navigateur (alert) ;

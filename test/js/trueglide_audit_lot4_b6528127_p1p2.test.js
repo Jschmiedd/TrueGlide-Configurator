@@ -75,6 +75,8 @@ describe("P2 : relecture en attente faite, carte hors ligne pas mise à jour : d
     it("boîte hors ligne : la raison est ajoutée au bandeau de la relecture", () => {
         const src = fs.readFileSync(`${process.cwd()}/src/components/trueglide/TrueGlideOfflineBox.vue`, "utf8");
         expect(src).toMatch(/const settle = settlePendingSendDetails\(uid, r\);/);
-        expect(src).toMatch(/settle\.storageError \? `\$\{text\} \$\{msg\("tfOfflineSendStorageError"/);
+        expect(src).toMatch(
+            /const text = settle\.storageError\s*\? `\$\{verificationMessage\(r, r\.file, msg\)\} \$\{msg\("tfOfflineSendStorageError"/,
+        );
     });
 });
