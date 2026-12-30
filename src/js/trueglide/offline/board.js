@@ -303,6 +303,9 @@ export class OfflineBoard {
             this.burst = null;
             this.burstRefused = false;
         } else if (isWrite && !this.burst) {
+            // nouvel « Enregistrer » : un refus d'avant (onglet arrêté sans enregistrer) ne compte plus
+            // (relecture de dcd797ad)
+            this.refusedSinceSave = false;
             this.burst = structuredClone({
                 writes: this.rec.writes,
                 msp: this.rec.msp,

@@ -22,6 +22,7 @@
 import { useAutotuneStore } from "@/stores/autotune";
 import FileSystem from "@/js/FileSystem";
 import { i18n } from "@/js/localization";
+import { gui_log } from "@/js/gui_log";
 import { useFlightControllerStore } from "@/stores/fc";
 import MSP from "@/js/msp";
 import MSPCodes from "@/js/msp/MSPCodes";
@@ -332,5 +333,10 @@ async function applyGains(proposed: ProposedSliders) {
     if (!fcStore.tuningSliders.slider_pids_valid || !fcStore.tuningSliders.slider_dterm_valid) {
         throw new Error("Recommended autotune sliders did not pass firmware validation.");
     }
-    await MSP.promise(MSPCodes.MSP_EEPROM_WRITE);
+    // TrueGlide (relecture de dcd797ad) : enregistrement refusé par la carte : jamais « Gains appliqués et sauvegardés »
+    const persisted = await MSP.promise(MSPCodes.MSP_EEPROM_WRITE);
+    if (persisted?.unsupported) {
+        gui_log(i18n.getMessage("tfEepromRefused"));
+        throw new Error(i18n.getMessage("tfEepromRefused"));
+    }
 }
