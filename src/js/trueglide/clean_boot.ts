@@ -153,23 +153,44 @@ export interface ConnectingBoard {
     offline?: boolean;
 }
 
-// TrueGlide (contre-audit de 0829b0a1, E2) : la marque garde le numéro unique de la carte de l'envoi ; seule CETTE carte
-// la consomme (jamais la carte hors ligne, ni un autre drone). Ancienne marque (date seule) ou numéro inconnu : toute
-// vraie carte la consomme (prudent : un redémarrage de trop ne coûte rien).
-function markUid(raw: string): string {
-    try {
-        const o = JSON.parse(raw) as { uid?: unknown };
-        return typeof o?.uid === "string" ? o.uid : "";
-    } catch {
-        return "";
+// TrueGlide (contre-audit de 0829b0a1, E2) : une marque PAR CARTE : la liste (JSON) des numéros uniques des cartes dont
+// l'envoi n'a pas fini. Chaque carte ne consomme que la sienne (jamais la carte hors ligne, ni un autre drone : un envoi
+// au drone B n'efface pas la marque du drone A). Numéro inconnu (« ») ou marque illisible : la première vraie carte la
+// consomme (prudent : un redémarrage de trop ne coûte rien).
+function readMarks(): string[] {
+    const raw = sendStorage()?.getItem(SEND_KEY);
+    if (!raw) {
+        return [];
     }
+    try {
+        const list: unknown = JSON.parse(raw);
+        return Array.isArray(list) ? list.map(String) : [""];
+    } catch {
+        return [""];
+    }
+}
+
+function writeMarks(list: string[]): void {
+    if (list.length) {
+        sendStorage()?.setItem(SEND_KEY, JSON.stringify(list));
+    } else {
+        sendStorage()?.removeItem(SEND_KEY);
+    }
+}
+
+let sendingUid = "";
+
+/** Vrai pendant les écritures et la relecture d'un envoi fait par cet onglet du navigateur. */
+export function sendInProgress(): boolean {
+    return sending;
 }
 
 /** Juste avant la première écriture d'un envoi : marque gardée, et question du navigateur si on quitte la page. */
 export function markSendStarted(uid = ""): void {
     sending = true;
+    sendingUid = uid;
     try {
-        sendStorage()?.setItem(SEND_KEY, JSON.stringify({ date: new Date().toISOString(), uid }));
+        writeMarks([...new Set([...readMarks(), uid])]);
     } catch {
         // navigateur qui refuse d'écrire : la garde de la page reste
     }
@@ -177,10 +198,10 @@ export function markSendStarted(uid = ""): void {
 }
 
 /**
- * Fin de l'envoi : garde de la page retirée. La marque n'est retirée que si l'envoi a fini proprement (keep: false) ;
- * TrueGlide (contre-audit de 0829b0a1, E1) : envoi arrêté après des écritures (liaison coupée, refus, « save » pas
- * confirmé) : la marque reste, la carte est redémarrée sans enregistrer à sa prochaine connexion. Sans effet si cet
- * onglet n'envoyait pas.
+ * Fin de l'envoi : garde de la page retirée. La marque de cette carte n'est retirée que si l'envoi a fini proprement
+ * (keep: false) ; TrueGlide (contre-audit de 0829b0a1, E1) : envoi arrêté après des écritures (liaison coupée, refus,
+ * « save » pas confirmé) : la marque reste, la carte est redémarrée sans enregistrer à sa prochaine connexion. Sans
+ * effet si cet onglet n'envoyait pas.
  */
 export function markSendEnded({ keep = false }: { keep?: boolean } = {}): void {
     if (!sending) {
@@ -189,7 +210,7 @@ export function markSendEnded({ keep = false }: { keep?: boolean } = {}): void {
     sending = false;
     if (!keep) {
         try {
-            sendStorage()?.removeItem(SEND_KEY);
+            writeMarks(readMarks().filter((uid) => uid !== sendingUid));
         } catch {
             // rien
         }
@@ -197,30 +218,27 @@ export function markSendEnded({ keep = false }: { keep?: boolean } = {}): void {
     globalThis.removeEventListener?.("beforeunload", onBeforeUnload);
 }
 
+const concerns = (mark: string, board: ConnectingBoard) => !mark || board.uid === undefined || board.uid === mark;
+
 /** Vrai si un envoi a commencé sans finir proprement (dans cet onglet ou un onglet disparu), pour cette carte. */
 export function interruptedSendPending(board: ConnectingBoard = {}): boolean {
     try {
-        const raw = sendStorage()?.getItem(SEND_KEY);
-        if (sending || !raw || board.offline) {
-            return false;
-        }
-        const uid = markUid(raw);
-        return !uid || board.uid === undefined || board.uid === uid;
+        return !sending && !board.offline && readMarks().some((mark) => concerns(mark, board));
     } catch {
         return false;
     }
 }
 
 /**
- * À la connexion d'une carte : si un envoi vers elle a été coupé, retire la marque, la redémarre (rien n'est
- * enregistré) et rend true ; la connexion qui suit relit la carte. Sinon false (la marque reste pour sa carte).
+ * À la connexion d'une carte : si un envoi vers elle a été coupé, retire sa marque, la redémarre (rien n'est
+ * enregistré) et rend true ; la connexion qui suit relit la carte. Sinon false (les marques des autres restent).
  */
 export function rebootAfterInterruptedSend(reboot: () => void, board: ConnectingBoard = {}): boolean {
     if (!interruptedSendPending(board)) {
         return false;
     }
     try {
-        sendStorage()?.removeItem(SEND_KEY);
+        writeMarks(readMarks().filter((mark) => !concerns(mark, board)));
     } catch {
         // rien
     }

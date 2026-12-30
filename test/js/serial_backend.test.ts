@@ -1650,6 +1650,7 @@ describe("serial_backend : redémarrage avant un envoi hors ligne (audit D5)", (
         await answerUntilOpen();
         expect(sentCodes()).toContain(MSPCodes.MSP_REBOOT);
         expect(useConnectionStore().connectionValid).toBe(false);
-        expect(sessionStorage.getItem("trueglide-passerelle-esc")).toBeNull();
+        // cette carte est notée « déjà redémarrée » ; un autre drone le serait à son tour (0829b0a1, E2)
+        expect(JSON.parse(sessionStorage.getItem("trueglide-passerelle-esc") ?? "[]")).toHaveLength(1);
     });
 });

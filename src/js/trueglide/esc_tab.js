@@ -1,7 +1,5 @@
 // TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
-import { useFlightControllerStore } from "../../stores/fc";
-import { uidHex } from "./clean_boot";
 // TrueGlide : onglet ESC. Il affiche TrueGlide ESC Configurator (logiciel public séparé, licence AGPL v3) dans une
 // version figée, sans fusionner le code. Une seule connexion USB à la fois : le Configurator se déconnecte de la carte
 // en entrant dans l'onglet, et demande à l'onglet de libérer le port avant d'en sortir (refusé pendant un flash).
@@ -41,47 +39,52 @@ function storage() {
     }
 }
 
-// TrueGlide (contre-audit de 0829b0a1, E2) : la marque garde le numéro unique de la carte passée par l'onglet ESC ;
-// seule cette carte la consomme (jamais la carte hors ligne, ni un autre drone). « 1 » (ancienne marque, ou numéro
-// inconnu) : toute vraie carte la consomme.
-export function escPassthroughPending(board = {}) {
-    const value = storage()?.getItem(PASSTHROUGH_KEY);
-    if (!value || board.offline) {
-        return false;
+// TrueGlide (contre-audit de 0829b0a1, E2) : l'onglet ESC choisit lui-même son port : la carte qu'il a prise n'est pas
+// connue ici (elle peut être un autre drone que le dernier connecté). Après la passerelle, CHAQUE vraie carte est donc
+// redémarrée une fois à sa connexion ; la marque garde la liste de celles déjà redémarrées (jamais la carte hors ligne).
+function rebooted() {
+    try {
+        const list = JSON.parse(storage()?.getItem(PASSTHROUGH_KEY) ?? "[]");
+        return Array.isArray(list) ? list : [];
+    } catch {
+        return [];
     }
-    return value === "1" || board.uid === undefined || board.uid === value;
 }
 
-function currentUid() {
-    try {
-        return uidHex(useFlightControllerStore().config.uid) || "1";
-    } catch {
-        return "1";
+export function escPassthroughPending(board = {}) {
+    if (!storage()?.getItem(PASSTHROUGH_KEY) || board.offline) {
+        return false;
     }
+    return board.uid === undefined || !rebooted().includes(board.uid);
 }
 
 // navigateur qui refuse d'écrire (fenêtre privée, plein) : sans effet, la carte est de toute façon redémarrée avant
 // chaque envoi hors ligne (clean_boot.ts, audit D5)
 function markEscPassthrough() {
     try {
-        storage()?.setItem(PASSTHROUGH_KEY, currentUid());
+        storage()?.setItem(PASSTHROUGH_KEY, "[]");
     } catch {
         // rien
     }
 }
 
 /**
- * À la connexion de la carte : si l'onglet ESC l'a utilisée depuis son dernier redémarrage, la redémarre (reboot :
- * rien n'est enregistré) et rend true ; la connexion qui suit relit la carte. Sinon false.
+ * À la connexion d'une carte : si l'onglet ESC a servi depuis son dernier redémarrage, la redémarre (reboot : rien
+ * n'est enregistré) et rend true ; la connexion qui suit relit la carte. Sinon false.
  */
 export function rebootAfterEscPassthrough(reboot, board = {}) {
     if (!escPassthroughPending(board)) {
         return false;
     }
     try {
-        storage()?.removeItem(PASSTHROUGH_KEY);
+        if (board.uid === undefined) {
+            storage()?.removeItem(PASSTHROUGH_KEY);
+        } else {
+            storage()?.setItem(PASSTHROUGH_KEY, JSON.stringify([...rebooted(), board.uid]));
+        }
     } catch {
-        // rien
+        // écriture refusée : marque retirée, sinon la carte redémarrerait à chaque connexion
+        storage()?.removeItem(PASSTHROUGH_KEY);
     }
     reboot();
     return true;

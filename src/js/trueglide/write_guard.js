@@ -800,6 +800,11 @@ function pendingFor(uid, storage) {
     return uid ? (readPending(storage)[uid] ?? null) : null;
 }
 
+/** Vrai si une relecture de cette carte est prévue à sa prochaine connexion (runPendingVerification). */
+export function hasPendingVerification(uid, storage = globalThis.localStorage) {
+    return pendingFor(uid, storage) !== null;
+}
+
 function dropPending(uid, storage) {
     const all = readPending(storage);
     delete all[uid];

@@ -15,6 +15,7 @@ import {
     pidMspRisky,
     backupBeforeWrite,
     compareDiffsByProfile,
+    hasPendingVerification,
     riskyChanges,
     saveAndVerify,
     settingLines,
@@ -42,7 +43,7 @@ import {
     touchesEscLinked,
 } from "./esc_link.js";
 import { escPassthroughPending, isEscTabHoldingPort } from "../esc_tab.js";
-import { consumeCleanBoot, markSendEnded, markSendStarted, proveCleanBoot } from "../clean_boot";
+import { consumeCleanBoot, markSendEnded, markSendStarted, proveCleanBoot, sendInProgress } from "../clean_boot";
 import {
     checkTabReread,
     describeTabChanges,
@@ -138,18 +139,44 @@ export function settlePendingSend(uid, result) {
     return settlePendingSendDetails(uid, result).settled;
 }
 
+// Carte hors ligne de ce drone qui attend une relecture : { rec, storageError } (rec null : aucune). Rien pendant un
+// envoi de cet onglet : il tient lui-même cette carte à jour.
+function waitingBoard(uid) {
+    const own = sendInProgress() ? -1 : findBoardIndex(uid);
+    if (own < 0) {
+        return { rec: null, storageError: null };
+    }
+    try {
+        setActiveBoard(own);
+    } catch (e) {
+        return { rec: null, storageError: String(e?.message ?? e) };
+    }
+    const rec = loadBoard();
+    return { rec: rec?.enAttenteRelecture ? rec : null, storageError: null };
+}
+
+// TrueGlide (contre-audit de 0829b0a1, E6) : la carte hors ligne attend une relecture qui n'est plus prévue (liste des
+// relectures effacée avant que la carte hors ligne ait pu être enregistrée, mémoire du navigateur pleine ou vidée) :
+// l'attente est levée, les changements préparés restent. { released, storageError } : l'écran dit les deux.
+export function releaseLostReread(uid) {
+    const { rec, storageError: unread } = hasPendingVerification(uid)
+        ? { rec: null, storageError: null }
+        : waitingBoard(uid);
+    if (!rec) {
+        return { released: false, storageError: unread };
+    }
+    rec.enAttenteRelecture = false;
+    const storageError = keepBoard(rec);
+    return { released: storageError === null, storageError };
+}
+
 // TrueGlide (audit du lot 4 de b6528127, P2) : même chose, avec la raison si la carte hors ligne n'a pas pu être mise à
 // jour (mémoire du navigateur pleine…) : { settled, storageError }. L'écran la dit (avant : « relu, tout en place »,
 // et les changements restaient en attente sans le dire).
 export function settlePendingSendDetails(uid, result) {
-    const own = findBoardIndex(uid);
-    if (own < 0 || !result) {
-        return { settled: false, storageError: null };
-    }
-    setActiveBoard(own);
-    const rec = loadBoard();
-    if (!rec?.enAttenteRelecture) {
-        return { settled: false, storageError: null };
+    const { rec, storageError: unread } = result ? waitingBoard(uid) : { rec: null, storageError: null };
+    if (!rec) {
+        return { settled: false, storageError: unread };
     }
     // TrueGlide (contre-audit de 0829b0a1, E6) : relecture incomplète : refaite à la connexion suivante
     // (runPendingVerification), toujours attendue
@@ -459,6 +486,11 @@ async function sendPreparedSteps({
                 .filter(Boolean),
         ),
     ];
+    // TrueGlide (contre-audit de 0829b0a1, E10) : envoi depuis la carte récoltée : le « dump all » de la récolte n'est
+    // plus celui de la vraie carte ; la carte simulée, qui en part, ne s'ouvre plus avant une nouvelle récolte
+    if (!rec.simulee?.commandes?.length) {
+        rec.recolteDepassee = true;
+    }
     let saved = await saveAndVerify(backup.lines, {
         commands: cliCommands,
         file: backup.file,

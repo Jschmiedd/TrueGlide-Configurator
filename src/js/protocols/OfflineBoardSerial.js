@@ -115,6 +115,15 @@ class OfflineBoardSerial extends EventTarget {
             );
             simulation = null;
         }
+        // (contre-audit de 0829b0a1, E10) un envoi fait depuis la carte récoltée (aussi par une version d'avant : envoyé,
+        // sans mémoire simulée) : la carte simulée partirait des anciennes valeurs
+        const depassee = recording.recolteDepassee || (recording.envoye && !recording.simulee?.eeprom);
+        if (simulation && !recording.simulee?.erreur && depassee) {
+            gui_log(
+                "Carte hors ligne : un envoi a eu lieu depuis cette récolte : la carte simulée montrerait les anciennes valeurs, elle n'est pas ouverte. Refaites une récolte de la vraie carte.",
+            );
+            simulation = null;
+        }
         if (simulation && !recording.simulee?.erreur) {
             try {
                 await this.connecterSimulee(recording, simulation);

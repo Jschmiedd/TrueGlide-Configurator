@@ -10215,6 +10215,9 @@
     "tfOfflineSendTwoSources": {
         "message": "Nothing was sent: this offline board holds changes made in two ways (simulated board and harvested board), and only part of them would be sent. Remove this offline board, harvest again, then prepare the changes again."
     },
+    "tfOfflineRereadLost": {
+        "message": "The last offline send could not be checked, and no check is planned any more. The board may already have these settings. Your prepared changes are kept: check them, then send again; each setting is then read back."
+    },
     "tfOfflineActionRefused": {
         "message": "Offline board: $1 not done (it only acts on a real board). Nothing was changed."
     },

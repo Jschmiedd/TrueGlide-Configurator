@@ -130,6 +130,19 @@ onMounted(async () => {
     const uid = boardIdentity(fcStore.config).uid;
     const r = await runPendingVerification(uid);
     if (!r) {
+        // (contre-audit de 0829b0a1, E6) carte hors ligne qui attend une relecture plus prévue : attente levée, dit
+        const { releaseLostReread } = await import("@/js/trueglide/offline/send.js");
+        const lost = releaseLostReread(uid);
+        if (lost.released || lost.storageError) {
+            const why = lost.released
+                ? msg("tfOfflineRereadLost")
+                : msg("tfOfflineSendStorageError", [lost.storageError]);
+            state.sentOk = false;
+            state.sent = why;
+            state.sentReread = true;
+            state.version++;
+            dialog.openInfo(i18n.getMessage("tfOfflineTitle"), escapeHtml(why));
+        }
         return;
     }
     // TrueGlide (29/12/2026, défaut 2) : relu et tout en place : les changements gardés en attente sont effacés

@@ -119,20 +119,23 @@ describe("E2 : marque consommée seulement par la carte de l'envoi, jamais hors 
         expect(reboot).toHaveBeenCalledTimes(1);
     });
 
-    it("passerelle ESC : même règle (numéro unique gardé dans la marque)", async () => {
+    it("passerelle ESC (carte inconnue) : chaque vraie carte redémarre une fois, jamais la carte hors ligne", async () => {
         const esc = await import("../../src/js/trueglide/esc_tab.js");
-        sessionStorage.setItem("trueglide-passerelle-esc", "aaaa");
+        sessionStorage.setItem("trueglide-passerelle-esc", "[]");
         const reboot = vi.fn();
         expect(esc.rebootAfterEscPassthrough(reboot, { uid: "aaaa", offline: true })).toBe(false);
-        expect(esc.rebootAfterEscPassthrough(reboot, { uid: "bbbb" })).toBe(false);
-        expect(esc.rebootAfterEscPassthrough(reboot, { uid: "aaaa" })).toBe(true);
-        expect(reboot).toHaveBeenCalledTimes(1);
+        for (const uid of ["bbbb", "aaaa"]) {
+            expect(esc.rebootAfterEscPassthrough(reboot, { uid })).toBe(true);
+            expect(esc.rebootAfterEscPassthrough(reboot, { uid })).toBe(false);
+        }
+        expect(reboot).toHaveBeenCalledTimes(2);
     });
 });
 
 describe("E3 : carte hors ligne changée entre la question et l'envoi : rien n'est envoyé", () => {
     beforeEach(() => {
         localStorage.clear();
+        sessionStorage.clear();
         setActivePinia(createPinia());
     });
 

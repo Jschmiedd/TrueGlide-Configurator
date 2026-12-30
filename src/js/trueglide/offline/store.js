@@ -263,6 +263,9 @@ export function parseBoardFile(text, MSPCodes = null) {
     ) {
         throw new Error("Fichier carte incomplet (récolte absente) : refusé.");
     }
+    // (contre-audit de 0829b0a1, E6) la relecture d'un envoi n'est prévue que dans le navigateur qui l'a fait : l'attente
+    // n'est pas reprise du fichier ; les changements préparés, eux, restent
+    delete o.enAttenteRelecture;
     o.unsupported ??= {};
     o.cli ??= {};
     o.writes ??= [];

@@ -10184,6 +10184,9 @@
     "tfOfflineSendTwoSources": {
         "message": "Rien n'a été envoyé : cette carte hors ligne garde des changements faits de deux façons (carte simulée et carte récoltée), et une partie seulement partirait. Supprimez cette carte hors ligne, refaites une récolte, puis préparez de nouveau les changements."
     },
+    "tfOfflineRereadLost": {
+        "message": "Le dernier envoi hors ligne n'a pas pu être contrôlé, et aucun contrôle n'est plus prévu. La carte a peut-être déjà ces réglages. Vos changements préparés sont gardés : vérifiez-les, puis envoyez à nouveau ; chaque réglage sera alors relu."
+    },
     "tfOfflineActionRefused": {
         "message": "Carte hors ligne : $1 non exécuté (cela n'agit que sur une vraie carte). Rien n'a été changé."
     },
