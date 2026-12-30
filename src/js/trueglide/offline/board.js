@@ -267,6 +267,12 @@ export class OfflineBoard {
     // (MSP_EEPROM_WRITE) est refusé aussi, pour que l'onglet ne marque pas comme enregistrées des valeurs refusées
     msp(m) {
         const { writes, live, eepromWrite } = this.codes;
+        // (audit de 53f8b736) le refus vaut jusqu'à l'enregistrement suivant, ou 2 s après la dernière écriture refusée
+        // (onglet arrêté sans enregistrer : l'« Enregistrer » correct suivant n'est pas refusé à tort) ; une lecture ne
+        // l'efface jamais
+        if (this.refusedSinceSave && Date.now() - this.refusedAt > BURST_GAP_MS) {
+            this.refusedSinceSave = false;
+        }
         if (m.code === eepromWrite && this.refusedSinceSave) {
             this.refusedSinceSave = false;
             return {
@@ -282,6 +288,7 @@ export class OfflineBoard {
         } else if (writes.has(m.code) && !live.has(m.code) && out.reply?.[2] === 0x21) {
             // réponse en erreur (« ! ») à une écriture
             this.refusedSinceSave = true;
+            this.refusedAt = Date.now();
         }
         return out;
     }
@@ -303,9 +310,6 @@ export class OfflineBoard {
             this.burst = null;
             this.burstRefused = false;
         } else if (isWrite && !this.burst) {
-            // nouvel « Enregistrer » : un refus d'avant (onglet arrêté sans enregistrer) ne compte plus
-            // (relecture de dcd797ad)
-            this.refusedSinceSave = false;
             this.burst = structuredClone({
                 writes: this.rec.writes,
                 msp: this.rec.msp,

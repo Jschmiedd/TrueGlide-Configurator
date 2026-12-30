@@ -41,20 +41,49 @@ describe("relecture de dcd797ad", () => {
         fake.log.mockClear();
     });
 
-    it("1 : un refus d'un « Enregistrer » arrêté ne bloque pas l'« Enregistrer » suivant (autre suite d'écritures)", () => {
+    it("1 : un refus d'un « Enregistrer » arrêté ne bloque pas l'« Enregistrer » suivant (plus de 2 s après)", () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date("2026-12-30T10:00:00Z"));
         const rec = emptyRecording();
         rec.msp[`${MSPCodes.MSP_FEATURE_CONFIG}:`] = "00000000";
         const b = new OfflineBoard(rec, writeCodes(MSPCodes));
         const send = (code, payload = []) => b.msp({ version: 1, code, payload: Uint8Array.from(payload) });
         // 1er « Enregistrer » : refusé (profil sans réponses récoltées), l'onglet s'arrête sans enregistrer
         expect(send(MSPCodes.MSP_SELECT_SETTING, [2]).reply[2]).toBe(0x21);
-        // l'onglet relit (lecture), puis 2e « Enregistrer » correct, dans un autre onglet
+        // l'onglet relit (lecture), puis, 3 s plus tard, 2e « Enregistrer » correct, dans un autre onglet
         send(MSPCodes.MSP_FEATURE_CONFIG);
+        vi.setSystemTime(new Date("2026-12-30T10:00:03Z"));
         expect(send(MSPCodes.MSP_SET_FEATURE_CONFIG, [1, 0, 0, 0]).reply[2]).not.toBe(0x21);
         const eeprom = send(MSPCodes.MSP_EEPROM_WRITE);
         expect(eeprom.reply[2]).not.toBe(0x21);
         expect(eeprom.event?.refus).toBeUndefined();
         expect(rec.writes.map((w) => w.code)).toEqual([MSPCodes.MSP_SET_FEATURE_CONFIG]);
+        vi.useRealTimers();
+    });
+
+    it("audit de 53f8b736 : refus → lecture → écriture → enregistrement en moins de 2 s = refusé ; après 3 s = accepté", () => {
+        vi.useFakeTimers();
+        try {
+            const rec = emptyRecording();
+            rec.msp[`${MSPCodes.MSP_FEATURE_CONFIG}:`] = "00000000";
+            const b = new OfflineBoard(rec, writeCodes(MSPCodes));
+            const send = (code, payload = []) => b.msp({ version: 1, code, payload: Uint8Array.from(payload) });
+            vi.setSystemTime(new Date("2026-12-30T10:00:00Z"));
+            expect(send(MSPCodes.MSP_SELECT_SETTING, [2]).reply[2]).toBe(0x21);
+            send(MSPCodes.MSP_FEATURE_CONFIG);
+            send(MSPCodes.MSP_SET_FEATURE_CONFIG, [1, 0, 0, 0]);
+            vi.setSystemTime(new Date("2026-12-30T10:00:01Z"));
+            expect(send(MSPCodes.MSP_EEPROM_WRITE).reply[2]).toBe(0x21);
+            // même suite, mais l'enregistrement arrive 3 s après le refus
+            vi.setSystemTime(new Date("2026-12-30T10:00:10Z"));
+            expect(send(MSPCodes.MSP_SELECT_SETTING, [2]).reply[2]).toBe(0x21);
+            send(MSPCodes.MSP_FEATURE_CONFIG);
+            send(MSPCodes.MSP_SET_FEATURE_CONFIG, [1, 0, 0, 0]);
+            vi.setSystemTime(new Date("2026-12-30T10:00:13Z"));
+            expect(send(MSPCodes.MSP_EEPROM_WRITE).reply[2]).not.toBe(0x21);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("1 : dans le même « Enregistrer », un refus refuse toujours l'enregistrement", () => {
