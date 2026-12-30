@@ -260,10 +260,10 @@ const CLI_READ =
 // TrueGlide (contre-audit de b6528127, D14) : réponse d'une commande gardée, comme celle du firmware (cli.c), pour
 // que les contrôles des onglets (cliRefused) la jugent comme sur la vraie carte (avant : « # commande », vu comme un
 // refus : 1re ligne gardée, puis erreur). Une seule ligne (autocomplétion du CLI, 09/12/2026).
-function firmwareReply(c) {
+function firmwareReply(c, rec) {
     const set = c.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
     if (set) {
-        return `${set[1]} set to ${set[2].trim()}`;
+        return `${set[1]} set to ${firmwareValue(rec, set[1], set[2].trim())}`;
     }
     const feature = c.match(/^feature\s+(-?)(\S+)$/i);
     if (feature) {
@@ -272,6 +272,46 @@ function firmwareReply(c) {
     // aux, map, serial, mmix… : le firmware répond la ligne en place, ici celle gardée
     return c.replace(/\s+/g, " ");
 }
+
+// TrueGlide (audit de d3ccc4b3, D14) : valeur telle que le firmware l'écrit : celle de la liste récoltée (« on » →
+// « ON ») ou le nombre sans zéro devant (« 007 » → « 7 ») ; sinon telle que tapée (texte libre)
+function firmwareValue(rec, name, value) {
+    const wanted = String(name).toLowerCase();
+    for (const lines of Object.values(rec?.cli ?? {})) {
+        for (let i = 0; i < lines.length; i++) {
+            const l = String(lines[i]).match(/^(\w+)\s*=/);
+            if (!l || l[1].toLowerCase() !== wanted) {
+                continue;
+            }
+            for (let j = i + 1; j < lines.length && lines[j] !== "" && !/^\w+\s*=/.test(lines[j]); j++) {
+                const values = String(lines[j]).match(/^Allowed values:\s*(.*)$/i);
+                if (values) {
+                    const hit = values[1]
+                        .split(",")
+                        .map((v) => v.trim())
+                        .find((v) => v.toLowerCase() === value.toLowerCase());
+                    return hit ?? value;
+                }
+                if (/^Allowed range:/i.test(String(lines[j])) && /^-?\d+$/.test(value)) {
+                    return String(Number(value));
+                }
+            }
+        }
+    }
+    return value;
+}
+
+// TrueGlide (audit de d3ccc4b3, D18) : un « set » du CLI ne change pas les lectures MSP des onglets : un « Enregistrer »
+// d'onglet renverrait l'ancienne valeur après lui et le déferait, sans écart à la relecture. Pas de mélange dans une
+// même préparation : changement de profil et « mode = OFF » des curseurs (gardés par l'onglet) mis à part.
+const NEUTRAL_CLI =
+    /^(profile|rateprofile|battery_profile)\s+\d+$|^set\s+(simplified_pids_mode|simplified_dterm_filter|simplified_gyro_filter)\s*=\s*OFF$/i;
+const hasCliSettings = (rec) => (rec.writes ?? []).some((w) => w.cli !== undefined && !NEUTRAL_CLI.test(String(w.cli)));
+const hasTabWrites = (rec) => (rec.writes ?? []).some((w) => w.cli === undefined);
+export const MIX_CLI_FIRST =
+    "un réglage tapé au CLI est déjà préparé : continuez au CLI, ou envoyez d'abord (l'onglet montre encore l'ancienne valeur, son « Enregistrer » déferait ce réglage).";
+export const MIX_TAB_FIRST =
+    "un changement d'onglet est déjà préparé : continuez dans les onglets, ou envoyez d'abord (les onglets ne verraient pas ce réglage du CLI).";
 
 // Carte hors ligne. codes : { writes: Set des codes d'écriture, live: Set des codes immédiats, eepromWrite, reboot }.
 export class OfflineBoard {
@@ -541,6 +581,14 @@ export class OfflineBoard {
         if (writes.has(m.code) && !live.has(m.code) && this.readRefused(m.code)) {
             return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
         }
+        if (writes.has(m.code) && !live.has(m.code) && hasCliSettings(this.rec)) {
+            return {
+                reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                event: {
+                    refus: `${this.refusalReason(m.code).replace(/ refusé hors ligne\.$/, "")} refusé : ${MIX_CLI_FIRST}`,
+                },
+            };
+        }
         if (writes.has(m.code) && !live.has(m.code)) {
             const write = { code: m.code, payload: hex(m.payload) };
             if (profileTabBlocked([...this.rec.writes, write], this.codes.names, this.rec.msp)) {
@@ -733,12 +781,15 @@ export class OfflineBoard {
         if (bad) {
             return [`###ERROR ${c} : ${bad}, refusé (rien n'est gardé pour l'envoi)`];
         }
+        if (!NEUTRAL_CLI.test(c) && hasTabWrites(this.rec)) {
+            return [`###ERROR ${c} : refusée hors ligne : ${MIX_TAB_FIRST}`];
+        }
         this.rec.writes.push({ cli: c });
         // les onglets montrent le profil actif : un réglage d'un autre profil ne change pas leur affichage
         if (!set || !setOutsideActive(this.rec, set[1])) {
             applyCliSet(this.rec, c);
         }
-        return [firmwareReply(c)];
+        return [firmwareReply(c, this.rec)];
     }
 }
 

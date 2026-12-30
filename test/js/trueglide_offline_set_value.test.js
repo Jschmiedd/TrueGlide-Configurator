@@ -28,7 +28,8 @@ describe("CLI hors ligne : valeur d'un « set »", () => {
         const b = board(rec);
         expect(b.cli("set rx_uart = UART9")[0]).toMatch(/valeur non permise \(permises : NONE, UART1, UART2, UART6\)/);
         expect(rec.writes).toEqual([]);
-        expect(b.cli("set rx_uart = uart6")).toEqual(["rx_uart set to uart6"]);
+        // le firmware écrit la valeur de sa liste (audit de d3ccc4b3, D14)
+        expect(b.cli("set rx_uart = uart6")).toEqual(["rx_uart set to UART6"]);
         expect(rec.writes).toEqual([{ cli: "set rx_uart = uart6" }]);
     });
     it("plage annoncée : hors plage ou pas un nombre refusé ; dans la plage gardé", () => {

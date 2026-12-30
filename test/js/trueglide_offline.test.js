@@ -100,7 +100,10 @@ describe("TrueGlide offline: harvest and offline board", () => {
         // écriture : gardée, réponse vide
         const w = ask(MSP.encode_message_v1(MSPCodes.MSP_SET_PID, [50, 80, 30]));
         expect(w.out[0]).toMatchObject({ code: MSPCodes.MSP_SET_PID, error: false });
-        ask(MSP.encode_message_cli("set motor_poles = 12"));
+        // (audit de d3ccc4b3, D18) une écriture d'onglet est préparée : un « set » du CLI est refusé (pas de mélange)
+        expect(ask(MSP.encode_message_cli("set motor_poles = 12")).out[0].lines[0]).toMatch(
+            /^###ERROR .*changement d'onglet est déjà préparé/,
+        );
         // immédiates : jamais gardées
         ask(MSP.encode_message_v1(MSPCodes.MSP_SET_MOTOR, [0, 0]));
         expect(ask(MSP.encode_message_v1(MSPCodes.MSP_EEPROM_WRITE, [])).events).toEqual(["save"]);
@@ -111,10 +114,7 @@ describe("TrueGlide offline: harvest and offline board", () => {
         expect(ask(MSP.encode_message_v1(MSPCodes.MSP_SET_GPS_CONFIG, [1, 0, 1, 1])).out[0].error).toBe(true);
         // changement de profil : refusé hors ligne
         expect(ask(MSP.encode_message_v1(MSPCodes.MSP_SELECT_SETTING, [1])).out[0].error).toBe(true);
-        expect(board.rec.writes).toEqual([
-            { code: MSPCodes.MSP_SET_PID, payload: "32501e" },
-            { cli: "set motor_poles = 12" },
-        ]);
+        expect(board.rec.writes).toEqual([{ code: MSPCodes.MSP_SET_PID, payload: "32501e" }]);
     });
 
     it("board file: own format only", () => {

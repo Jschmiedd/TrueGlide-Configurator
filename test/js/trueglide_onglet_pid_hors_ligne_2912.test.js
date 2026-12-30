@@ -86,11 +86,12 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         const { fc, rec } = setup();
         const pidBefore = rec.msp[key(MSPCodes.MSP_PID, "")];
         // un « Enregistrer » accepté avant, pour vérifier qu'il reste
-        rec.writes.push({ cli: "set p_roll = 46" });
+        // (audit de d3ccc4b3, D18 : un « set » du CLI ne se mélange plus aux onglets) écriture d'onglet d'avant
+        rec.writes.push({ code: MSPCodes.MSP_SET_RC_DEADBAND, payload: "0000000000" });
         fc.pids[0][0] += 3;
         fc.tuningSliders.slider_master_multiplier += 10;
         await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow(/refusée par la carte hors ligne/);
-        expect(rec.writes).toEqual([{ cli: "set p_roll = 46" }]);
+        expect(rec.writes).toEqual([{ code: MSPCodes.MSP_SET_RC_DEADBAND, payload: "0000000000" }]);
         // la carte hors ligne relit les PID d'avant
         expect(rec.msp[key(MSPCodes.MSP_PID, "")]).toBe(pidBefore);
         expect(link.events.map((e) => e.refus).join(" ")).toMatch(
@@ -231,14 +232,15 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
 
     it("audit de 5266f631 (D1) : après le refus des curseurs, les écritures suivantes du même « Enregistrer » sont refusées aussi", async () => {
         const { fc, rec } = setup();
-        rec.writes.push({ cli: "set p_roll = 46" });
+        // (audit de d3ccc4b3, D18 : un « set » du CLI ne se mélange plus aux onglets) écriture d'onglet d'avant
+        rec.writes.push({ code: MSPCodes.MSP_SET_RC_DEADBAND, payload: "0000000000" });
         fc.tuningSliders.slider_master_multiplier += 10;
         await expect(usePidTuningMsp().writePidTuningConfig()).rejects.toThrow(/refusée par la carte hors ligne/);
         // l'onglet s'arrête au refus ; un onglet qui continuerait (écriture suivante du même « Enregistrer ») est
         // refusé par la carte hors ligne
         const more = link.board.msp({ version: 2, code: MSPCodes.MSP2_SET_TEXT, payload: Uint8Array.from([3, 1, 65]) });
         expect(more.event?.refus).toMatch(/suit, dans le même « Enregistrer », une écriture refusée/);
-        expect(rec.writes).toEqual([{ cli: "set p_roll = 46" }]);
+        expect(rec.writes).toEqual([{ code: MSPCodes.MSP_SET_RC_DEADBAND, payload: "0000000000" }]);
         // et l'enregistrement (EEPROM) qui suivrait est refusé : rien n'est marqué enregistré
         const eeprom = link.board.msp({ version: 1, code: MSPCodes.MSP_EEPROM_WRITE, payload: new Uint8Array(0) });
         expect(eeprom.reply[2]).toBe(0x21);
