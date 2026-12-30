@@ -285,10 +285,8 @@ async function parcours(p, carte, dossier) {
         await ctx.route("**/offline/harvest.js*", async (route) => {
             const reponse = await route.fetch();
             const texte = await reponse.text();
+            // versions d'avant le correctif H2 seulement ; sans effet sur les autres
             const long = texte.replace("quietMs = 1200, minMs = 1500", "quietMs = 3000, minMs = 3500");
-            if (long === texte) {
-                console.error("attente de la récolte introuvable : parcours à mettre à jour");
-            }
             await route.fulfill({ response: reponse, body: long });
         });
         await ctx.addInitScript({ path: path.join(__dirname, "carte_reelle.js") });

@@ -154,18 +154,27 @@ export function tabHarvestProblem(label, { opened, quiet }) {
 
 // Attend que l'onglet soit affiché, puis qu'aucune réponse nouvelle n'arrive pendant un moment. Les demandes
 // répétées en continu (état, capteurs) ne comptent pas : seules les réponses jamais vues relancent l'attente.
-// Rend true si l'onglet s'est calmé, false au bout du temps (onglet encore en train de changer ou de répondre).
-async function settle({ quietMs = 1200, minMs = 1500, maxMs = 10000 } = {}) {
+// Rend true si l'onglet s'est calmé : rien de nouveau pendant `quietTicks` tours et chaque lecture demandée a sa réponse ;
+// false au bout du temps. TrueGlide (30/12/2026, H2) : des tours, pas du temps écoulé : une page figée (affichage d'un
+// gros onglet) ne compte que pour un tour (avant : l'onglet était cru calme, et la récolte s'arrêtait à tort).
+export async function settle({
+    quietTicks = 12,
+    minTicks = 15,
+    maxMs = 30000,
+    count = harvested,
+    busy = () => navigation().tabSwitchInProgress || unansweredReads(serial.recorder, MSPCodes).length > 0,
+    pause = () => wait(100),
+} = {}) {
     const start = Date.now();
-    let count = harvested();
-    let quietSince = Date.now();
-    while (Date.now() - start < maxMs) {
-        await wait(100);
-        const n = harvested();
-        if (navigation().tabSwitchInProgress || n !== count) {
-            count = n;
-            quietSince = Date.now();
-        } else if (Date.now() - start >= minMs && Date.now() - quietSince >= quietMs) {
+    let last = count();
+    let quiet = 0;
+    for (let tick = 1; Date.now() - start < maxMs; tick++) {
+        await pause();
+        const n = count();
+        if (busy() || n !== last) {
+            last = n;
+            quiet = 0;
+        } else if (++quiet >= quietTicks && tick >= minTicks) {
             return true;
         }
     }
@@ -219,16 +228,18 @@ export async function harvest() {
             Object.assign(offlineState, { step: i + 1, tab: tabs[i].i18n });
             switchTab(tabs[i].tab, { mode: tabs[i].mode });
             const quiet = await settle();
-            const problem = tabHarvestProblem(tabs[i].tab, { opened: navigation().activeTab === tabs[i].tab, quiet });
-            if (problem) {
-                throw new Error(`Récolte arrêtée, rien n'est gardé : ${problem}.`);
-            }
-            // chaque lecture de l'onglet a sa réponse (ou le refus de la carte), pas seulement un onglet calme
-            const unanswered = unansweredReads(serial.recorder, MSPCodes);
-            if (unanswered.length) {
+            const opened = navigation().activeTab === tabs[i].tab;
+            // chaque lecture de l'onglet a sa réponse (ou le refus de la carte), pas seulement un onglet calme ; nommées
+            // d'abord : c'est la raison la plus utile
+            const unanswered = opened ? unansweredReads(serial.recorder, MSPCodes) : [];
+            if (unanswered.length && !quiet) {
                 throw new Error(
                     `Récolte arrêtée, rien n'est gardé : onglet ${tabs[i].tab}, lecture(s) sans réponse de la carte : ${unanswered.join(", ")}.`,
                 );
+            }
+            const problem = tabHarvestProblem(tabs[i].tab, { opened, quiet });
+            if (problem) {
+                throw new Error(`Récolte arrêtée, rien n'est gardé : ${problem}.`);
             }
         }
         const missing = missingHarvestReads(serial.recorder.data, MSPCodes);

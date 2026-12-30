@@ -153,7 +153,7 @@ describe("récolte contrôlée", () => {
         const done = harvest();
         await vi.advanceTimersByTimeAsync(50);
         ask();
-        await vi.advanceTimersByTimeAsync(15000);
+        await vi.advanceTimersByTimeAsync(35000); // limite d'un onglet : 30 s (H2)
         expect(await done).toBeNull();
         expect(offlineState.error).toMatch(/sans réponse de la carte : MSP_GPS_CONFIG/);
         expect(addBoard).not.toHaveBeenCalled();

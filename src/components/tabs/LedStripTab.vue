@@ -1,5 +1,5 @@
 <template>
-    <BaseTab tab-name="led-strip" @mounted="onTabMounted">
+    <BaseTab tab-name="led_strip" @mounted="onTabMounted">
         <div class="content_wrapper" @keydown.esc="handleEscapeKey">
             <div class="tab_title" v-html="$t('tabLedStrip')"></div>
             <WikiButton docUrl="led_strip" />
@@ -1088,7 +1088,7 @@ watch(auxChannelValue, (newVal) => {
 </script>
 
 <style lang="less">
-.tab-led-strip {
+.tab-led_strip {
     .content_wrapper {
         position: relative;
         padding: 1rem;
