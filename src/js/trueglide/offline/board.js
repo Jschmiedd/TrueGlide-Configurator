@@ -127,6 +127,28 @@ export const LIVE_CODE_NAMES = [
 // Copie ou remise à zéro d'un profil : refusées hors ligne (le logiciel affiche l'erreur habituelle). Le changement de
 // profil (MSP_SELECT_SETTING) est accepté si la récolte a lu chaque profil (profile_harvest.js), refusé sinon.
 export const OFFLINE_REFUSED_NAMES = ["MSP_SELECT_SETTING", "MSP_COPY_PROFILE", "MSP_SET_RESET_CURR_PID"];
+// TrueGlide (contre-audit de b6528127, D6 et D12) : écritures « une entrée à la fois » (index dans la demande) que la
+// carte hors ligne ne sait pas reporter dans sa lecture, ou qui n'ont pas de lecture relisible à l'envoi : refusées dès
+// la préparation, avec l'onglet en cause (avant : affichage faux, puis tout l'envoi refusé avec un texte faux).
+const UNMODELED_WRITES = {
+    MSP_SET_OSD_CONFIG: "onglet OSD",
+    MSP_SET_LED_STRIP_CONFIG: "onglet LED",
+    MSP_SET_LED_STRIP_MODECOLOR: "onglet LED",
+    MSP2_SET_LED_STRIP_CONFIG_VALUES: "onglet LED",
+    MSP_SET_VTXTABLE_BAND: "table VTX",
+    MSP_SET_VTXTABLE_POWERLEVEL: "table VTX",
+    MSP_SET_SERVO_CONFIGURATION: "onglet Servos",
+    MSP_SET_SERVO_MIX_RULE: "onglet Servos",
+};
+const unmodeledReason = (label) =>
+    `${label} : pas pris en charge hors ligne (ce changement ne pourrait pas être relu sur la vraie carte). Faites-le carte branchée, ou par le CLI (set …).`;
+// TrueGlide (contre-audit de b6528127, D19) : actions refusées hors ligne qui ne sont pas des écritures de réglage :
+// la raison est dite (avant : refus sans message).
+const OFFLINE_ACTIONS = {
+    MSP_RESET_CONF: "remise aux réglages d'usine : impossible hors ligne (rien n'est fait).",
+    MSP2_BETAFLIGHT_BIND: "appairage du récepteur : impossible hors ligne (rien n'est fait).",
+    MSP_OSD_CHAR_WRITE: "envoi de la police OSD : impossible hors ligne (rien n'est envoyé).",
+};
 // TrueGlide (relecture de ed035187 puis de 1057299f) : MSP_SET_SIMPLIFIED_TUNING : le firmware recalcule alors les PID et
 // les filtres (applySimplifiedTuning), que la carte hors ligne ne connaît pas. L'onglet Réglages de PID l'envoie à
 // chaque « Enregistrer » : curseurs inchangés (octets des curseurs égaux à la lecture récoltée) = accepté, rien n'est
@@ -283,6 +305,14 @@ export class OfflineBoard {
                 },
             };
         }
+        const names = this.codes.names ?? {};
+        const action = Object.keys(OFFLINE_ACTIONS).find((n) => names[n] !== undefined && names[n] === m.code);
+        if (action) {
+            return {
+                reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                event: { refus: OFFLINE_ACTIONS[action] },
+            };
+        }
         const out = this.mspInner(m);
         if (m.code === eepromWrite) {
             this.refusedSinceSave = false;
@@ -437,6 +467,13 @@ export class OfflineBoard {
         if (this.codes.refused?.has(m.code)) {
             return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
         }
+        const unmodeled = Object.keys(UNMODELED_WRITES).find((n) => names[n] !== undefined && names[n] === m.code);
+        if (unmodeled) {
+            return {
+                reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
+                event: { refus: unmodeledReason(UNMODELED_WRITES[unmodeled]) },
+            };
+        }
         // écriture d'une fonction que la carte récoltée n'a pas (lecture refusée à la récolte) : refusée aussi
         if (writes.has(m.code) && !live.has(m.code) && this.readRefused(m.code)) {
             return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
@@ -474,13 +511,9 @@ export class OfflineBoard {
         if (k in this.rec.msp) {
             return { reply: encodeResponse(m.version, m.code, fromHex(this.rec.msp[k])) };
         }
-        // même demande avec d'autres paramètres : la réponse sans paramètre, sinon la dernière enregistrée
-        const prefix = `${m.code}:`;
-        const keys = Object.keys(this.rec.msp).filter((x) => x.startsWith(prefix));
-        if (keys.length) {
-            const best = keys.includes(prefix) ? prefix : keys[keys.length - 1];
-            return { reply: encodeResponse(m.version, m.code, fromHex(this.rec.msp[best])) };
-        }
+        // TrueGlide (contre-audit de b6528127, D5) : lecture pas récoltée avec ces paramètres (ou refusée à la
+        // récolte) : « non gérée ». Avant : la réponse d'un autre paramètre (nom du pilote = nom du drone, autre bande
+        // VTX…), montrée puis réécrite par un « Enregistrer ».
         return { reply: encodeResponse(m.version, m.code, new Uint8Array(0), true) };
     }
 

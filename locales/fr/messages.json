@@ -10092,7 +10092,7 @@
         "message": "Changements faits dans les onglets, champ par champ (avant, lu sur la vraie carte → après) :"
     },
     "tfOfflineSendNoReread": {
-        "message": "Rien n'a été envoyé : $1 touche aux moteurs, au failsafe, aux ports, au récepteur… et la vraie carte n'a pas pu le relire. Vérifier la liaison, puis envoyer à nouveau."
+        "message": "Rien n'a été envoyé : après l'envoi, la vraie carte ne pourrait pas être relue pour vérifier $1 (pas de relecture connue pour ce changement, ou lecture impossible). Faites ce changement carte branchée ; si c'est la liaison, vérifiez-la puis envoyez à nouveau."
     },
     "tfOfflineSendNoRereadProfile": {
         "message": "Rien n'a été envoyé : $1 appartient à un profil, et cet envoi change aussi le profil actif : il ne pourrait pas être relu. Envoyez ce profil à part : sélectionnez-le sur la vraie carte, récoltez, préparez, envoyez."

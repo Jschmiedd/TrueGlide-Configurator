@@ -10123,7 +10123,7 @@
         "message": "Changes made in tabs, field by field (before, read on the real board → after):"
     },
     "tfOfflineSendNoReread": {
-        "message": "Nothing was sent: $1 changes the motors, failsafe, ports, receiver… and the real board could not be read back for it. Check the connection and send again."
+        "message": "Nothing was sent: after sending, the real board could not be read back to check $1 (no known read-back for this change, or the read failed). Make this change with the board connected; if it is a connection problem, check it and send again."
     },
     "tfOfflineSendNoRereadProfile": {
         "message": "Nothing was sent: $1 belongs to a profile, and this send also changes the active profile, so it could not be read back. Send this profile on its own: select it on the real board, harvest, prepare, send."

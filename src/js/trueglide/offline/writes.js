@@ -132,9 +132,11 @@ function specialHandlers(C) {
             }
             return done;
         },
+        // TrueGlide (contre-audit de b6528127, D17) : 10 octets par plage depuis l'API 1.48 (demande de 11 octets),
+        // 6 avant (demande de 7 octets) : src/js/msp/MSPHelper.ts, MSP_ADJUSTMENT_RANGES
         [C.MSP_SET_ADJUSTMENT_RANGE]: (s, p) =>
             s.patch(C.MSP_ADJUSTMENT_RANGES, (g) => {
-                const at = p[0] * 10;
+                const at = p[0] * (p.length >= 11 ? 10 : 6);
                 overlay(g, [0, ...p.slice(2, 7)], at);
                 if (p.length >= 11) {
                     overlay(g, p.slice(7, 11), at + 6);
