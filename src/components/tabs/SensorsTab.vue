@@ -2050,12 +2050,19 @@ function onCalibrateAccel() {
     // serial commands; pause the attitude poll to avoid flooding the buffer.
     pauseInterval("sensors_attitude");
 
-    startAccCalibration(function () {
+    const sent = startAccCalibration(function () {
         if (!isMounted.value) {
             return;
         }
         gui_log(i18n.getMessage("initialSetupAccelCalibStarted"));
     });
+    // TrueGlide (contre-audit de b6528127, D8) : commande pas partie (carte hors ligne) : pas d'étalonnage, et jamais
+    // « étalonnage terminé » (la raison est déjà dite)
+    if (!sent) {
+        resumeInterval("sensors_attitude");
+        calibratingAccel.value = false;
+        return;
+    }
 
     addTimeout(
         "acc_calib_reset",

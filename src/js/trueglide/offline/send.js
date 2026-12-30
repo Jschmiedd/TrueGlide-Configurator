@@ -59,6 +59,19 @@ const say = (key, args) => i18n.getMessage(key, args) || key;
 // TrueGlide (22/11/2026) : résultat d'un envoi réussi, avec tout le résultat de la relecture (relecture en attente,
 // réglages contrôlés, réglages relus avec une autre valeur) ; sinon l'écran disait « non relue » au lieu de « relue à
 // la prochaine connexion », et un réglage relu avec une autre valeur n'était jamais signalé.
+// TrueGlide (contre-audit de b6528127, D9) : carte hors ligne gardée après l'envoi ; impossible (mémoire du navigateur
+// pleine, carte changée dans un autre onglet) : rend la raison, que l'écran dit (avant : exception, écran bloqué sur
+// « envoi »). Rien n'est alors changé dans le navigateur : les changements préparés y restent.
+function keepBoard(rec) {
+    try {
+        saveBoard(rec);
+        boardChanged();
+        return null;
+    } catch (e) {
+        return String(e?.message ?? e);
+    }
+}
+
 export function sentResult(count, saved, file) {
     return {
         ok: true,
@@ -138,9 +151,7 @@ export function settlePendingSend(uid, result) {
         rec.simulee.base = rec.simulee.baseApres ?? rec.simulee.base;
         rec.simulee.commandes = [];
     }
-    saveBoard(rec);
-    boardChanged();
-    return true;
+    return keepBoard(rec) === null;
 }
 
 // Rend { ok } ou { ok: false, reason, index, write, reply }.
@@ -205,8 +216,12 @@ export async function checkBeforeSend() {
         return { ok: false, reason: check.reason };
     }
     // ports que le firmware refuserait (il les remettrait tous par défaut, récepteur compris) : rien n'est envoyé.
-    // La carte simulée fait tourner le vrai firmware : elle les a déjà jugés elle-même.
-    const ports = rec.simulee?.commandes?.length ? null : recordingSerialProblem(rec, MSPCodes);
+    // TrueGlide (contre-audit de b6528127, D11) : carte simulée aussi (règle 5), sur ses commandes à envoyer (avant :
+    // pas de contrôle, « le firmware simulé les a jugés »)
+    const ports = recordingSerialProblem(
+        rec.simulee?.commandes?.length ? { ...rec, writes: rec.simulee.commandes.map((cli) => ({ cli })) } : rec,
+        MSPCodes,
+    );
     if (ports) {
         return { ok: false, reason: "ports", reply: ports };
     }
@@ -426,9 +441,8 @@ async function sendPreparedSteps({ onProgress, force = false, risksOk = false, b
                 lost: false,
                 file: backup.file,
             };
-            saveBoard(rec);
-            boardChanged();
-            return { ok: false, reason: "saveIncertain", reply, file: backup.file };
+            const storageError = keepBoard(rec);
+            return { ok: false, reason: "saveIncertain", reply, file: backup.file, storageError };
         }
         return { ok: false, reason: "save", reply, file: backup.file };
     }
@@ -447,10 +461,9 @@ async function sendPreparedSteps({ onProgress, force = false, risksOk = false, b
             lost: saved.lost,
             file: backup.file,
         };
-        saveBoard(rec);
-        boardChanged();
+        const storageError = keepBoard(rec);
         // kept : changements encore préparés, dit à l'écran (l'envoi a eu lieu, mais rien n'est confirmé)
-        return { ...sentResult(writes.length, saved, backup.file), kept: writes.length };
+        return { ...sentResult(writes.length, saved, backup.file), kept: writes.length, storageError };
     }
     rec.writes = [];
     rec.notReread = [];
@@ -470,7 +483,6 @@ async function sendPreparedSteps({ onProgress, force = false, risksOk = false, b
         lost: saved.lost,
         file: backup.file,
     };
-    saveBoard(rec);
-    boardChanged();
-    return sentResult(writes.length, saved, backup.file);
+    const storageError = keepBoard(rec);
+    return { ...sentResult(writes.length, saved, backup.file), storageError };
 }

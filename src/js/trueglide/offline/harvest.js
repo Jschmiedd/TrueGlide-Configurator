@@ -54,6 +54,30 @@ export function cliHarvestProblem(command, lines) {
     return null;
 }
 
+// TrueGlide (contre-audit de b6528127, D10) : lectures faites à la connexion (serial_backend.ts, onOpen) et pas
+// relues par les onglets : gardées au début de la récolte, tout le reste est oublié
+export const CONNECTION_READ_NAMES = [
+    "MSP_API_VERSION",
+    "MSP_FC_VARIANT",
+    "MSP_FC_VERSION",
+    "MSP_BUILD_INFO",
+    "MSP_BOARD_INFO",
+    "MSP_UID",
+    "MSP_NAME",
+    "MSP2_GET_TEXT",
+    "MSP_STATUS",
+    "MSP_STATUS_EX",
+    "MSP_FEATURE_CONFIG",
+    "MSP_BATTERY_CONFIG",
+    "MSP_BATTERY_STATE",
+    "MSP_ANALOG",
+    "MSP_BLACKBOX_CONFIG",
+    "MSP_DATAFLASH_SUMMARY",
+    "MSP_SDCARD_SUMMARY",
+    "MSP_BOXNAMES",
+    "MSP_RAW_GPS",
+];
+
 // TrueGlide (29/12/2026, défaut 9) : lectures de configuration indispensables à la carte hors ligne et à l'envoi (en
 // plus du « calme » de chaque onglet) : chacune doit avoir répondu (ou être refusée par la carte : fonction absente).
 export const REQUIRED_READS = [
@@ -181,8 +205,13 @@ export async function harvest() {
                 `Firmware plus récent que ce logiciel (API ${fcConfig()?.apiVersion}) : pas de carte hors ligne. Mettez à jour TrueGlide Configurator.`,
             );
         }
-        // demandes vues pendant cette récolte seulement (une demande perdue avant ne l'arrête pas)
-        serial.recorder.requested?.clear();
+        // demandes et réponses de cette récolte seulement (une demande perdue avant ne l'arrête pas, une vieille réponse
+        // n'est pas gardée) ; les lectures de la connexion restent (contre-audit de b6528127, D10)
+        if (serial.recorder.startHarvest) {
+            serial.recorder.startHarvest(CONNECTION_READ_NAMES.map((n) => MSPCodes[n]).filter((c) => c !== undefined));
+        } else {
+            serial.recorder.requested?.clear();
+        }
         const tabs = harvestTabs(sidebarItems, navigation().allowedTabs);
         offlineState.total = tabs.length + 1;
         const startTab = navigation().activeTab;

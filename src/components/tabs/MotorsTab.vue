@@ -594,6 +594,8 @@ import { runTabLoad } from "@/composables/useTabLoad";
 import { API_VERSION_1_47, API_VERSION_1_49 } from "@/js/data_storage";
 import { inputRange } from "@/js/trueglide/fc_bounds";
 import { i18n } from "@/js/localization";
+import { useConnectionStore } from "@/stores/connection";
+import { OFFLINE_PATH } from "@/js/protocols/OfflineBoardSerial.js";
 import { benchRange, motorStopValue, readBoardStop } from "@/js/trueglide/motor_bench.js";
 import { bit_check } from "@/js/bit";
 // TrueGlide: the motor stop value is read back on the board (MSP_MOTOR, MSP_STATUS) before any motor command
@@ -1617,6 +1619,11 @@ const isMotorReorderingAvailable = computed(() => {
 // TrueGlide (2e relecture, point 3) : les dialogues font tourner les moteurs eux-mêmes ; ils ne s'ouvrent qu'avec l'arrêt
 // relu sur la carte (pas pendant la relecture de l'ouverture de l'onglet, jamais armé)
 const motorDialogAllowed = () => {
+    // TrueGlide (contre-audit de b6528127, D8) : hors ligne, rien ne tourne : l'ordre ou le sens cliqué serait au hasard
+    if (useConnectionStore().connectedTo === OFFLINE_PATH) {
+        showWarningDialog(i18n.getMessage("tfOfflineMotorsDialogRefused"));
+        return false;
+    }
     if (boardStopReading.value || zeroThrottleValue.value === null || isArmed.value) {
         showWarningDialog(i18n.getMessage(isArmed.value ? "tfMotorsArmedRefused" : "tfMotorsBoardStopUnknown"));
         return false;

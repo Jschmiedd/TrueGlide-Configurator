@@ -83,10 +83,12 @@ export function useSensorsData(isApi146: ApiGate, isApi147: ApiGate) {
         await MSP.promise(MSPCodes.MSP_RAW_GPS);
     };
 
-    /** Start the FC's accelerometer calibration; `onSent` runs once the FC acknowledges it. */
-    const startAccCalibration = (onSent: MspCallback) => {
-        MSP.send_message(MSPCodes.MSP_ACC_CALIBRATION, false, false, onSent);
-    };
+    /**
+     * Start the FC's accelerometer calibration; `onSent` runs once the FC acknowledges it. Returns false when the
+     * command did not leave (TrueGlide, D8: offline board, or write guard).
+     */
+    const startAccCalibration = (onSent: MspCallback): boolean =>
+        MSP.send_message(MSPCodes.MSP_ACC_CALIBRATION, false, false, onSent) !== false;
 
     /** Re-fetch board info, which carries configurationProblems. */
     const loadBoardInfo = (onReply: MspCallback) => {

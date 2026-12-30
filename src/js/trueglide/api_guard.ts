@@ -185,6 +185,30 @@ export type WriteGuard = (code: number, data?: ArrayLike<number> | false) => str
 
 // Fonction de garde pour MSP : (code, contenu) => nom de l'écriture refusée, sinon null. Construite à partir des seuls
 // noms d'écriture (un nom hors code au même numéro qu'un code ne peut pas masquer une écriture).
+// TrueGlide (contre-audit de b6528127, D8) : carte hors ligne : actions qui n'agissent que sur une vraie carte
+// (étalonnages, effacement de la mémoire de vol, commandes DShot aux ESC, remise d'usine, police OSD, appairage). Elles
+// ne partent pas : l'écran dit « non exécuté hors ligne » au lieu de « réussi ».
+export const OFFLINE_ACTION_NAMES = [
+    "MSP_ACC_CALIBRATION",
+    "MSP_MAG_CALIBRATION",
+    "MSP_DATAFLASH_ERASE",
+    "MSP2_SEND_DSHOT_COMMAND",
+    "MSP_RESET_CONF",
+    "MSP_OSD_CHAR_WRITE",
+    "MSP2_BETAFLIGHT_BIND",
+];
+
+export function makeOfflineActionGuard(MSPCodes: object): WriteGuard {
+    const blocked = new Map<number, string>();
+    for (const name of OFFLINE_ACTION_NAMES) {
+        const code = (MSPCodes as Record<string, number>)[name];
+        if (code !== undefined) {
+            blocked.set(code, name);
+        }
+    }
+    return (code) => blocked.get(code) ?? null;
+}
+
 export function makeWriteGuard(MSPCodes: object): WriteGuard {
     const blocked = new Map<number, string>();
     const byPayload = new Map<number, string>();

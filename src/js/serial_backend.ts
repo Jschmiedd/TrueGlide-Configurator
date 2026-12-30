@@ -65,7 +65,7 @@ import { isMspCancelled } from "./msp/mspErrors";
 import { TABS, tabSwitchCleanup } from "./tab_adapters";
 import { addTimeout, killAllIntervals, killAllTimeouts, removeTimeout } from "./timers";
 import { showCliPanel } from "./cli_panel";
-import { apiTooNew, makeWriteGuard } from "./trueglide/api_guard";
+import { apiTooNew, makeOfflineActionGuard, makeWriteGuard } from "./trueglide/api_guard";
 import { tellUser } from "./trueglide/ask";
 import {
     DEFAULT_ALLOWED_FC_TABS_WHEN_CONNECTED,
@@ -1032,6 +1032,10 @@ function onOpen(openInfo: unknown) {
                 MSP.writeGuard = makeWriteGuard(MSPCodes);
                 MSP.onWriteRefused = warnApiTooNew;
                 warnApiTooNew();
+            } else if (connectionStore.connectedTo === OFFLINE_PATH) {
+                // TrueGlide (contre-audit de b6528127, D8) : actions sans effet hors ligne : refusées, raison dite
+                MSP.writeGuard = makeOfflineActionGuard(MSPCodes);
+                MSP.onWriteRefused = (name) => gui_log(i18n.getMessage("tfOfflineActionRefused", [name]));
             } else {
                 MSP.writeGuard = null;
                 MSP.onWriteRefused = null;

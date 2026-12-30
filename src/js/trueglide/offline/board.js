@@ -47,6 +47,12 @@ export function emptyRecording() {
     return { format: FORMAT, version: VERSION, date: "", carte: {}, msp: {}, unsupported: {}, cli: {}, writes: [] };
 }
 
+// TrueGlide (contre-audit de b6528127, D10) : demandes gardées au plus (une récolte en fait quelques centaines) ;
+// lecture de la mémoire de vol (MSP_DATAFLASH_READ, 71) jamais gardée : un téléchargement remplirait la mémoire du
+// navigateur, et la carte hors ligne n'en a pas besoin.
+export const MAX_REQUESTED = 5000;
+const NOT_RECORDED = new Set([71]);
+
 // Enregistreur : branché sur le port pendant que la carte est connectée.
 export class Recorder {
     constructor() {
@@ -62,11 +68,39 @@ export class Recorder {
         this.data = emptyRecording();
     }
 
+    /**
+     * TrueGlide (contre-audit de b6528127, D10) : début d'une récolte : tout ce qui a été vu avant est oublié (vieux
+     * « get X », réponses d'avant un changement), sauf les lectures de la connexion (keepCodes : version, identité,
+     * état), que les onglets ne relisent pas.
+     */
+    startHarvest(keepCodes = []) {
+        const keep = new Set(keepCodes);
+        const old = this.data;
+        this.data = emptyRecording();
+        for (const [k, v] of Object.entries(old.msp)) {
+            if (keep.has(Number(k.split(":")[0]))) {
+                this.data.msp[k] = v;
+            }
+        }
+        for (const k of Object.keys(old.unsupported)) {
+            if (keep.has(Number(k.split(":")[0]))) {
+                this.data.unsupported[k] = true;
+            }
+        }
+        this.requested.clear();
+    }
+
     sent(octets) {
         for (const m of this.requests.feed(octets)) {
             if (m.type === "msp") {
                 this.lastRequest.set(m.code, hex(m.payload));
+                if (NOT_RECORDED.has(m.code)) {
+                    continue;
+                }
                 this.requested.add(key(m.code, m.payload));
+                if (this.requested.size > MAX_REQUESTED) {
+                    this.requested.delete(this.requested.values().next().value);
+                }
             } else {
                 this.cliQueue.push(m.command);
             }
@@ -83,6 +117,9 @@ export class Recorder {
                 continue;
             }
             this.answered.add(m.code);
+            if (NOT_RECORDED.has(m.code)) {
+                continue;
+            }
             const k = key(m.code, this.lastRequest.get(m.code) ?? "");
             if (m.error) {
                 this.data.unsupported[k] = true;
@@ -139,9 +176,16 @@ const UNMODELED_WRITES = {
     MSP_SET_VTXTABLE_POWERLEVEL: "table VTX",
     MSP_SET_SERVO_CONFIGURATION: "onglet Servos",
     MSP_SET_SERVO_MIX_RULE: "onglet Servos",
+    MSP2_SET_MOTOR_OUTPUT_REORDERING: "ordre des moteurs",
 };
+// TrueGlide (contre-audit de b6528127, D8) : l'ordre des moteurs se trouve en faisant tourner chaque moteur : jamais
+// préparé hors ligne (l'ordre cliqué serait au hasard), ni par l'assistant ni par le CLI
+const MOTOR_ORDER_REASON =
+    "ordre des moteurs : jamais préparé hors ligne (les moteurs ne tournent pas, l'ordre serait au hasard). Faites-le carte branchée.";
 const unmodeledReason = (label) =>
-    `${label} : pas pris en charge hors ligne (ce changement ne pourrait pas être relu sur la vraie carte). Faites-le carte branchée, ou par le CLI (set …).`;
+    label === "ordre des moteurs"
+        ? MOTOR_ORDER_REASON
+        : `${label} : pas pris en charge hors ligne (ce changement ne pourrait pas être relu sur la vraie carte). Faites-le carte branchée, ou par le CLI (set …).`;
 // TrueGlide (contre-audit de b6528127, D19) : actions refusées hors ligne qui ne sont pas des écritures de réglage :
 // la raison est dite (avant : refus sans message).
 const OFFLINE_ACTIONS = {
@@ -637,6 +681,9 @@ export class OfflineBoard {
         // seulement des réglages : jamais une commande qui agit tout de suite sur la carte (moteurs, passerelle…)
         if (!isSettingCommand(c)) {
             return [`# ${c} : refusée hors ligne (seuls les réglages sont gardés pour l'envoi)`];
+        }
+        if (/^set\s+motor_output_reordering\s*=/i.test(c)) {
+            return [`# ${c} : refusée hors ligne : ${MOTOR_ORDER_REASON}`];
         }
         if (!hasSendCheck(c)) {
             return [

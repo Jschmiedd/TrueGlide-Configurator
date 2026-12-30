@@ -6,7 +6,7 @@
 //  - récolte : sinon, il répond avec ce que la carte a répondu pendant la récolte (src/js/trueglide/offline/board.js).
 
 import { OfflineBoard, writeCodes } from "../trueglide/offline/board.js";
-import { FrameReader, encodeResponse } from "../trueglide/offline/frames.js";
+import { FrameReader, encodeCli, encodeResponse } from "../trueglide/offline/frames.js";
 import {
     CarteSimulee,
     cartesSimulees,
@@ -35,6 +35,11 @@ export const OFFLINE_PATH = "offline";
 // des valeurs mesurées sur une carte simulée immobile) ; les moteurs et le passage vers les ESC ne font rien.
 const REFUSEES = new Set([MSPCodes.MSP_ACC_CALIBRATION, MSPCodes.MSP_MAG_CALIBRATION]);
 const SANS_EFFET = new Set([MSPCodes.MSP_SET_MOTOR, MSPCodes.MSP_SET_PASSTHROUGH, MSPCodes.MSP2_SEND_DSHOT_COMMAND]);
+// TrueGlide (contre-audit de b6528127, D11) : commandes du CLI jamais passées au firmware simulé : remise d'usine
+// (« defaults » puis « save » préparerait une remise à zéro complète), moteurs, bootloader, effacement de la mémoire de
+// vol. « save » reste permis : il enregistre la mémoire de la carte simulée, d'où sont tirées les commandes à envoyer
+// (un « set » tapé n'est préparé qu'après « save », comme sur une vraie carte).
+const CLI_REFUSEES = /^(defaults|motor|bl|dfu|flash_erase|msc)\b/i;
 
 class OfflineBoardSerial extends EventTarget {
     constructor() {
@@ -150,6 +155,9 @@ class OfflineBoardSerial extends EventTarget {
     // la carte simulée a enregistré et redémarre : sa mémoire est gardée, le port se ferme (comme une vraie carte),
     // puis les commandes à envoyer sont recalculées
     async redemarrage(eeprom, simulation, uid) {
+        // la mémoire arrive avec le redémarrage : la relecture en attente n'a plus d'objet
+        clearTimeout(this.relectureEnAttente?.timer);
+        this.relectureEnAttente = null;
         this.carte?.arreter();
         this.carte = null;
         setTimeout(() => this.disconnect(), 50);
@@ -158,17 +166,22 @@ class OfflineBoardSerial extends EventTarget {
 
     // enregistrement sans redémarrage (bouton « Sauvegarder » d'un onglet : MSP_EEPROM_WRITE) : la carte reste
     // connectée ; sa mémoire est relue un peu après, quand le firmware a fini d'écrire
+    // TrueGlide (contre-audit de b6528127, D11) : déconnexion avant cette relecture : elle est faite d'abord (avant :
+    // l'enregistrement de l'onglet était perdu)
     enregistrementSansRedemarrage() {
         const carte = this.carte;
-        setTimeout(async () => {
-            if (this.carte !== carte || !carte) {
+        const lire = async () => {
+            if (this.relectureEnAttente !== lire) {
                 return;
             }
+            this.relectureEnAttente = null;
             const eeprom = await carte.lireMemoire();
-            if (eeprom && this.carte === carte) {
+            if (eeprom) {
                 await this.memoireEnregistree(eeprom, this.simulation, this.uid);
             }
-        }, 1000);
+        };
+        this.relectureEnAttente = lire;
+        lire.timer = setTimeout(lire, 1000);
     }
 
     // mémoire des réglages de la carte simulée gardée, et commandes à envoyer recalculées
@@ -201,6 +214,13 @@ class OfflineBoardSerial extends EventTarget {
     async disconnect() {
         if (!this.connectionId) {
             return false;
+        }
+        const enAttente = this.relectureEnAttente;
+        if (enAttente) {
+            clearTimeout(enAttente.timer);
+            // le firmware simulé finit d'écrire sa mémoire (comme l'attente d'une seconde ci-dessus)
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            await enAttente().catch((e) => console.warn(`${this.logHead} mémoire non relue :`, e));
         }
         this.connected = false;
         this.connectionId = false;
@@ -257,6 +277,20 @@ class OfflineBoardSerial extends EventTarget {
         const messages = this.reader.feed(octets);
         if (messages.some((m) => m.type === "msp" && m.code === MSPCodes.MSP_EEPROM_WRITE)) {
             this.enregistrementSansRedemarrage();
+        }
+        const cliRefusees = messages.filter((m) => m.type === "cli" && CLI_REFUSEES.test(String(m.command).trim()));
+        if (cliRefusees.length) {
+            setTimeout(() => {
+                for (const m of cliRefusees) {
+                    const c = String(m.command).trim();
+                    const reply = encodeCli([
+                        `# ${c} : refusée sur la carte simulée (sans effet hors ligne, jamais envoyée)`,
+                    ]);
+                    this.bytesReceived += reply.byteLength;
+                    this.dispatchEvent(new CustomEvent("receive", { detail: reply }));
+                }
+            }, 2);
+            return { bytesSent: octets.byteLength };
         }
         const gardees = messages.filter((m) => m.type === "msp" && (REFUSEES.has(m.code) || SANS_EFFET.has(m.code)));
         if (!gardees.length) {

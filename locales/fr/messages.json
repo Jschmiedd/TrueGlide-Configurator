@@ -10175,6 +10175,15 @@
     "tfInterruptedSendReboot": {
         "message": "Un envoi hors ligne a été coupé avant sa fin : la carte redémarre maintenant (rien n'est enregistré), puis elle est relue."
     },
+    "tfOfflineSendStorageError": {
+        "message": "Attention : la carte hors ligne n'a pas pu être mise à jour dans ce navigateur ($1). Ses changements préparés y sont encore : ne les renvoyez pas. Refaites une récolte de cette carte."
+    },
+    "tfOfflineActionRefused": {
+        "message": "Carte hors ligne : $1 non exécuté (cela n'agit que sur une vraie carte). Rien n'a été changé."
+    },
+    "tfOfflineMotorsDialogRefused": {
+        "message": "Carte hors ligne : les moteurs ne tournent pas, cet outil n'est donc pas disponible (l'ordre ou le sens cliqué serait au hasard). Utilisez-le carte branchée."
+    },
     "tfOfflineSendBadValue": {
         "message": "Envoi refusé : « $1 » a une valeur que la carte n'accepte pas (hors de sa plage ou de sa liste), ou il lui manque « = ». Rien n'a été envoyé. Corriger la valeur hors ligne, puis envoyer à nouveau."
     },

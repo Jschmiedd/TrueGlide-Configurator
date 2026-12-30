@@ -10206,6 +10206,15 @@
     "tfInterruptedSendReboot": {
         "message": "An offline send was cut off before its end: the board restarts now (nothing saved), then it is read again."
     },
+    "tfOfflineSendStorageError": {
+        "message": "Warning: the offline board could not be updated in this browser ($1). Its prepared changes are still there: do not send them again. Harvest this board again."
+    },
+    "tfOfflineActionRefused": {
+        "message": "Offline board: $1 not done (it only acts on a real board). Nothing was changed."
+    },
+    "tfOfflineMotorsDialogRefused": {
+        "message": "Offline board: motors do not spin, so this tool is not available (the order or direction clicked would be random). Use it with the real board connected."
+    },
     "tfOfflineSendBadValue": {
         "message": "Send refused: « $1 » has a value the board does not accept (outside its range or list), or it lacks « = ». Nothing was sent. Fix the value offline, then send again."
     },

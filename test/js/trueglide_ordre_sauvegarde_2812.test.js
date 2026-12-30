@@ -23,7 +23,7 @@ describe("sauvegarde avant la première question", () => {
         ["src/components/tabs/TrueGlideTuneTab.vue", "appliquer"],
         ["src/components/tabs/TrueGlideTab.vue", "save"],
         ["src/components/tabs/TrueGlideTab.vue", "applyCameraPower"],
-        ["src/components/trueglide/TrueGlideOfflineBox.vue", "sendNow"],
+        ["src/components/trueglide/TrueGlideOfflineBox.vue", "sendSteps"],
     ])("%s (%s)", (file, fn) => {
         const b = body(source(file), fn);
         const backup = b.indexOf("backupBeforeWrite(");
@@ -32,7 +32,7 @@ describe("sauvegarde avant la première question", () => {
         expect(question).toBeGreaterThan(backup);
     });
     it("boîte hors ligne : les contrôles avant la sauvegarde", () => {
-        const b = body(source("src/components/trueglide/TrueGlideOfflineBox.vue"), "sendNow");
+        const b = body(source("src/components/trueglide/TrueGlideOfflineBox.vue"), "sendSteps");
         expect(b.indexOf("checkBeforeSend(")).toBeGreaterThan(-1);
         expect(b.indexOf("checkBeforeSend(")).toBeLessThan(b.indexOf("backupBeforeWrite("));
     });

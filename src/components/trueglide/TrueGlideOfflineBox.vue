@@ -248,7 +248,17 @@ function sendQuestion(tabLines = []) {
     return text;
 }
 
+// TrueGlide (contre-audit de b6528127, D9) : une erreur imprévue (mémoire du navigateur pleine…) est dite, et l'écran
+// ne reste pas bloqué sur « envoi »
 async function sendNow() {
+    try {
+        await sendSteps();
+    } catch (e) {
+        showResult({ ok: false, reason: "erreur", reply: String(e?.message ?? e) });
+    }
+}
+
+async function sendSteps() {
     state.sending = true;
     state.sent = "";
     state.sentReread = false;
@@ -418,6 +428,11 @@ function showResult(r) {
         state.sent = msg("tfOfflineSendRefused", [r.write?.cli ?? r.write?.code, r.reply]);
     } else {
         state.sent = `${msg("tfOfflineSendFailed")} ${r.reply ?? r.reason}`;
+    }
+    // TrueGlide (contre-audit de b6528127, D9) : carte hors ligne pas mise à jour dans ce navigateur
+    if (r.storageError) {
+        state.sentOk = false;
+        state.sent += ` ${msg("tfOfflineSendStorageError", [r.storageError])}`;
     }
     state.version++;
 }

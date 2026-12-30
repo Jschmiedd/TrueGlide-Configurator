@@ -511,7 +511,7 @@ const MSP = {
     ): boolean {
         const refused = this.writeGuard?.(code, data);
         if (refused) {
-            console.warn(`MSP: ${refused} refusé (API de la carte plus récente que ce logiciel, lecture seule)`);
+            console.warn(`MSP: ${refused} refusé (garde d'écriture : API trop récente, ou carte hors ligne)`);
             this.onWriteRefused?.(refused);
             if (errorAware && callback_msp) {
                 callback_msp(null, new MspCancelledError(`${refused}: lecture seule`, code, "api"));

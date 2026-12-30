@@ -15,7 +15,7 @@ const data = vi.hoisted(() => ({
     loadSensorsConfig: vi.fn(),
     sendSensorsConfig: vi.fn(),
     loadGpsData: vi.fn(),
-    startAccCalibration: vi.fn(),
+    startAccCalibration: vi.fn(() => true),
     loadBoardInfo: vi.fn(),
     requestAttitude: vi.fn(),
     requestAltitude: vi.fn(),

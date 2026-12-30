@@ -245,11 +245,16 @@ export function useDataflashErase({ onComplete, onError, onFinish }: DataflashEr
                 () => expireDeadline(sequence),
                 getDataflashEraseTimeoutMs(fcStore.dataflash?.totalSize ?? 0),
             );
-            MSP.send_message(MSPCodes.MSP_DATAFLASH_ERASE, false, false, () => {
+            const sent = MSP.send_message(MSPCodes.MSP_DATAFLASH_ERASE, false, false, () => {
                 if (isCurrentOperation(sequence)) {
                     void pollForCompletion(sequence);
                 }
             });
+            // TrueGlide (contre-audit de b6528127, D8) : commande pas partie (carte hors ligne) : erreur, jamais
+            // « effacé »
+            if (sent === false) {
+                finish(sequence, "error", new Error("MSP_DATAFLASH_ERASE not sent"));
+            }
         } catch (error: unknown) {
             finish(sequence, "error", error);
         }
