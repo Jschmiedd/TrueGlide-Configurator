@@ -17,6 +17,8 @@ import {
 import { getConnectionState, State } from "../connection_state";
 import { isUsableDiff } from "./studio_tab.js";
 import { useFlightControllerStore } from "../../stores/fc";
+import { useConnectionStore } from "../../stores/connection";
+import { OFFLINE_PATH } from "../protocols/OfflineBoardSerial.js";
 import { boardIdentity } from "./offline/identity.js";
 
 // Lignes de réglage d'un « diff all », comparables d'une lecture à l'autre (sans commentaires ni lignes d'identité).
@@ -552,7 +554,17 @@ export async function saveAndVerify(
 ) {
     // carte enregistrée : la relecture se fera à sa prochaine connexion si le logiciel ne la reconnecte pas tout seul
     const uid = boardIdentity(useFlightControllerStore().config ?? {}).uid;
+    // lu avant « save » : la liaison peut se couper
+    const offline = useConnectionStore().connectedTo === OFFLINE_PATH;
     const saved = await saveAndReconnect();
+    // TrueGlide (30/12/2026) : carte hors ligne : rien n'a été envoyé à la vraie carte. Pas de relecture, et surtout pas de
+    // relecture en attente : elle porterait le numéro de la VRAIE carte, comparée à sa connexion à des réglages jamais
+    // envoyés, avec la remise d'une « sauvegarde » de la carte hors ligne
+    if (offline) {
+        return saved.ok
+            ? { ok: true, verified: false, lost: false, offline: true }
+            : { ok: false, reason: "save", uncertain: false, error: saved.error };
+    }
     // TrueGlide (audit du 29/12, défaut 11) : « save » refusé par la carte (mot d'erreur) : rien n'est enregistré.
     // Pas de réponse à temps, ou liaison qui ne se coupe pas : la carte a PEUT-ÊTRE enregistré : incertain, relecture
     // gardée en attente pour la prochaine connexion
@@ -718,6 +730,9 @@ export function riskyQuestion(risky, msg) {
 
 // Message du résultat après l'enregistrement (msg : (clé, [args]) -> texte).
 export function verificationMessage(saved, file, msg) {
+    if (saved.offline) {
+        return msg("tfOfflinePreparedOnly");
+    }
     if (saved.lost) {
         return msg("tfOfflineSentLost", [file]);
     }

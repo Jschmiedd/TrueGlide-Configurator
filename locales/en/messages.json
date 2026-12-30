@@ -10218,6 +10218,9 @@
     "tfOfflineRereadLost": {
         "message": "The last offline send could not be checked, and no check is planned any more. The board may already have these settings. Your prepared changes are kept: check them, then send again; each setting is then read back."
     },
+    "tfOfflinePreparedOnly": {
+        "message": "Prepared on the offline board: nothing was sent to the real board. To send: connect the real board, Dashboard, « Set up offline »."
+    },
     "tfOfflineActionRefused": {
         "message": "Offline board: $1 not done (it only acts on a real board). Nothing was changed."
     },

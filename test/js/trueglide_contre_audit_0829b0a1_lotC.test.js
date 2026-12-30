@@ -133,6 +133,7 @@ describe("E6 : attente d'une relecture qui n'est plus prévue", () => {
 
 describe("E10 : carte simulée après un envoi depuis la carte récoltée", () => {
     async function openAfter(rec) {
+        vi.resetModules(); // le transport a pu être chargé avant ces remplacements
         const logs = [];
         const demarrer = vi.fn(async () => {});
         vi.doMock("../../src/js/gui_log", () => ({ gui_log: (t) => logs.push(t) }));
