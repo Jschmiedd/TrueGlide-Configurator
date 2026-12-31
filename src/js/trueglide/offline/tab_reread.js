@@ -166,7 +166,8 @@ export function describeTabChanges(plan, names, decode, max = 30) {
         if (a && b) {
             const la = leaves(a);
             const lb = leaves(b);
-            for (const path of Object.keys(lb)) {
+            // pidsActive : copie de pids faite par le décodeur, le même réglage serait dit deux fois
+            for (const path of Object.keys(lb).filter((x) => !x.startsWith("pidsActive."))) {
                 if (la[path] !== lb[path]) {
                     lines.push(`${label} : ${path} ${la[path] ?? "?"} → ${lb[path]}`);
                 }

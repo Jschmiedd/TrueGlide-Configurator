@@ -36,10 +36,17 @@ import { forbiddenWrite } from "./safety.js";
 import { finalProfiles, harvestedProfiles, unknownSettingWrite } from "./profiles.js";
 import { applyWrite } from "./writes.js";
 import { invalidSetValue, writeCodes } from "./board.js";
-import { cleCommande, cleMsp, nomAffiche } from "./lignes.js";
+import { cleMsp } from "./lignes.js";
 import { mettreDeCote } from "./retirer.js";
 import { nouveauDepart } from "./accord.js";
-import { ajouterACorriger, fonctionsCoupees, ligneACorriger, lignesLisibles } from "./a_corriger.js";
+import {
+    ajouterACorriger,
+    champLu,
+    commandeACorriger,
+    fonctionsCoupees,
+    ligneACorriger,
+    lignesLisibles,
+} from "./a_corriger.js";
 import {
     escCoherenceProblems,
     escLegacyPendingCount,
@@ -262,24 +269,39 @@ function simulatedSent(simulee) {
 // Écriture refusée par la vraie carte : elle passe dans « À corriger » et ne repart pas toute seule ; le reste demeure
 // préparé, et le pilote choisit à l'envoi suivant.
 // { aside, storageError } ; aside false : un « profile N » refusé reste (ses réglages iraient dans un autre profil).
-function setAside(rec, n, w, raison) {
-    const mise = mettreDeCote(rec, writeCodes(MSPCodes), n);
+async function setAside(rec, n, w, refus) {
+    const { decodeIsolated } = await import("../../msp/MSPHelper");
+    const mise = mettreDeCote(rec, writeCodes(MSPCodes), n, decodeIsolated);
     if (!mise) {
         return { aside: false, storageError: null };
     }
-    const { contexte, profils } = mise;
-    const set = w.cli?.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
-    const page = w.cli === undefined ? cleMsp(w.code, fromHex(w.payload ?? ""), MSPCodes, profils) : null;
-    const nom = Object.keys(MSPCodes).find((k) => MSPCodes[k] === Number(w.code)) ?? `MSP ${w.code}`;
-    ajouterACorriger(rec, [
-        ligneACorriger({
-            cle: page?.cle ?? cleCommande(w.cli, contexte),
-            reglage: page ? `${nom}${page.precision}` : nomAffiche(w.cli, contexte),
-            valeur: set?.[2] ?? "",
-            raison: `refusé par la vraie carte (${raison})`,
-        }),
-    ]);
+    const raison = `refusé par la vraie carte (${refus})`;
+    ajouterACorriger(
+        rec,
+        w.cli === undefined ? pageACorriger(w, mise, raison) : [commandeACorriger(w.cli, mise.contexte, { raison })],
+    );
     return { aside: true, storageError: keepBoard(rec) };
+}
+
+// Page d'un onglet refusée : une ligne par réglage perdu, en clair ; la page elle-même seulement si rien n'en est connu
+function pageACorriger(w, { profils, perdus = [], champs = [] }, raison) {
+    const { cle, precision } = cleMsp(w.code, fromHex(w.payload ?? ""), MSPCodes, profils);
+    const lignes = [
+        ...perdus.map((p) => commandeACorriger(p.commande, p.contexte, { raison })),
+        ...champs.map(({ contexte, texte }) => {
+            const { champ, reglage, valeur } = champLu(texte);
+            const profil = contexte ? ` (${contexte})` : "";
+            return ligneACorriger({
+                cle: `${cle}:${champ}${profil}`,
+                page: cle,
+                reglage: `${reglage}${profil}`,
+                valeur,
+                raison,
+            });
+        }),
+    ];
+    const nom = Object.keys(MSPCodes).find((k) => MSPCodes[k] === Number(w.code)) ?? `MSP ${w.code}`;
+    return lignes.length ? lignes : [ligneACorriger({ cle, reglage: `${nom}${precision}`, raison })];
 }
 
 // Fonction que le firmware a coupée en enregistrant (GPS sans port série) : la carte l'a acceptée avant « save », la
@@ -520,7 +542,9 @@ async function sendPreparedSteps({
     const stop = async (i, w, reply, unread = false) => {
         const { reinitializeConnection } = await import("../../serial_backend");
         reinitializeConnection();
-        const { aside, storageError } = unread ? { aside: false, storageError: null } : setAside(rec, i, w, reply);
+        const { aside, storageError } = unread
+            ? { aside: false, storageError: null }
+            : await setAside(rec, i, w, reply);
         return {
             ok: false,
             reason: "refus",

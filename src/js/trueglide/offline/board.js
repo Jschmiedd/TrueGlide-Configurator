@@ -18,19 +18,21 @@ import {
     avantChangement,
     controlerTable,
     ecrireCurseurs,
+    lignesDe,
     lireCli,
     rejouerApresOnglets,
     repondreCurseurs,
     retourRecolte,
     vueDe,
     contexteDe,
+    curseursDemandes,
 } from "./accord.js";
 import { cleCommande, cleMsp, nomAffiche } from "./lignes.js";
 import { currentProfiles, harvestedProfiles, knownSettings, profileSwitch, setName } from "./profiles.js";
 import { applyToViewedProfile, profileResponse, selectProfile, shareCommonBytes } from "./profile_harvest.js";
 import { plageMesuree, suiteFausse } from "./table.js";
 import { readKeysOf } from "./tab_reread.js";
-import { ajouterACorriger, ligneACorriger, lignesLisibles, retirerACorriger } from "./a_corriger.js";
+import { ajouterACorriger, commandeACorriger, ligneACorriger, lignesLisibles, retirerACorriger } from "./a_corriger.js";
 
 export const FORMAT = "trueglide-carte";
 export const VERSION = 1;
@@ -311,6 +313,23 @@ const TRACKED = [
 ];
 const ERROR_REPLY = 0x21; // « ! »
 
+const valeurs = (rec) => ({ lignes: { ...rec.lignes }, familles: { ...rec.familles } });
+// clés de « À corriger » des réglages dont la valeur a changé depuis valeurs()
+function clesChangees(rec, avant) {
+    const [lignes, familles] = [rec.lignes ?? {}, rec.familles ?? {}];
+    const cles = Object.keys({ ...avant.lignes, ...lignes })
+        .filter((k) => avant.lignes[k] !== lignes[k])
+        .map((k) => {
+            const [contexte, nom] = k.split("|");
+            return cleCommande(`set ${nom} = 0`, contexte);
+        });
+    for (const nom of Object.keys(familles).filter((n) => familles[n] !== avant.familles[n])) {
+        const anciennes = new Set(avant.familles[nom] ?? lignesDe(rec, nom));
+        cles.push(...familles[nom].filter((l) => !anciennes.has(l)).map((l) => cleCommande(l)));
+    }
+    return cles;
+}
+
 // Carte hors ligne. codes : { writes: Set des codes d'écriture, live: Set des codes immédiats, eepromWrite, reboot }.
 export class OfflineBoard {
     constructor(recording, codes) {
@@ -443,17 +462,19 @@ export class OfflineBoard {
             const note = this.save();
             return { reply: encodeResponse(m.version, m.code), event: note ? { save: true, note } : "save" };
         }
-        const out = this.mspInner(m);
         const isWrite = writes.has(m.code) && !live.has(m.code);
+        const avant = isWrite ? valeurs(this.rec) : null;
+        const out = this.mspInner(m);
         if (isWrite && out.reply?.[2] === ERROR_REPLY && !out.event?.absente) {
             const raison = out.event?.refus ?? this.refusalReason(m.code);
             out.event = { ...(out.event ?? {}), refus: raison };
             if (m.code !== names.MSP_SELECT_SETTING) {
-                const { cle, precision } = this.cleEcriture(m);
-                this.noterRefus({ cle, reglage: `${this.nameOf(m.code)}${precision}`, raison });
+                this.noterRefusPage(m, raison);
             }
         } else if (isWrite) {
             this.noterAccord(this.cleEcriture(m).cle);
+            // les réglages que cette page change ne sont plus à corriger
+            clesChangees(this.rec, avant).forEach((cle) => this.noterAccord(cle));
         }
         return out;
     }
@@ -465,12 +486,28 @@ export class OfflineBoard {
     // Le dernier résultat compte : un réglage accepté puis refusé est à corriger, refusé puis accepté ne l'est plus
     noterRefus(ligne) {
         this.accepted.delete(ligne.cle);
+        this.accepted.delete(ligne.page);
         this.refused = [...this.refused.filter((x) => x.cle !== ligne.cle), ligne];
     }
 
     noterAccord(cle) {
         this.accepted.add(cle);
-        this.refused = this.refused.filter((x) => x.cle !== cle);
+        this.refused = this.refused.filter((x) => x.cle !== cle && x.page !== cle);
+    }
+
+    // Page d'un onglet refusée : le réglage simplifié est dit curseur par curseur, les autres par leur nom d'écriture
+    noterRefusPage(m, raison) {
+        const names = this.codes.names;
+        const { cle, precision } = this.cleEcriture(m);
+        this.refused = this.refused.filter((x) => x.page !== cle);
+        const curseurs =
+            names && m.code === names.MSP_SET_SIMPLIFIED_TUNING ? curseursDemandes(this.rec, names, m.payload) : [];
+        for (const { contexte, commande } of curseurs) {
+            this.noterRefus(commandeACorriger(commande, contexte, { page: cle, raison }));
+        }
+        if (!curseurs.length) {
+            this.noterRefus({ cle, reglage: `${this.nameOf(m.code)}${precision}`, raison });
+        }
     }
 
     changedSinceSave() {
@@ -504,7 +541,7 @@ export class OfflineBoard {
                 );
             }
         }
-        retirerACorriger(this.rec, (cle) => this.accepted.has(cle));
+        retirerACorriger(this.rec, (cle, page) => this.accepted.has(cle) || this.accepted.has(page));
         const refusees = this.refused.map((x) => ligneACorriger(x));
         if (refusees.length) {
             const gardes = this.rec.writes.length - JSON.parse(this.saved.ecritures).length;

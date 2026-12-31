@@ -44,10 +44,11 @@ async function enregistrerPuisFermer() {
     Object.assign(port, { boardId: rec.id, rev: rec.rev ?? 0 });
     CarteSimulee.prototype.cli.mockImplementationOnce(() => new Promise(() => {}));
     void port.memoireEnregistree(new Uint8Array([1, 2, 3]), cartes.x, null);
-    await vi.waitFor(() => expect(CarteSimulee.prototype.cli).toHaveBeenCalled());
+    // le module de la carte simulée se charge à la demande : plus d'une seconde sur une machine occupée
+    await vi.waitFor(() => expect(CarteSimulee.prototype.cli).toHaveBeenCalled(), { timeout: 20000 });
 }
 
-describe("liste à envoyer de la carte simulée pas encore calculée", () => {
+describe("liste à envoyer de la carte simulée pas encore calculée", { timeout: 30000 }, () => {
     it("les réglages comptent comme pas envoyés, et la liste est refaite avant l'envoi", async () => {
         await enregistrerPuisFermer();
         expect(pendingCount(loadBoard())).toBe(1);
@@ -75,7 +76,7 @@ describe("liste à envoyer de la carte simulée pas encore calculée", () => {
     });
 });
 
-describe("page fermée juste après « Enregistrer », avant la lecture de la mémoire", () => {
+describe("page fermée juste après « Enregistrer », avant la lecture de la mémoire", { timeout: 30000 }, () => {
     const EEPROM_WRITE = encodeRequest(MSPCodes.MSP_EEPROM_WRITE);
     const texte = (t) => new TextEncoder().encode(t);
     const ouvrir = async () => {

@@ -5,6 +5,7 @@
 
 import { nomsDesFonctions } from "./familles.js";
 import { fromHex } from "./frames.js";
+import { cleCommande, nomAffiche } from "./lignes.js";
 import { applyWrite } from "./writes.js";
 import { checkTabReread, describeTabChanges, readKeysOf } from "./tab_reread.js";
 
@@ -12,9 +13,29 @@ import { checkTabReread, describeTabChanges, readKeysOf } from "./tab_reread.js"
 const RADIO =
     /(^|[\s:])(serial|map|rxfail|rxrange)\b|serialrx|receiver|rx_spi|crsf|expresslrs|elrs|sbus|spektrum|\bRX_|SERIAL_CONFIG|RX_CONFIG|RX_MAP/i;
 
-/** Un réglage à corriger. cle : le même réglage corrigé ou refusé de nouveau remplace la ligne. */
-export function ligneACorriger({ cle, onglet = "", reglage, valeur = "", raison = "" }) {
-    return { cle: String(cle).toLowerCase(), onglet, reglage, valeur: String(valeur), raison };
+/**
+ * Un réglage à corriger. cle : le même réglage corrigé ou refusé de nouveau remplace la ligne ; page (facultatif) : clé de
+ * l'écriture d'onglet qui le portait, la ligne part aussi quand cette écriture est acceptée.
+ */
+export function ligneACorriger({ cle, page, onglet = "", reglage, valeur = "", raison = "" }) {
+    const ligne = { cle: String(cle).toLowerCase(), onglet, reglage, valeur: String(valeur), raison };
+    return page ? { ...ligne, page } : ligne;
+}
+
+/** La même, pour une commande du CLI et son profil : « p_roll (profile 1) = 60 ». */
+export function commandeACorriger(commande, contexte, suite = {}) {
+    return ligneACorriger({
+        cle: cleCommande(commande, contexte),
+        reglage: nomAffiche(commande, contexte),
+        valeur: commande.match(/^set\s+\w+\s*=\s*(.*)$/i)?.[1] ?? "",
+        ...suite,
+    });
+}
+
+/** « LECTURE : champ avant → après » (describeTabChanges), en morceaux ; le texte entier est dans champ s'il est autre. */
+export function champLu(texte) {
+    const m = texte.match(/^(\S+) : (.*?) (\S+) → (.*)$/);
+    return { champ: m?.[2] ?? texte, reglage: m ? `${m[1]} ${m[2]}` : texte, avant: m?.[3], valeur: m?.[4] ?? "" };
 }
 
 export const estRadio = (l) => RADIO.test(`${l.cle} ${l.reglage}`);
@@ -31,7 +52,7 @@ export function ajouterACorriger(rec, lignes) {
 /** Retire les lignes dont la clé remplit la condition ; rend leur nombre. */
 export function retirerACorriger(rec, condition) {
     const avant = listeACorriger(rec);
-    const reste = avant.filter((l) => !condition(l.cle));
+    const reste = avant.filter((l) => !condition(l.cle, l.page));
     if (reste.length) {
         rec.aCorriger = reste;
     } else {
@@ -113,13 +134,13 @@ export async function ecartsApresEnregistrement(attendues, lues, names, decode) 
         }
         // « lecture : champ gardé → demandé »
         for (const t of describeTabChanges({ expected: { [k]: voulu }, before: { [k]: lues[k] } }, names, decode)) {
-            const m = t.match(/^(\S+) : (.*?) (\S+) → (.*)$/);
+            const { champ, reglage, avant, valeur } = champLu(t);
             lignes.push(
                 ligneACorriger({
-                    cle: `msp:${k}:${m?.[2] ?? t}`,
-                    reglage: m ? `${m[1]} ${m[2]}` : t,
-                    valeur: m?.[4] ?? "",
-                    raison: `la carte a gardé ${m?.[3] ?? "une autre valeur"} en enregistrant`,
+                    cle: `msp:${k}:${champ}`,
+                    reglage,
+                    valeur,
+                    raison: `la carte a gardé ${avant ?? "une autre valeur"} en enregistrant`,
                 }),
             );
         }

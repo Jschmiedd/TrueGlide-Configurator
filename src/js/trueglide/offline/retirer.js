@@ -4,10 +4,11 @@
 // d'eux (par le pilote, ou parce que la vraie carte l'a refusé). Un onglet renvoie toute sa page : enlever la commande ne
 // suffit pas, la valeur finale doit redevenir celle de la récolte (ou du dernier envoi) partout.
 
-import { contexteDe, lignesDe, retourRecolte, valeursRecoltees } from "./accord.js";
+import { contexteDe, lignesDe, retourRecolte } from "./accord.js";
 import { OfflineBoard, ancienneVersion, refairePreparation } from "./board.js";
+import { changementsRecoltes, cleDe, reglagesPerdus } from "./changements.js";
 import { profilsActifs } from "./delta.js";
-import { cleMsp, cleReglage, estProfil, identites } from "./lignes.js";
+import { cleMsp, estProfil, identites } from "./lignes.js";
 import { currentProfiles, harvestedProfiles, profileSections } from "./profiles.js";
 import { lignesSimulees } from "./store.js";
 import { describeTabChanges } from "./tab_reread.js";
@@ -19,7 +20,6 @@ const mots = (c) => c.trim().split(/\s+/);
 const genreDe = (cli) => mots(cli)[0].toLowerCase();
 const VALEUR = /^set\s+(\w+)\s*=\s*(.*)$/i;
 const contexteId = (id) => id.slice(0, id.indexOf("|"));
-const cleDe = (contexte, cli) => `${contexte}|${cleReglage(cli)}`;
 
 /** « p_roll : 45 → 60 », ou les deux lignes du CLI (« feature -GPS → feature GPS »). */
 function enClair(avant, apres) {
@@ -63,38 +63,6 @@ function changementsSimules(rec) {
     });
 }
 
-// --- carte récoltée : ce que les écritures changent, d'après get et dump ---
-
-function changementsRecoltes(rec) {
-    const recoltees = valeursRecoltees(rec);
-    const deja = rec.dejaEnvoye ?? {};
-    const out = [];
-    for (const cle of new Set([...Object.keys(rec.lignes ?? {}), ...Object.keys(deja.lignes ?? {})])) {
-        const [contexte, nom] = cle.split("|");
-        const avant = deja.lignes?.[cle] ?? recoltees[cle];
-        const apres = rec.lignes?.[cle] ?? recoltees[cle];
-        if (avant !== apres) {
-            const [a, b] = [avant === undefined ? undefined : `set ${nom} = ${avant}`, `set ${nom} = ${apres}`];
-            out.push({ contexte, cle: cleDe(contexte, b), avant: a, apres: b });
-        }
-    }
-    for (const nom of new Set([...Object.keys(rec.familles ?? {}), ...Object.keys(deja.familles ?? {})])) {
-        const parCle = (lignes) => new Map(lignes.map((l) => [cleDe("", l), l]));
-        const avant = parCle(deja.familles?.[nom] ?? lignesDe(rec, nom));
-        for (const [cle, apres] of parCle(rec.familles?.[nom] ?? lignesDe(rec, nom))) {
-            if (avant.get(cle) !== apres) {
-                out.push({ contexte: "", cle, avant: avant.get(cle), apres });
-            }
-        }
-    }
-    const [actifs, fin] = [harvestedProfiles(rec) ?? {}, currentProfiles(rec) ?? {}];
-    for (const genre of Object.keys(fin).filter((g) => fin[g] !== actifs[g])) {
-        const [a, b] = [`${genre} ${actifs[genre]}`, `${genre} ${fin[genre]}`];
-        out.push({ contexte: "", cle: `profil actif ${genre}`, avant: a, apres: b, profil: genre });
-    }
-    return out;
-}
-
 const choisir = (contexte) => (contexte ? [{ cli: contexte }] : []);
 const sauver = (rec, codes, writes) => {
     const copie = copier(rec);
@@ -103,7 +71,7 @@ const sauver = (rec, codes, writes) => {
 };
 
 // Changements qu'aucun réglage du CLI ne dit (octets d'une page que la table ne relie pas) : « LECTURE : champ avant → après »
-function autresChangements(rec, codes, changements, decode) {
+function autresChangements(rec, codes, changements, decode, max) {
     const depart = copier(rec);
     delete depart.aCorriger;
     retourRecolte(depart);
@@ -114,7 +82,7 @@ function autresChangements(rec, codes, changements, decode) {
     }
     const [avant, apres] = [depart, rec].map((r) => ({ "": r.msp, ...pages(r) }));
     return Object.keys(apres).flatMap((contexte) =>
-        describeTabChanges({ before: avant[contexte] ?? {}, expected: apres[contexte] }, codes.names, decode).map(
+        describeTabChanges({ before: avant[contexte] ?? {}, expected: apres[contexte] }, codes.names, decode, max).map(
             (texte) => ({ contexte, texte, retirable: false }),
         ),
     );
@@ -279,9 +247,10 @@ export function toutRetirer(rec) {
 
 /**
  * Écriture refusée par la vraie carte, la n-ième de l'envoi : mise de côté. Rend { contexte }, ou null si elle reste
- * (« profile N » : ses réglages iraient dans un autre profil).
+ * (« profile N » : ses réglages iraient dans un autre profil). Page d'un onglet : aussi ce qui est perdu avec elle, perdus
+ * (reglagesPerdus) et champs ([{ contexte, texte }] : « LECTURE : champ avant → après », qu'aucun réglage du CLI ne dit).
  */
-export function mettreDeCote(rec, codes, n) {
+export function mettreDeCote(rec, codes, n, decode = () => null) {
     const simulees = lignesSimulees(rec);
     if (simulees.length) {
         const { cli, id } = simulees[n];
@@ -306,7 +275,11 @@ export function mettreDeCote(rec, codes, n) {
         rec.recolteARefaire = true;
         return { contexte, profils };
     }
-    const changement = w.cli !== undefined && changementsRecoltes(rec).find((c) => c.cle === cleDe(contexte, w.cli));
+    const page = w.cli === undefined;
+    const avant = changementsRecoltes(rec);
+    const champs = () => (page ? autresChangements(rec, codes, changementsRecoltes(rec), decode, Infinity) : []);
+    const champsAvant = champs();
+    const changement = !page && avant.find((c) => c.cle === cleDe(contexte, w.cli));
     if (!changement || !retirerChangement(rec, codes, changement)) {
         refairePreparation(
             rec,
@@ -314,5 +287,15 @@ export function mettreDeCote(rec, codes, n) {
             rec.writes.filter((x, i) => i !== n && (w.cli !== undefined || x.cli !== undefined || cle(x) !== cle(w))),
         );
     }
-    return { contexte, profils };
+    if (!page) {
+        return { contexte, profils };
+    }
+    const dit = (c) => `${c.contexte}|${c.texte}`;
+    const restants = new Set(champs().map(dit));
+    return {
+        contexte,
+        profils,
+        perdus: reglagesPerdus(avant, changementsRecoltes(rec)),
+        champs: champsAvant.filter((c) => !restants.has(dit(c))),
+    };
 }

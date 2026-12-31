@@ -371,6 +371,23 @@ function valeursCurseurs(rec, names, payload, debut) {
     return v;
 }
 
+/** Curseurs que cette page veut changer, même si la carte hors ligne ne peut pas les calculer : [{ contexte, commande }]. */
+export function curseursDemandes(rec, names, payload) {
+    const k = cleDe(SIMPLIFIE, names);
+    const lu = vue(rec, names, k);
+    if (typeof lu !== "string") {
+        return [];
+    }
+    const actuel = fromHex(lu);
+    const demande = Uint8Array.from(actuel);
+    demande.set((payload ?? []).slice(0, demande.length));
+    return REGLAGES_CURSEURS.flatMap((nom) => {
+        const place = placesDe(nom).find((p) => p.l === SIMPLIFIE && lisible(p));
+        const [a, b] = place ? [lirePlace(place, actuel), lirePlace(place, demande)] : [null, null];
+        return b === null || a === b ? [] : [{ contexte: contexteDe(rec, nom), commande: `set ${nom} = ${b}` }];
+    });
+}
+
 /** MSP_SET_SIMPLIFIED_TUNING : curseurs écrits, puis PID et filtres recalculés comme la carte. false : pas possible ici. */
 export function ecrireCurseurs(rec, names, payload) {
     if (!curseursAccordes(rec)) {

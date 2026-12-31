@@ -86,7 +86,12 @@ describe("onglet Réglages de PID hors ligne : « Enregistrer »", () => {
         expect(codes).not.toContain(MSPCodes.MSP_SET_SIMPLIFIED_TUNING);
         const saved = link.board.msp({ version: 1, code: MSPCodes.MSP_EEPROM_WRITE, payload: new Uint8Array(0) });
         expect(saved.event.note).toMatch(/1 à corriger/);
-        expect(rec.aCorriger).toMatchObject([{ reglage: "MSP_SET_SIMPLIFIED_TUNING (profile 0)" }]);
+        expect(rec.aCorriger).toMatchObject([
+            {
+                reglage: "simplified_master_multiplier",
+                valeur: String(fc.tuningSliders.slider_master_multiplier),
+            },
+        ]);
         // curseur remis, « Enregistrer » de nouveau : la ligne disparaît
         fc.tuningSliders.slider_master_multiplier -= 10;
         await usePidTuningMsp().writePidTuningConfig();
