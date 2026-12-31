@@ -42,6 +42,7 @@ import { computed, watch } from "vue";
 import { i18n } from "@/js/localization";
 import { useConnectionStore } from "@/stores/connection";
 import { OFFLINE_PATH } from "@/js/protocols/OfflineBoardSerial.js";
+import { pendingCount } from "@/js/trueglide/offline/nombre.js";
 import { boardLabel, loadBoard } from "@/js/trueglide/offline/store.js";
 import { offlineState as state } from "@/js/trueglide/offline/harvest_state.js";
 import { recordingSerialProblem } from "@/js/trueglide/offline/serial_rules.js";
@@ -60,11 +61,8 @@ const board = computed(() => {
     return loadBoard();
 });
 const date = computed(() => (board.value?.date ? new Date(board.value.date).toLocaleString() : "?"));
-// carte simulée : commandes tirées des « dump all » ; sinon, écritures gardées par la carte hors ligne
 const simulated = computed(() => Boolean(board.value?.simulee?.eeprom));
-const writes = computed(
-    () => (simulated.value ? board.value.simulee.commandes?.length : board.value?.writes?.length) ?? 0,
-);
+const writes = computed(() => pendingCount(board.value));
 const notReread = computed(() => board.value?.notReread?.length ?? 0);
 // ports que la vraie carte refuserait (remis par défaut au redémarrage) ; la carte simulée les juge elle-même
 const portsProblem = computed(() => (simulated.value ? null : recordingSerialProblem(board.value, MSPCodes)));

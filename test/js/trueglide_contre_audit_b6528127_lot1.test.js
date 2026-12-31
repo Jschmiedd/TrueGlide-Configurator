@@ -58,7 +58,7 @@ describe("D4 : un refus est dit, et n'enlève pas le reste", () => {
         expect(refused.event?.refus).toMatch(/remise à zéro d'un profil/);
         const saved = ask(b, C.MSP_EEPROM_WRITE);
         expect(saved.error).toBe(false);
-        expect(saved.event.note).toMatch(/1 réglage\(s\) gardé\(s\), 1 à corriger/);
+        expect(saved.event.note).toMatch(/Le reste est gardé, 1 à corriger/);
         expect(rec.writes.map((w) => w.code)).toEqual([C.MSP_SET_PID]);
         expect(rec.aCorriger).toMatchObject([{ reglage: "MSP_SET_RESET_CURR_PID" }]);
     });

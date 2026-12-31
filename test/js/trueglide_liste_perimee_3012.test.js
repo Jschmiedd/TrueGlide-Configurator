@@ -9,7 +9,8 @@ import { encodeRequest } from "../../src/js/trueglide/offline/frames.js";
 import { i18n } from "../../src/js/localization";
 import { CarteSimulee, actualiserListe } from "../../src/js/trueglide/offline/simulation.js";
 import { dumpDelta } from "../../src/js/trueglide/offline/delta.js";
-import { addBoard, loadBoard, pendingCount } from "../../src/js/trueglide/offline/store.js";
+import { addBoard, loadBoard } from "../../src/js/trueglide/offline/store.js";
+import { pendingCount } from "../../src/js/trueglide/offline/nombre.js";
 import OfflineBoardSerial from "../../src/js/protocols/OfflineBoardSerial.js";
 
 const BASE = "# version\nset osd_tim1 = 2560\nset p_roll = 45";

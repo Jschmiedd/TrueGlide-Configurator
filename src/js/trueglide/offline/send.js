@@ -463,6 +463,9 @@ async function sendPreparedSteps({
         return { ok: false, reason: "changeeAilleurs" };
     }
     const { rec, writes } = pre;
+    // nombre dit à l'écran : des réglages, comme la liste « Changements préparés »
+    const { pendingCount } = await import("./nombre.js");
+    const count = pendingCount(rec);
     // sauvegarde de la vraie carte sur l'ordinateur avant toute écriture (audit du 06/11/2026)
     // (la sauvegarde faite juste avant la question « envoyer quand même ? » est reprise : un seul fichier)
     const backup = earlier?.ok ? earlier : await backupBeforeWrite(rec.carte?.drone || rec.carte?.nom);
@@ -663,7 +666,7 @@ async function sendPreparedSteps({
             rec.enAttenteRelecture = true;
             rec.dernierEnvoi = {
                 date: new Date().toISOString(),
-                count: writes.length,
+                count,
                 verified: false,
                 lost: false,
                 file: backup.file,
@@ -683,14 +686,14 @@ async function sendPreparedSteps({
         rec.enAttenteRelecture = !saved.verified && !saved.lost;
         rec.dernierEnvoi = {
             date: rec.envoye,
-            count: writes.length,
+            count,
             verified: saved.verified,
             lost: saved.lost,
             file: backup.file,
         };
         const storageError = keepBoard(rec);
         // kept : changements encore préparés, dit à l'écran (l'envoi a eu lieu, mais rien n'est confirmé)
-        return { ...sentResult(writes.length, saved, backup.file), kept: writes.length, storageError };
+        return { ...sentResult(count, saved, backup.file), kept: count, storageError };
     }
     nouveauDepart(rec);
     rec.notReread = [];
@@ -705,11 +708,11 @@ async function sendPreparedSteps({
     rec.reference = saved.verified && !saved.lost ? settingLines(saved.after) : null;
     rec.dernierEnvoi = {
         date: rec.envoye,
-        count: writes.length,
+        count,
         verified: saved.verified,
         lost: saved.lost,
         file: backup.file,
     };
     const storageError = keepBoard(rec);
-    return { ...sentResult(writes.length, saved, backup.file), storageError };
+    return { ...sentResult(count, saved, backup.file), storageError };
 }

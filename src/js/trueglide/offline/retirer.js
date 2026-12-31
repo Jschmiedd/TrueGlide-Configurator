@@ -6,7 +6,7 @@
 
 import { contexteDe, lignesDe, retourRecolte } from "./accord.js";
 import { OfflineBoard, ancienneVersion, refairePreparation } from "./board.js";
-import { changementsRecoltes, cleDe, reglagesPerdus } from "./changements.js";
+import { changementsRecoltes, cleDe, profilsChanges, reglagesPerdus } from "./changements.js";
 import { profilsActifs } from "./delta.js";
 import { cleMsp, estProfil, identites } from "./lignes.js";
 import { currentProfiles, harvestedProfiles, profileSections } from "./profiles.js";
@@ -105,6 +105,7 @@ function pages(rec) {
  * commun. decode(code, octets) : MSPHelper.decodeIsolated, pour les champs qu'aucun réglage du CLI ne dit.
  */
 export function lignesPreparees(rec, codes, decode = () => null) {
+    const nomDe = (code) => Object.keys(codes.names).find((n) => codes.names[n] === Number(code)) ?? `MSP ${code}`;
     if (lignesSimulees(rec).length) {
         return changementsSimules(rec);
     }
@@ -112,10 +113,15 @@ export function lignesPreparees(rec, codes, decode = () => null) {
         return [];
     }
     if (ancienneVersion(rec)) {
-        const nom = (code) => Object.keys(codes.names).find((n) => codes.names[n] === Number(code)) ?? `MSP ${code}`;
-        return rec.writes.map((w) => ({ contexte: "", texte: w.cli ?? nom(w.code), retirable: false }));
+        const profils = profilsChanges(rec);
+        return [
+            ...rec.writes.filter((w) => w.cli === undefined || !estProfil(w.cli)).map((w) => w.cli ?? nomDe(w.code)),
+            ...profils.map((c) => profilEnClair(c.profil, mots(c.avant)[1], mots(c.apres)[1])),
+        ].map((texte) => ({ contexte: "", texte, retirable: false }));
     }
     const changements = changementsRecoltes(rec);
+    // pages dont aucune lecture ne rend les valeurs : dites par leur nom
+    const illisibles = (rec.notReread ?? []).filter((c) => rec.writes.some((w) => Number(w.code) === Number(c)));
     return [
         ...changements.map((c) => ({
             contexte: c.contexte,
@@ -123,7 +129,8 @@ export function lignesPreparees(rec, codes, decode = () => null) {
             retirable: !rec.enAttenteRelecture,
             cle: c.cle,
         })),
-        ...autresChangements(rec, codes, changements, decode),
+        ...autresChangements(rec, codes, changements, decode, Infinity),
+        ...illisibles.map((c) => ({ contexte: "", texte: nomDe(c), retirable: false })),
     ];
 }
 

@@ -101,8 +101,8 @@ import {
     storedBytes,
     placeFor,
     removeBoard,
-    pendingCount,
 } from "@/js/trueglide/offline/store.js";
+import { pendingCount } from "@/js/trueglide/offline/nombre.js";
 import { boardChanged } from "@/js/trueglide/offline/harvest_state.js";
 import { offlineState as state } from "@/js/trueglide/offline/harvest_state.js";
 import { boardIdentity, sameBoard } from "@/js/trueglide/offline/identity.js";
@@ -206,7 +206,6 @@ const boardIndex = computed(() => {
 const board = computed(() => boards.value.find((b) => b.index === boardIndex.value)?.rec ?? null);
 const label = computed(() => boardLabel(board.value));
 const dateOf = (rec) => (rec?.date ? new Date(rec.date).toLocaleString() : "?");
-// carte simulée : commandes tirées des « dump all » ; sinon, écritures gardées par la carte hors ligne
 const writes = computed(() => pendingCount(board.value));
 const check = computed(() =>
     board.value ? sameBoard(board.value.carte, boardIdentity(fcStore.config)) : { ok: false },

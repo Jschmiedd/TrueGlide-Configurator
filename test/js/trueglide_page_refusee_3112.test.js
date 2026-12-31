@@ -11,6 +11,7 @@ import { useFlightControllerStore } from "../../src/stores/fc";
 import { OfflineBoard, emptyRecording, writeCodes } from "../../src/js/trueglide/offline/board.js";
 import { lignesLisibles, listeACorriger } from "../../src/js/trueglide/offline/a_corriger.js";
 import { fromHex } from "../../src/js/trueglide/offline/frames.js";
+import { changementsPrepares, pendingCount } from "../../src/js/trueglide/offline/nombre.js";
 
 vi.setConfig({ testTimeout: 60000 });
 
@@ -32,7 +33,15 @@ vi.mock("../../src/composables/useMspCliSession", () => ({
 vi.mock("../../src/js/trueglide/write_guard.js", async (orig) => ({
     ...(await orig()),
     backupBeforeWrite: async () => ({ ok: true, file: "f.txt", lines: ["set p_roll = 45"] }),
-    saveAndVerify: vi.fn(),
+    saveAndVerify: async () => ({
+        ok: true,
+        verified: true,
+        lost: false,
+        after: [],
+        checked: 1,
+        mismatches: [],
+        unchecked: 0,
+    }),
 }));
 vi.mock("../../src/js/trueglide/offline/store.js", async (orig) => ({
     ...(await orig()),
@@ -86,7 +95,9 @@ async function envoyer(refusee) {
         if (c === "status") {
             return ["System Uptime: 0 seconds, Current Time: 2026-12-29T10:00:00.000+00:00"];
         }
-        return carte.cli(c);
+        const reponse = carte.cli(c);
+        // la vraie carte répond « profile 1 »
+        return /profile \d+$/.test(c) ? [c] : reponse;
     });
     vi.spyOn(MSP, "promise").mockImplementation(async (code, data) => {
         const lu = lire(code, data);
@@ -103,8 +114,10 @@ async function envoyer(refusee) {
     Object.assign(useFlightControllerStore().config, { apiVersion: "1.48.0" });
     requestCleanReboot(() => {});
     connectionOpened();
-    const r = await sendPrepared({ force: true, risksOk: true });
-    expect(r).toMatchObject({ ok: false, reason: "refus", aside: true });
+    return sendPrepared({ force: true, risksOk: true });
+}
+async function refuser(ecriture) {
+    expect(await envoyer(ecriture)).toMatchObject({ ok: false, reason: "refus", aside: true });
 }
 
 beforeEach(() => {
@@ -116,7 +129,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("page d'un onglet refusée par la vraie carte", () => {
     it("onglet PID : une ligne par réglage, avec sa valeur, son profil et la raison", async () => {
         page(ouvrir(board), "MSP_SET_PID", PID, { 0: 60, 1: 99 });
-        await envoyer("MSP_SET_PID");
+        await refuser("MSP_SET_PID");
         expect(aCorriger().sort()).toEqual(["i_roll (profile 0) = 99", "p_roll (profile 0) = 60"]);
         expect(lignesLisibles(listeACorriger(board)).join("\n")).toMatch(/refusé par la vraie carte/);
         expect(board.writes).toEqual([]);
@@ -128,7 +141,7 @@ describe("page d'un onglet refusée par la vraie carte", () => {
         b.cliFromTab("set p_roll = 50");
         enregistrer(b);
         page(b, "MSP_SET_PID", PID, { 0: 45, 1: 99 });
-        await envoyer("MSP_SET_PID");
+        await refuser("MSP_SET_PID");
         expect(board.writes).toEqual([{ cli: "set p_roll = 50" }]);
         expect(aCorriger().sort()).toEqual(["i_roll (profile 0) = 99", "p_roll (profile 0) = 45"]);
     });
@@ -138,7 +151,7 @@ describe("page d'un onglet refusée par la vraie carte", () => {
         b.cliFromTab("set p_roll = 50");
         enregistrer(b);
         page(b, "MSP_SET_PID", PID, { 1: 99 });
-        await envoyer("MSP_SET_PID");
+        await refuser("MSP_SET_PID");
         expect(aCorriger()).toEqual(["i_roll (profile 0) = 99"]);
     });
 
@@ -146,7 +159,7 @@ describe("page d'un onglet refusée par la vraie carte", () => {
         const cle = `${C.MSP_FEATURE_CONFIG}:`;
         const octets = fromHex(board.msp[cle]);
         page(ouvrir(board), "MSP_SET_FEATURE_CONFIG", cle, { 0: octets[0] ^ 0x80 });
-        await envoyer("MSP_SET_FEATURE_CONFIG");
+        await refuser("MSP_SET_FEATURE_CONFIG");
         expect(aCorriger()).toEqual(["feature GPS"]);
     });
 
@@ -154,7 +167,7 @@ describe("page d'un onglet refusée par la vraie carte", () => {
         const b = ouvrir(board);
         board.table.ecartes.push("d_yaw");
         page(b, "MSP_SET_PID", PID, { 0: 60, 8: 33 });
-        await envoyer("MSP_SET_PID");
+        await refuser("MSP_SET_PID");
         expect(aCorriger()).toHaveLength(2);
         expect(aCorriger()).toContain("p_roll (profile 0) = 60");
         expect(aCorriger().find((l) => /^MSP_PID /.test(l))).toMatch(/ = 33$/);
@@ -162,7 +175,7 @@ describe("page d'un onglet refusée par la vraie carte", () => {
 
     it("une ligne part quand son réglage est refait dans l'onglet ; les autres restent", async () => {
         page(ouvrir(board), "MSP_SET_PID", PID, { 0: 60, 1: 99 });
-        await envoyer("MSP_SET_PID");
+        await refuser("MSP_SET_PID");
         const b = ouvrir(board);
         page(b, "MSP_SET_PID", PID, { 1: 98 });
         expect(aCorriger()).toEqual(["p_roll (profile 0) = 60"]);
@@ -182,4 +195,72 @@ it("réglage simplifié refusé à la préparation : le curseur et sa valeur, pu
     expect(aCorriger()).toEqual([`simplified_master_multiplier (profile 0) = ${avant[1] + 10}`]);
     page(b, "MSP_SET_SIMPLIFIED_TUNING", cle, {});
     expect(aCorriger()).toEqual([]);
+});
+
+// audit de d8e56527, R8 : la liste, la ligne de la carte, la question et le résultat disaient trois nombres
+describe("nombre de changements préparés : des réglages, le même partout", () => {
+    const nombre = () => {
+        const textes = changementsPrepares(board).map((l) => `${l.contexte} ${l.texte}`.trim());
+        expect(pendingCount(board)).toBe(textes.length);
+        return textes.sort();
+    };
+
+    it("carte récoltée : ni les pages d'onglet ni les « profile N » ne comptent", async () => {
+        const b = ouvrir(board);
+        for (const c of ["set osd_rssi_alarm = 21", "profile 1", "set p_roll = 47", "profile 0", "set p_roll = 50"]) {
+            b.cliFromTab(c);
+        }
+        enregistrer(b);
+        page(b, "MSP_SET_PID", PID, { 0: 60 });
+        page(b, "MSP_SET_PID", PID, { 0: 61 });
+        expect(board.writes.length).toBeGreaterThan(3);
+        expect(nombre()).toEqual([
+            "osd_rssi_alarm : 20 → 21",
+            "profile 0 p_roll : 45 → 61",
+            "profile 1 p_roll : 45 → 47",
+        ]);
+        expect(await envoyer("")).toMatchObject({ ok: true, count: 3 });
+        expect(pendingCount(board)).toBe(0);
+    });
+
+    it("carte simulée : même règle, et le résultat de l'envoi aussi", async () => {
+        board.simulee = {
+            eeprom: "AAAA",
+            base: board.cli["dump all"].join("\n"),
+            commandes: ["set osd_rssi_alarm = 21", "profile 1", "set p_roll = 47", "battery_profile 0", "profile 0"],
+        };
+        expect(nombre()).toHaveLength(2);
+        expect(await envoyer("")).toMatchObject({ ok: true, count: 2 });
+    });
+
+    it.each(["récoltée", "simulée"])("carte %s : un changement de profil actif voulu compte pour un", (carte) => {
+        if (carte === "simulée") {
+            board.simulee = { eeprom: "AAAA", base: board.cli["dump all"].join("\n"), commandes: ["profile 1"] };
+        } else {
+            const b = ouvrir(board);
+            b.cliFromTab("profile 1");
+            enregistrer(b);
+        }
+        expect(nombre()).toEqual(["profile : 0 → 1"]);
+    });
+
+    it("réglage changé puis remis : rien à envoyer", () => {
+        const b = ouvrir(board);
+        b.cliFromTab("set p_roll = 50");
+        b.cliFromTab("set p_roll = 45");
+        enregistrer(b);
+        expect(nombre()).toEqual([]);
+    });
+
+    it("page qu'aucune lecture ne rend : comptée et nommée, jamais cachée", () => {
+        board.writes = [{ code: C.MSP_SET_BOARD_ALIGNMENT_CONFIG, payload: "00" }];
+        board.mspAvant = { ...board.msp };
+        board.notReread = [C.MSP_SET_BOARD_ALIGNMENT_CONFIG];
+        expect(nombre()).toEqual(["MSP_SET_BOARD_ALIGNMENT_CONFIG"]);
+    });
+
+    it("carte d'une version d'avant : les « profile N » ne comptent pas", () => {
+        board.writes = [{ cli: "profile 1" }, { cli: "set p_roll = 47" }, { cli: "profile 0" }];
+        expect(nombre()).toEqual(["set p_roll = 47"]);
+    });
 });

@@ -4,7 +4,7 @@
 // numéro unique de la carte). Une seule est « active » : c'est elle que la carte hors ligne ouvre, et que
 // loadBoard() / saveBoard() lisent et écrivent. Le fichier carte s'enregistre aussi sur l'ordinateur.
 
-import { FORMAT, VERSION, enAttenteDeListe } from "./board.js";
+import { FORMAT, VERSION } from "./board.js";
 import { profilsActifs } from "./delta.js";
 import { estProfil, identites, profilsInutiles } from "./lignes.js";
 import { forbiddenWrite } from "./safety.js";
@@ -170,22 +170,6 @@ export function lignesSimulees(rec) {
 }
 
 export const commandesSimulees = (rec) => lignesSimulees(rec).map((l) => l.cli);
-
-/** Changements préparés pas encore envoyés d'une carte gardée : commandes de la carte simulée, sinon écritures. */
-export function pendingCount(rec) {
-    // liste pas encore recalculée : au moins un changement
-    return commandesSimulees(rec).length || rec?.writes?.length || (enAttenteDeListe(rec) ? 1 : 0);
-}
-
-/**
- * TrueGlide (28/12/2026) : changements préparés de la carte que addBoard(recording) remplacerait (même drone), 0 sinon.
- * Avant, ouvrir un fichier carte du même drone les effaçait sans rien demander.
- */
-export function pendingReplacedBy(recording, storage = globalThis.localStorage) {
-    const uid = recording?.carte?.uid;
-    const index = findBoardIndex(uid, storage);
-    return index >= 0 ? pendingCount(readAll(storage).slots[index]) : 0;
-}
 
 /** Récolte ou fichier ouvert : remplace la carte du même drone, sinon prend une place libre ; devient la carte active. */
 export function addBoard(recording, storage = globalThis.localStorage) {

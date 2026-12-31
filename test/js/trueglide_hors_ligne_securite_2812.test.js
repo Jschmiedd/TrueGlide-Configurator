@@ -196,7 +196,8 @@ describe("2 : ouvrir un fichier carte du même drone dit combien de changements 
     }
     it("même drone avec écritures ou carte simulée : leur nombre ; autre drone ou rien de préparé : 0", async () => {
         const { FORMAT } = await import("../../src/js/trueglide/offline/board.js");
-        const { addBoard, pendingReplacedBy } = await import("../../src/js/trueglide/offline/store.js");
+        const { addBoard } = await import("../../src/js/trueglide/offline/store.js");
+        const { pendingReplacedBy } = await import("../../src/js/trueglide/offline/nombre.js");
         const storage = memory();
         const board = (uid, extra = {}) => ({ format: FORMAT, carte: { uid }, writes: [], ...extra });
         addBoard(board("A", { writes: [{ cli: "set p_roll = 50" }, { cli: "set p_pitch = 50" }] }), storage);

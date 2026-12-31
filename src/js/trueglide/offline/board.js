@@ -546,13 +546,12 @@ export class OfflineBoard {
         retirerACorriger(this.rec, (cle, page) => this.accepted.has(cle) || this.accepted.has(page));
         const refusees = this.refused.map((x) => ligneACorriger(x));
         if (refusees.length) {
-            const gardes = this.rec.writes.length - JSON.parse(this.saved.ecritures).length;
             for (const l of refusees) {
                 l.onglet = this.onglet?.() ?? "";
             }
             ajouterACorriger(this.rec, refusees);
             notes.push(
-                `${Math.max(0, gardes)} réglage(s) gardé(s), ${refusees.length} à corriger :\n${lignesLisibles(refusees).join("\n")}`,
+                `${this.changedSinceSave() ? "Le reste est gardé, " : ""}${refusees.length} à corriger :\n${lignesLisibles(refusees).join("\n")}`,
             );
         }
         this.keepState();

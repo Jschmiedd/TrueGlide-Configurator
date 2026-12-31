@@ -61,11 +61,11 @@ import { computed } from "vue";
 import { i18n } from "@/js/localization";
 import { gui_log } from "@/js/gui_log";
 import MSPCodes from "@/js/msp/MSPCodes";
-import { decodeIsolated } from "@/js/msp/MSPHelper";
 import { lignesLisibles, listeACorriger, retirerACorriger } from "@/js/trueglide/offline/a_corriger.js";
 import { ancienneVersion, writeCodes } from "@/js/trueglide/offline/board.js";
 import { boardChanged } from "@/js/trueglide/offline/harvest_state.js";
-import { lignesPreparees, retirerLigne, toutRetirer } from "@/js/trueglide/offline/retirer.js";
+import { changementsPrepares } from "@/js/trueglide/offline/nombre.js";
+import { retirerLigne, toutRetirer } from "@/js/trueglide/offline/retirer.js";
 import { saveBoard } from "@/js/trueglide/offline/store.js";
 
 // locked : carte hors ligne ouverte, récolte ou envoi en cours : la carte gardée ne se change pas d'ici
@@ -73,7 +73,7 @@ const props = defineProps({ rec: { type: Object, required: true }, locked: { typ
 
 const msg = (key, args) => i18n.getMessage(key, args);
 const toFix = computed(() => listeACorriger(props.rec));
-const prepared = computed(() => lignesPreparees(props.rec, writeCodes(MSPCodes), decodeIsolated));
+const prepared = computed(() => changementsPrepares(props.rec));
 const old = computed(() => ancienneVersion(props.rec));
 // changements d'un onglet qu'aucun réglage du CLI ne dit : ils ne se retirent qu'ensemble
 const partial = computed(

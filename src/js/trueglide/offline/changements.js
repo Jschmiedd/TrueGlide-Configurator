@@ -34,12 +34,18 @@ export function changementsRecoltes(rec) {
             }
         }
     }
+    return [...out, ...profilsChanges(rec)];
+}
+
+/** Profils actifs changés par la préparation, même forme que changementsRecoltes(). */
+export function profilsChanges(rec) {
     const [actifs, fin] = [harvestedProfiles(rec) ?? {}, currentProfiles(rec) ?? {}];
-    for (const genre of Object.keys(fin).filter((g) => fin[g] !== actifs[g])) {
-        const [a, b] = [`${genre} ${actifs[genre]}`, `${genre} ${fin[genre]}`];
-        out.push({ contexte: "", cle: `profil actif ${genre}`, avant: a, apres: b, profil: genre });
-    }
-    return out;
+    return Object.keys(fin)
+        .filter((genre) => fin[genre] !== actifs[genre])
+        .map((genre) => {
+            const [avant, apres] = [`${genre} ${actifs[genre]}`, `${genre} ${fin[genre]}`];
+            return { contexte: "", cle: `profil actif ${genre}`, avant, apres, profil: genre };
+        });
 }
 
 /**

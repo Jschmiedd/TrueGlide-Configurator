@@ -153,7 +153,7 @@ describe("enregistrer, quitter : comme une vraie carte", () => {
         b.cliFromTab("set zz_inconnu = 1");
         b.cliFromTab("feature NIMPORTE");
         const { event } = { event: (b.cliFromTab("save"), b.cliEvents.pop()) };
-        expect(event.note).toMatch(/1 réglage\(s\) gardé\(s\), 2 à corriger/);
+        expect(event.note).toMatch(/Le reste est gardé, 2 à corriger/);
         expect(rec.aCorriger.map((l) => l.reglage)).toEqual(["zz_inconnu", "feature NIMPORTE"]);
         // gardée dans le fichier de la carte
         expect(parseBoardFile(JSON.stringify(rec)).aCorriger).toHaveLength(2);

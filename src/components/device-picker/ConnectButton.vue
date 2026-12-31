@@ -139,14 +139,7 @@ import { isExpertModeEnabled } from "../../js/utils/isExpertModeEnabled";
 import { isNetworkOnlyBrowser } from "../../js/utils/checkCompatibility";
 import ConnectOptionsDialog from "./ConnectOptionsDialog.vue";
 import { useNavigationStore } from "../../stores/navigation";
-import {
-    addBoard,
-    boardLabel,
-    listBoards,
-    parseBoardFile,
-    pendingReplacedBy,
-    setActiveBoard,
-} from "../../js/trueglide/offline/store.js";
+import { addBoard, boardLabel, listBoards, parseBoardFile, setActiveBoard } from "../../js/trueglide/offline/store.js";
 import { OFFLINE_PATH } from "../../js/protocols/OfflineBoardSerial.js";
 import { boardChanged } from "../../js/trueglide/offline/harvest_state.js";
 // TrueGlide: an offline board file is decoded with the MSP code table
@@ -273,6 +266,7 @@ export default defineComponent({
                     );
                     // TrueGlide (28/12/2026) : changements préparés de la carte du même drone, pas encore envoyés : ils
                     // seraient perdus
+                    const { pendingReplacedBy } = await import("../../js/trueglide/offline/nombre.js");
                     const pending = pendingReplacedBy(rec);
                     if (pending && !(await askConfirm(i18n.getMessage("tfOfflineOpenDiscard", [pending])))) {
                         return;
