@@ -1,5 +1,5 @@
 # TrueGlide Configurator : contrôle automatique (audit du 06/11/2026, constat 13).
-# Les commits portent « [skip ci] » (règle de Johann) : le contrôle tourne donc aussi chaque nuit et à la demande
+# Les commits portent « [skip ci] » : le contrôle tourne donc aussi chaque nuit et à la demande
 # (onglet Actions > Tests > Run workflow), sur main (= /app/) et sur essai-onglets (= /test/).
 # Dépôt public : les minutes GitHub Actions sont gratuites.
 

@@ -958,7 +958,7 @@ const onMotorTestSwitch = async (checked: boolean) => {
 };
 
 // TrueGlide (2e relecture, point 3) : après chaque fin de test, l'arrêt est relu deux fois sur la carte ; s'il ne
-// correspond pas à la valeur envoyée, Johann est prévenu et le test reste refusé jusqu'à une relecture correcte.
+// correspond pas à la valeur envoyée, le pilote est prévenu et le test reste refusé jusqu'à une relecture correcte.
 const confirmStoppedAfterTest = async (sentStop: number) => {
     await wait(300);
     // test relancé entre-temps : pas de fausse alerte (audit du 07/11/2026, mineur)

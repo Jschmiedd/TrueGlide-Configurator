@@ -224,7 +224,7 @@ const serialTiles = computed(() =>
     })),
 );
 
-// TrueGlide (choix de Johann, 05/12): the table every time the tab opens, the tiles only after a click on
+// TrueGlide (05/12): the table every time the tab opens, the tiles only after a click on
 // « Tuiles ». Nothing is remembered: the next opening shows the table again.
 const viewMode = ref<"table" | "tiles">("table");
 function setViewMode(mode: "table" | "tiles") {

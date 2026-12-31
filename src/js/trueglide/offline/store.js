@@ -7,7 +7,7 @@
 import { FORMAT, VERSION, enAttenteDeListe } from "./board.js";
 import { forbiddenWrite } from "./safety.js";
 
-// TrueGlide (11/12/2026) : 6 cartes au lieu de 3 (demande de Johann). Mémoire du navigateur pleine : writeAll() refuse
+// TrueGlide (11/12/2026) : 6 cartes au lieu de 3. Mémoire du navigateur pleine : writeAll() refuse
 // l'ajout avec un message, et les cartes déjà gardées ne changent pas.
 export const MAX_BOARDS = 6;
 const KEY = "trueglide-cartes-hors-ligne";

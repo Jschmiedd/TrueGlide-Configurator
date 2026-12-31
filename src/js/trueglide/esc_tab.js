@@ -7,7 +7,7 @@
 // Version figée de la page de TrueGlide ESC Configurator (dépôt Jschmiedd/TrueGlide-ESC-Configurator) : v44
 // (318101c ; nouvelle adresse, versions précédentes laissées telles quelles). Comme la v43, plus : après un flash qui
 // n'a pas abouti, rien n'est écrit dans l'ESC tant qu'il n'a pas été relu. Validée au banc TGE-V44 (16/12) ; même
-// version que /app/ du site ESC (décision de Johann du 16/12 : « OUI POUR APP EN V44 », « et onglet trueglide esc en v44 »).
+// version que /app/ du site ESC.
 export const ESC_TAB_URL = "https://jschmiedd.github.io/TrueGlide-ESC-Configurator/onglet/v44/";
 export const ESC_TAB_ORIGIN = new URL(ESC_TAB_URL).origin;
 

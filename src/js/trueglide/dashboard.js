@@ -104,7 +104,7 @@ export function rssiPercent(rssi) {
     return Math.round((Math.max(0, Math.min(1023, rssi)) / 1023) * 100);
 }
 
-// TrueGlide (07/11/2026, vu par Johann : radio éteinte, « Liaison radio 88 % ») : le firmware garde la dernière valeur
+// TrueGlide (07/11/2026, vu au banc : radio éteinte, « Liaison radio 88 % ») : le firmware garde la dernière valeur
 // RSSI quand le signal est perdu. Si la carte signale une perte du signal radio (failsafe / RX_FAILSAFE), la liaison
 // affichée est 0 (« — »), jamais une ancienne valeur.
 export function linkPercent(rssi, failsafe) {
