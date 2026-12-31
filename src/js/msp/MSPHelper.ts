@@ -25,6 +25,7 @@ import { gui_log } from "../gui_log";
 import { useFlightControllerStore } from "../../stores/fc";
 import semver from "semver";
 import { createPinia, getActivePinia, setActivePinia } from "pinia";
+import { createApp, effect, stop } from "vue";
 import vtxDeviceStatusFactory from "../utils/VtxDeviceStatus/VtxDeviceStatusFactory";
 import MSP from "../msp";
 import MSPCodes, { MSP2TextType } from "./MSPCodes";
@@ -3347,6 +3348,8 @@ window.mspHelper = mspHelper;
  * TrueGlide (28/12/2026, audit du protocole hors ligne) : décode une réponse dans un état à part (un autre Pinia, copie
  * de l'état de la carte branchée, pour la même version d'API), sans rien changer à l'état de la carte. Sert à montrer
  * chaque champ avant → après d'une écriture d'onglet.
+ * Appelé aussi pendant l'affichage d'un composant : là, Pinia rend le magasin de l'application même si un autre est
+ * actif ; runWithContext d'une application à part passe avant. effect() : ce que le décodage lit et écrit ne redessine rien.
  * @returns l'état décodé, ou null (code sans décodeur, erreur)
  */
 export function decodeIsolated(code: number, bytes: Uint8Array): Record<string, unknown> | null {
@@ -3355,21 +3358,30 @@ export function decodeIsolated(code: number, bytes: Uint8Array): Record<string, 
         return null;
     }
     const previous = getActivePinia();
-    const base = JSON.parse(JSON.stringify(useFlightControllerStore().$state)) as Record<string, unknown>;
-    setActivePinia(createPinia());
-    try {
-        const store = useFlightControllerStore();
-        store.$patch(base);
-        const copy = Uint8Array.from(bytes);
-        decode.call(mspHelper, new MspDataView(copy.buffer), { dataView: new MspDataView(copy.buffer) } as MspFrame);
-        return JSON.parse(JSON.stringify(store.$state)) as Record<string, unknown>;
-    } catch {
-        return null;
-    } finally {
-        if (previous) {
-            setActivePinia(previous);
+    let decoded: Record<string, unknown> | null = null;
+    const run = effect(() => {
+        try {
+            const base = JSON.parse(JSON.stringify(useFlightControllerStore().$state)) as Record<string, unknown>;
+            const pinia = createPinia();
+            const app = createApp({});
+            app.use(pinia);
+            decoded = app.runWithContext(() => {
+                const store = useFlightControllerStore();
+                store.$patch(base);
+                const copy = Uint8Array.from(bytes);
+                const frame = { dataView: new MspDataView(copy.buffer) } as MspFrame;
+                decode.call(mspHelper, new MspDataView(copy.buffer), frame);
+                return JSON.parse(JSON.stringify(store.$state)) as Record<string, unknown>;
+            });
+        } catch {
+            decoded = null;
         }
+    });
+    stop(run);
+    if (previous) {
+        setActivePinia(previous);
     }
+    return decoded;
 }
 export { mspHelper };
 export default MspHelper;

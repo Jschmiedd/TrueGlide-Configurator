@@ -4,7 +4,7 @@
 // d'eux (par le pilote, ou parce que la vraie carte l'a refusé). Un onglet renvoie toute sa page : enlever la commande ne
 // suffit pas, la valeur finale doit redevenir celle de la récolte (ou du dernier envoi) partout.
 
-import { contexteDe, lignesDe, retourRecolte } from "./accord.js";
+import { accorde, contexteDe, lignesDe, retourRecolte } from "./accord.js";
 import { OfflineBoard, ancienneVersion, refairePreparation } from "./board.js";
 import { changementsRecoltes, cleDe, profilsChanges, reglagesPerdus } from "./changements.js";
 import { profilsActifs } from "./delta.js";
@@ -122,7 +122,7 @@ export function lignesPreparees(rec, codes, decode = () => null) {
     const changements = changementsRecoltes(rec);
     // pages dont aucune lecture ne rend les valeurs : dites par leur nom
     const illisibles = (rec.notReread ?? []).filter((c) => rec.writes.some((w) => Number(w.code) === Number(c)));
-    return [
+    const lignes = [
         ...changements.map((c) => ({
             contexte: c.contexte,
             texte: c.profil ? profilEnClair(c.profil, mots(c.avant)[1], mots(c.apres)[1]) : enClair(c.avant, c.apres),
@@ -132,11 +132,20 @@ export function lignesPreparees(rec, codes, decode = () => null) {
         ...autresChangements(rec, codes, changements, decode, Infinity),
         ...illisibles.map((c) => ({ contexte: "", texte: nomDe(c), retirable: false })),
     ];
+    // des écritures, mais aucun changement : montrées quand même, jamais une écriture cachée
+    const gardees = lignes.length ? [] : rec.writes.filter((w) => w.cli === undefined || !estProfil(w.cli));
+    return [...lignes, ...gardees.map((w) => ({ contexte: "", texte: w.cli ?? nomDe(w.code), retirable: false }))];
 }
 
-// Écritures sans effet sur le résultat (page d'un onglet dont le seul changement a été retiré, « profile N » resté seul…)
-const LIMITE = 80;
-function simplifier(rec, codes) {
+// une page d'onglet a pu changer ce réglage sans qu'on puisse le relire : sa commande n'est jamais jugée inutile
+function peutEtreCache(rec, cli) {
+    const nom = cli.match(VALEUR)?.[1].toLowerCase();
+    const relu = nom ? accorde(rec, nom) : (rec.table?.familles ?? []).includes(genreDe(cli));
+    return !relu && rec.writes.some((w) => w.cli === undefined);
+}
+
+// ce que la préparation donne, pour comparer deux façons d'y arriver
+function etatFinal(rec) {
     const etat = (r) =>
         JSON.stringify([
             Object.entries(r.lignes ?? {}).sort(),
@@ -145,6 +154,7 @@ function simplifier(rec, codes) {
                 .sort(),
             Object.entries(r.msp).sort(),
             r.profils ?? null,
+            r.notReread ?? [],
             currentProfiles(r),
         ]);
     // familles relues mais pas changées : comme à la récolte
@@ -156,21 +166,29 @@ function simplifier(rec, codes) {
         }
         return r;
     };
+    return etat(normal(copier(rec)));
+}
+
+// Écritures sans effet sur le résultat (page d'un onglet dont le seul changement a été retiré, « profile N » resté seul…)
+const LIMITE = 80;
+function simplifier(rec, codes) {
     let courant = rec;
-    const voulu = etat(normal(copier(rec)));
+    const voulu = etatFinal(rec);
     for (let encore = true; encore;) {
         encore = false;
         const w = courant.writes;
         const pages = [...new Set(w.filter((x) => x.cli === undefined).map((x) => x.code))];
         const seules =
-            w.length <= LIMITE ? w.map((x, i) => (x.cli === undefined ? null : i)).filter((i) => i !== null) : [];
+            w.length <= LIMITE
+                ? [...w.keys()].filter((i) => w[i].cli !== undefined && !peutEtreCache(courant, w[i].cli))
+                : [];
         const essais = [
             ...pages.map((code) => (x) => x.code !== code || x.cli !== undefined),
             ...seules.reverse().map((i) => (_, n) => n !== i),
         ];
         for (const garder of essais) {
             const essai = sauver(courant, codes, w.filter(garder));
-            if (etat(normal(copier(essai))) === voulu) {
+            if (etatFinal(essai) === voulu) {
                 courant = essai;
                 encore = true;
                 break;
@@ -178,6 +196,48 @@ function simplifier(rec, codes) {
         }
     }
     return courant;
+}
+
+// Commandes d'un réglage que la liste des changements ne montre pas : « set p_roll = 50 », puis remis à 45
+function sansEffet(rec, changements) {
+    const { scope } = profileSections(rec);
+    const actifs = { ...harvestedProfiles(rec) };
+    const cles = new Set(changements.map((c) => c.cle));
+    return rec.writes.filter((w) => {
+        if (w.cli === undefined) {
+            return false;
+        }
+        if (estProfil(w.cli)) {
+            actifs[genreDe(w.cli)] = Number(mots(w.cli)[1]);
+            return false;
+        }
+        const genre = scope[w.cli.match(VALEUR)?.[1].toLowerCase()];
+        return !peutEtreCache(rec, w.cli) && !cles.has(cleDe(genre ? `${genre} ${actifs[genre]}` : "", w.cli));
+    });
+}
+
+/** À l'enregistrement : ce qui revient à la récolte n'est plus à envoyer. Une écriture gardée est toujours montrée. */
+export function nettoyer(rec, codes) {
+    if (!rec.writes.length || !rec.mspAvant) {
+        return;
+    }
+    const depart = copier(rec);
+    retourRecolte(depart);
+    if (etatFinal(depart) === etatFinal(rec)) {
+        retourRecolte(rec);
+        return;
+    }
+    const inutiles = new Set(sansEffet(rec, changementsRecoltes(rec)));
+    if (inutiles.size) {
+        const essai = sauver(
+            rec,
+            codes,
+            rec.writes.filter((w) => !inutiles.has(w)),
+        );
+        if (etatFinal(essai) === etatFinal(rec)) {
+            remplacer(rec, essai);
+        }
+    }
 }
 
 // Retire un réglage : ses commandes d'abord ; si une page d'onglet l'écrit encore, sa valeur d'avant est remise après elle.

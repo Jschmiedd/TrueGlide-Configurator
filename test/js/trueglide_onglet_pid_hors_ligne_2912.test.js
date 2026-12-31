@@ -43,6 +43,9 @@ function setup() {
         pidProfileNames: ["A"],
         rateProfileNames: ["B"],
     });
+    for (const axe of fc.pids) {
+        axe.fill(45);
+    }
     const rec = emptyRecording();
     rec.carte = { profil: 0, profilRate: 0 };
     // lectures récoltées = ce que l'onglet enverra sans changement

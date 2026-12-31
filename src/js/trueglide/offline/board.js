@@ -10,6 +10,7 @@ import { hasSendCheck } from "../studio_tab.js";
 import { FrameReader, encodeCli, encodeResponse, fromHex, hex, parametreRepete } from "./frames.js";
 import { applyWrite } from "./writes.js";
 import {
+    accorde,
     apresCommande,
     apresEcriture,
     apresSet,
@@ -23,6 +24,7 @@ import {
     rejouerApresOnglets,
     repondreCurseurs,
     retourRecolte,
+    valeurEnPlace,
     vueDe,
     contexteDe,
     curseursDemandes,
@@ -31,6 +33,7 @@ import { cleCommande, cleMsp, nomAffiche } from "./lignes.js";
 import { currentProfiles, harvestedProfiles, knownSettings, profileSwitch, setName } from "./profiles.js";
 import { applyToViewedProfile, profileResponse, selectProfile, shareCommonBytes } from "./profile_harvest.js";
 import { plageMesuree, suiteFausse } from "./table.js";
+import { nettoyer } from "./retirer.js";
 import { readKeysOf } from "./tab_reread.js";
 import { ajouterACorriger, commandeACorriger, ligneACorriger, lignesLisibles, retirerACorriger } from "./a_corriger.js";
 
@@ -315,6 +318,8 @@ const TRACKED = [
 ];
 const ERROR_REPLY = 0x21; // « ! »
 
+const refusee = (reponse) => /^###ERROR/.test(String(reponse?.[0] ?? ""));
+
 const valeurs = (rec) => ({ lignes: { ...rec.lignes }, familles: { ...rec.familles } });
 // clés de « À corriger » des réglages dont la valeur a changé depuis valeurs()
 function clesChangees(rec, avant) {
@@ -543,6 +548,9 @@ export class OfflineBoard {
                 );
             }
         }
+        if (names) {
+            nettoyer(this.rec, this.codes);
+        }
         retirerACorriger(this.rec, (cle, page) => this.accepted.has(cle) || this.accepted.has(page));
         const refusees = this.refused.map((x) => ligneACorriger(x));
         if (refusees.length) {
@@ -601,10 +609,8 @@ export class OfflineBoard {
             const set = text.match(/^(\w+)\s*=\s*(.*)$/);
             if (set) {
                 const value = set[2].trim();
-                const before = this.rec.writes.length;
                 // valeur vide : refusée par le CLI hors ligne, comme « set nom = »
-                this.cli(`set ${set[1]} = ${value}`);
-                const kept = this.rec.writes.length > before;
+                const kept = !refusee(this.cli(`set ${set[1]} = ${value}`));
                 const echo = new TextEncoder().encode(`${set[1]} = ${value}`);
                 return { reply: encodeResponse(m.version, m.code, kept ? echo : new Uint8Array(0), !kept) };
             }
@@ -638,6 +644,8 @@ export class OfflineBoard {
                     event: { refus: `réglage simplifié refusé : ${blocked}` },
                 };
             }
+            const etat = () => JSON.stringify([this.rec.msp, this.rec.profils, this.rec.lignes]);
+            const etatAvant = etat();
             if (!ecrireCurseurs(this.rec, names, m.payload ?? new Uint8Array(0))) {
                 const off = sliderChanges(m.payload ?? new Uint8Array(0), harvested);
                 if (off && off.every((i) => this.keepSliderOff(SLIDER_MODE_OFF[i]))) {
@@ -666,7 +674,9 @@ export class OfflineBoard {
                     event: { refus: SIMPLIFIED_REFUSAL },
                 };
             }
-            this.rec.writes.push({ code: m.code, payload: hex(m.payload) });
+            if (etat() !== etatAvant) {
+                this.rec.writes.push({ code: m.code, payload: hex(m.payload) });
+            }
             return { reply: encodeResponse(m.version, m.code) };
         }
         const calcul = repondreCurseurs(this.rec, names, m.code, m.payload ?? new Uint8Array(0));
@@ -731,6 +741,11 @@ export class OfflineBoard {
             if (names) {
                 shareCommonBytes(this.rec, names);
                 apresEcriture(this.rec, names, avant);
+                // page renvoyée sans rien changer : pas gardée (une écriture préparée est toujours montrée)
+                const apres = vueDe(this.rec, names, cles);
+                if (applied && cles.length && cles.every((k) => apres[k] === avant[k])) {
+                    this.rec.writes.pop();
+                }
             }
             return { reply: encodeResponse(m.version, m.code) };
         }
@@ -778,9 +793,7 @@ export class OfflineBoard {
         if (this.rec.writes.some((w) => String(w.cli ?? "").toLowerCase() === cmd.toLowerCase())) {
             return true;
         }
-        const before = this.rec.writes.length;
-        this.cli(cmd);
-        return this.rec.writes.length > before;
+        return !refusee(this.cli(cmd));
     }
 
     readRefused(code) {
@@ -926,6 +939,11 @@ export class OfflineBoard {
         const value = set ? firmwareValue(this.rec, name, c.replace(/^[^=]*=/, "").trim()) : null;
         if (set && suiteFausse(name, value)) {
             return [`###ERROR ${c} : nombre de valeurs faux, refusé (rien n'est gardé pour l'envoi)`];
+        }
+        // déjà la valeur en place (« 014 » pour 14) : pas gardé. Un onglet a pu changer un réglage qu'on ne relit pas : gardé
+        const connue = accorde(this.rec, name) || this.rec.writes.every((w) => w.cli !== undefined);
+        if (set && connue && value === valeurEnPlace(this.rec, name)) {
+            return [firmwareReply(c, this.rec)];
         }
         avantChangement(this.rec);
         if (set) {

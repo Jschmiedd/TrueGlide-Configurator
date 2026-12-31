@@ -140,10 +140,10 @@ describe("page d'un onglet refusée par la vraie carte", () => {
         const b = ouvrir(board);
         b.cliFromTab("set p_roll = 50");
         enregistrer(b);
-        page(b, "MSP_SET_PID", PID, { 0: 45, 1: 99 });
+        page(b, "MSP_SET_PID", PID, { 0: 55, 1: 99 });
         await refuser("MSP_SET_PID");
         expect(board.writes).toEqual([{ cli: "set p_roll = 50" }]);
-        expect(aCorriger().sort()).toEqual(["i_roll (profile 0) = 99", "p_roll (profile 0) = 45"]);
+        expect(aCorriger().sort()).toEqual(["i_roll (profile 0) = 99", "p_roll (profile 0) = 55"]);
     });
 
     it("réglage que le CLI prépare aussi : pas perdu, pas noté", async () => {
@@ -250,6 +250,60 @@ describe("nombre de changements préparés : des réglages, le même partout", (
         b.cliFromTab("set p_roll = 45");
         enregistrer(b);
         expect(nombre()).toEqual([]);
+        expect(board.writes).toEqual([]);
+    });
+
+    // jamais une écriture gardée que la liste ne montre pas : le bouton d'envoi manquerait, et une récolte l'effacerait
+    it("déjà la valeur de la carte, écrite autrement (« 014 » pour 14) : pas gardée", () => {
+        const b = ouvrir(board);
+        expect(b.cliFromTab("set motor_poles = 014")[0]).toMatch(/^motor_poles set to 0?14/);
+        enregistrer(b);
+        expect(nombre()).toEqual([]);
+        expect(board.writes).toEqual([]);
+    });
+
+    it("page enregistrée sans rien changer : pas gardée ; avec un changement : gardée", () => {
+        const b = ouvrir(board);
+        page(b, "MSP_SET_PID", PID, {});
+        page(b, "MSP_SET_SIMPLIFIED_TUNING", `${C.MSP_SIMPLIFIED_TUNING}:`, {});
+        expect(board.writes).toEqual([]);
+        expect(nombre()).toEqual([]);
+        page(b, "MSP_SET_PID", PID, { 0: 60 });
+        expect(board.writes).toHaveLength(1);
+        expect(nombre()).toEqual(["profile 0 p_roll : 45 → 60"]);
+    });
+
+    it("réglage remis comme avant, à côté d'un autre : seul l'autre part", () => {
+        const b = ouvrir(board);
+        ["set p_roll = 50", "set osd_rssi_alarm = 21", "set p_roll = 45"].forEach((c) => b.cliFromTab(c));
+        enregistrer(b);
+        expect(board.writes).toEqual([{ cli: "set osd_rssi_alarm = 21" }]);
+        expect(nombre()).toEqual(["osd_rssi_alarm : 20 → 21"]);
+    });
+
+    it("page qui change un réglage remis ensuite au CLI à la valeur de la carte : le retour part aussi", () => {
+        const b = ouvrir(board);
+        page(b, "MSP_SET_PID", PID, { 0: 60, 1: 99 });
+        b.cliFromTab("set p_roll = 45");
+        enregistrer(b);
+        expect(board.writes.at(-1)).toEqual({ cli: "set p_roll = 45" });
+        expect(nombre()).toEqual(["profile 0 i_roll : 80 → 99"]);
+    });
+
+    it("réglage que l'onglet a changé sans qu'on puisse le relire : la commande du pilote est gardée", () => {
+        const b = ouvrir(board);
+        board.table.ecartes.push("d_yaw");
+        page(b, "MSP_SET_PID", PID, { 8: 33 });
+        const avant = board.cli["dump all"].find((l) => /^set d_yaw = /.test(l));
+        b.cliFromTab(avant);
+        enregistrer(b);
+        expect(board.writes.at(-1)).toEqual({ cli: avant });
+    });
+
+    it("carte gardée avec des écritures sans aucun changement : montrées et comptées", () => {
+        board.writes = [{ cli: "set motor_poles = 014" }];
+        board.mspAvant = { ...board.msp };
+        expect(nombre()).toEqual(["set motor_poles = 014"]);
     });
 
     it("page qu'aucune lecture ne rend : comptée et nommée, jamais cachée", () => {
