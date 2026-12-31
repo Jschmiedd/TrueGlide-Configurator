@@ -277,11 +277,14 @@ export const PENDING_REREAD_REFUSAL =
     "un envoi attend d'être relu sur la vraie carte : branchez-la d'abord (elle est relue à la connexion), puis préparez d'autres changements.";
 // (E7) changements déjà préparés sur la carte simulée, qui n'a pas pu s'ouvrir cette fois : l'envoi ne prend qu'eux
 export const SIMULATED_FIRST_REFUSAL = "des changements sont déjà préparés sur la carte simulée : envoyez-les d'abord.";
+/** Carte simulée enregistrée dont la liste à envoyer n'est pas faite, ou dont l'enregistrement a été coupé. */
+export const enAttenteDeListe = (rec) => Boolean(rec?.simulee?.listePerimee || rec?.simulee?.enregistrementEnCours);
+
 function preparationBlocked(rec) {
     if (rec.enAttenteRelecture) {
         return PENDING_REREAD_REFUSAL;
     }
-    return rec.simulee?.commandes?.length || rec.simulee?.listePerimee ? SIMULATED_FIRST_REFUSAL : null;
+    return rec.simulee?.commandes?.length || enAttenteDeListe(rec) ? SIMULATED_FIRST_REFUSAL : null;
 }
 // ce que « save » garde et que « exit » remet
 const TRACKED = [

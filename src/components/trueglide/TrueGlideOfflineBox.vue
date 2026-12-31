@@ -452,6 +452,8 @@ function showResult(r) {
         state.sent = msg("tfOfflineSendSaveFailed", [r.reply]);
     } else if (r.reason === "saveIncertain") {
         state.sent = msg("tfOfflineSendSaveUncertain", [r.reply, r.file]);
+    } else if (r.reason === "enregistrementPerdu") {
+        state.sent = `${msg("tfOfflineNothingSent")} ${msg("tfOfflineSaveLost")}`;
     } else if (r.reason === "listePerimee") {
         state.sent = msg("tfOfflineSendListStale");
     } else if (r.reason === "deuxCartes") {

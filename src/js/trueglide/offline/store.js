@@ -4,7 +4,7 @@
 // numéro unique de la carte). Une seule est « active » : c'est elle que la carte hors ligne ouvre, et que
 // loadBoard() / saveBoard() lisent et écrivent. Le fichier carte s'enregistre aussi sur l'ordinateur.
 
-import { FORMAT, VERSION } from "./board.js";
+import { FORMAT, VERSION, enAttenteDeListe } from "./board.js";
 import { forbiddenWrite } from "./safety.js";
 
 // TrueGlide (11/12/2026) : 6 cartes au lieu de 3 (demande de Johann). Mémoire du navigateur pleine : writeAll() refuse
@@ -149,7 +149,7 @@ export function commandesSimulees(rec) {
 /** Changements préparés pas encore envoyés d'une carte gardée : commandes de la carte simulée, sinon écritures. */
 export function pendingCount(rec) {
     // liste pas encore recalculée : au moins un changement
-    return commandesSimulees(rec).length || rec?.writes?.length || (rec?.simulee?.listePerimee ? 1 : 0);
+    return commandesSimulees(rec).length || rec?.writes?.length || (enAttenteDeListe(rec) ? 1 : 0);
 }
 
 /**

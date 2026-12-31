@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import MSPCodes from "../../src/js/msp/MSPCodes";
 import { createPinia, setActivePinia } from "pinia";
 import { OfflineBoard, emptyRecording, writeCodes } from "../../src/js/trueglide/offline/board.js";
+import { encodeRequest } from "../../src/js/trueglide/offline/frames.js";
+import { i18n } from "../../src/js/localization";
 import { CarteSimulee, actualiserListe } from "../../src/js/trueglide/offline/simulation.js";
 import { dumpDelta } from "../../src/js/trueglide/offline/delta.js";
 import { addBoard, loadBoard, pendingCount } from "../../src/js/trueglide/offline/store.js";
@@ -70,6 +72,54 @@ describe("liste à envoyer de la carte simulée pas encore calculée", () => {
     it("liste déjà à jour : rien n'est recalculé", async () => {
         expect(await actualiserListe(loadBoard().id)).toBe(true);
         expect(CarteSimulee.prototype.cli).not.toHaveBeenCalled();
+    });
+});
+
+describe("page fermée juste après « Enregistrer », avant la lecture de la mémoire", () => {
+    const EEPROM_WRITE = encodeRequest(MSPCodes.MSP_EEPROM_WRITE);
+    const texte = (t) => new TextEncoder().encode(t);
+    const ouvrir = async () => {
+        vi.spyOn(CarteSimulee.prototype, "envoyer").mockReturnValue();
+        const port = new OfflineBoardSerial();
+        await port.connect();
+        return port;
+    };
+
+    it.each([
+        ["bouton d'un onglet", [EEPROM_WRITE]],
+        ["« save » d'un preset", [texte("\u0002save\n\u0003")]],
+        ["« save » tapé dans le CLI", [texte("#"), texte("save\n")]],
+        ["« save noreboot » tapé dans le CLI", [texte("#"), texte("save noreboot\n")]],
+    ])("%s : noté tout de suite, compté comme pas envoyé", async (_, envois) => {
+        const port = await ouvrir();
+        for (const octets of envois) {
+            await port.send(octets);
+        }
+        clearTimeout(port.relectureEnAttente?.timer);
+        expect(loadBoard().simulee).toMatchObject({ enregistrementEnCours: true, commandes: [] });
+        expect(pendingCount(loadBoard())).toBe(1);
+        // page rouverte : dit au pilote, et toujours noté jusqu'au prochain enregistrement complet
+        const dit = vi.spyOn(i18n, "getMessage");
+        await ouvrir();
+        expect(dit).toHaveBeenCalledWith("tfOfflineSaveLost");
+        expect(loadBoard().simulee.enregistrementEnCours).toBe(true);
+    });
+
+    it("mémoire lue : la note est retirée et la liste est faite", async () => {
+        const port = await ouvrir();
+        await port.send(EEPROM_WRITE);
+        clearTimeout(port.relectureEnAttente.timer);
+        await port.memoireEnregistree(new Uint8Array([1, 2, 3]), cartes.x, null);
+        expect(loadBoard().simulee.enregistrementEnCours).toBeUndefined();
+        expect(loadBoard().simulee.commandes).toEqual(["set osd_tim1 = 2816"]);
+    });
+
+    it("lecture ou réglage sans enregistrement : rien n'est noté", async () => {
+        const port = await ouvrir();
+        await port.send(encodeRequest(MSPCodes.MSP_PID));
+        await port.send(texte("#"));
+        await port.send(texte("set p_roll = 50\n"));
+        expect(loadBoard().simulee.enregistrementEnCours).toBeUndefined();
     });
 });
 

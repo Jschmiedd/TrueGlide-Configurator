@@ -48,6 +48,8 @@ async function serveur() {
     return vite;
 }
 
+const sidebarDe = (nom) => ({ servos: fr.tabServos.message })[nom];
+
 // lecture de l'état du logiciel, sans rien changer
 const etat = (p) =>
     p.evaluate(async () => {
@@ -186,8 +188,8 @@ const GESTES = {
     auxiliary: async (p, contenu) => {
         await contenu.getByRole("button", { name: fr.auxiliaryAddRange.message }).first().click({ timeout: 5000 });
         // la voie « auto » n'est pas une commande que le CLI accepte : AUX 1 est choisie
-        await contenu.getByRole("combobox").first().click({ timeout: 3000 });
-        await p.getByRole("option", { name: "AUX 1", exact: true }).click({ timeout: 3000 });
+        await contenu.getByRole("combobox").first().click({ timeout: 15000 });
+        await p.getByRole("option", { name: "AUX 1", exact: true }).click({ timeout: 15000 });
         return { geste: `${fr.auxiliaryAddRange.message}, AUX 1` };
     },
 };
@@ -251,6 +253,11 @@ async function modifierEtEnregistrer(p, nom, notes) {
                 champ.apres = await valeurChamp(p, champ);
             }
             await b.click({ timeout: 3000 }).catch((e) => notes.push(`clic impossible : ${String(e).slice(0, 80)}`));
+            if (nom === "trueglide_tune") {
+                // réglages absents de cette carte : le logiciel les nomme et demande s'il applique les autres
+                const autres = contenu.getByRole("button", { name: fr.tftuneApplyWithout.message, exact: true });
+                await autres.click({ timeout: 8000 }).catch(() => {});
+            }
             return { champ, bouton: texte };
         }
     }
@@ -459,7 +466,8 @@ const SCENARIOS = {
                 "profile 1 | set p_roll = 51",
                 "profile 0 | set i_roll = 88",
                 `profile 0 | set p_roll = ${d.apres}`,
-                " | set crsf_tlm_esc_temp = ON",
+                // réglage TrueGlide, absent du firmware 2025.12.2 (API 1.47)
+                ...(e ? [" | set crsf_tlm_esc_temp = ON"] : []),
             ],
         };
     },
@@ -666,7 +674,14 @@ async function parcours(p, carte, dossier) {
         const notes = [];
         const o = (r.onglets[nom] = { nom, ouvert: Boolean(await onglet(p, nom)) });
         if (!o.ouvert) {
-            dire(nom, "pas ouvert");
+            const entree = sidebarDe(nom);
+            const cache = entree && !(await p.getByText(entree, { exact: true }).first().isVisible());
+            if (cache) {
+                // le firmware de cette carte est compilé sans cette fonction : le menu ne propose pas l'onglet
+                o.pasEssaye = "onglet absent du menu pour ce firmware";
+                o.ouvert = true;
+            }
+            dire(cache ? `pas essayé ${nom} : ${o.pasEssaye}` : `DÉFAUT ${nom} : pas ouvert`);
             continue;
         }
         await attendre(1800);

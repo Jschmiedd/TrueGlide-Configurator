@@ -11,6 +11,7 @@ import {
     OfflineBoard,
     Recorder,
     commandKey,
+    enAttenteDeListe,
     writeCodes,
 } from "../trueglide/offline/board.js";
 import { FrameReader, encodeCli, encodeResponse } from "../trueglide/offline/frames.js";
@@ -36,6 +37,7 @@ import {
 import { boardChanged, offlineState } from "../trueglide/offline/harvest_state.js";
 import { isSettingCommand } from "../trueglide/cli_safety.js";
 import MSPCodes from "../msp/MSPCodes";
+import { i18n } from "../localization";
 import { gui_log } from "../gui_log";
 import {
     ajouterACorriger,
@@ -173,7 +175,7 @@ class OfflineBoardSerial extends EventTarget {
                 console.warn(`${this.logHead} carte simulée inutilisable :`, e);
                 this.carte?.arreter();
                 this.carte = null;
-                if (recording.simulee?.commandes?.length || recording.simulee?.listePerimee) {
+                if (recording.simulee?.commandes?.length || enAttenteDeListe(recording)) {
                     // (contre-audit de 0829b0a1, E7) ses changements préparés restent, à envoyer ; rien d'autre n'est
                     // préparé avant (board.js)
                     gui_log("Carte hors ligne : carte simulée inutilisable, ses changements préparés sont gardés.");
@@ -212,6 +214,9 @@ class OfflineBoardSerial extends EventTarget {
             } finally {
                 offlineState.preparing = false;
             }
+        }
+        if (recording.simulee.enregistrementEnCours) {
+            gui_log(`Carte hors ligne : ${i18n.getMessage("tfOfflineSaveLost")}`);
         }
         const uid = uidNombres(recording.carte?.uid);
         this.carte = new CarteSimulee(simulation);
@@ -255,6 +260,7 @@ class OfflineBoardSerial extends EventTarget {
     enregistrementSansRedemarrage() {
         // tout ce qui est en mémoire vive est enregistré, CLI compris
         this.nonEnregistres = 0;
+        this.noterEnregistrement();
         clearTimeout(this.relectureEnAttente?.timer);
         const carte = this.carte;
         const lire = async () => {
@@ -271,6 +277,16 @@ class OfflineBoardSerial extends EventTarget {
         lire.timer = setTimeout(lire, 1000);
     }
 
+    // La mémoire de la carte simulée n'est lue qu'un peu après l'enregistrement : une page fermée entre les deux perdrait
+    // le réglage. C'est noté tout de suite dans le navigateur ; l'envoi s'arrête tant que la mémoire n'est pas gardée.
+    noterEnregistrement() {
+        const rec = loadBoardById(this.boardId);
+        if (rec?.simulee && (rec.rev ?? 0) === (this.rev ?? 0)) {
+            rec.simulee.enregistrementEnCours = true;
+            this.garder(rec);
+        }
+    }
+
     // mémoire des réglages de la carte simulée gardée, et commandes à envoyer recalculées
     async memoireEnregistree(eeprom, simulation, uid) {
         // TrueGlide (contre-audit de b6528127, D2) : la carte ouverte (son identifiant), pas la carte active
@@ -281,6 +297,7 @@ class OfflineBoardSerial extends EventTarget {
         }
         rec.simulee.eeprom = versBase64(eeprom);
         rec.simulee.listePerimee = true;
+        delete rec.simulee.enregistrementEnCours;
         if (!this.garder(rec)) {
             return;
         }
@@ -551,6 +568,7 @@ class OfflineBoardSerial extends EventTarget {
             this.cliDemandees.push(m.command.trim().replace(/\s+/g, " "));
             if (/^save\b/i.test(m.command.trim())) {
                 this.garderRefus();
+                this.noterEnregistrement();
             }
             return null;
         }
@@ -603,7 +621,9 @@ class OfflineBoardSerial extends EventTarget {
                 return;
             } else if (/^save\s+noreboot$/i.test(ligne)) {
                 this.enregistrementSansRedemarrage();
-            } else if (ligne && !/^save\b|^batch\b/i.test(ligne) && !CLI_READ.test(ligne)) {
+            } else if (/^save\b/i.test(ligne)) {
+                this.noterEnregistrement();
+            } else if (ligne && !/^batch\b/i.test(ligne) && !CLI_READ.test(ligne)) {
                 this.nonEnregistres++;
             }
             passe.push(...Array.from(ligne, (c) => c.charCodeAt(0)), o);

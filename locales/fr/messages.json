@@ -10226,6 +10226,12 @@
     "tfTableMissing": {
         "message": "CLI et onglets pas reliés sur cette carte (récolte sans contrôle) : refaites une récolte."
     },
+    "tfOfflineNothingSent": {
+        "message": "Rien n'a été envoyé."
+    },
+    "tfOfflineSaveLost": {
+        "message": "La page a été fermée pendant votre dernier enregistrement : il est perdu. Ouvrez la carte hors ligne, vérifiez vos derniers réglages, puis enregistrez de nouveau."
+    },
     "tfOfflineSendListStale": {
         "message": "Rien n'a été envoyé : la liste des derniers réglages de la carte simulée n'a pas pu être préparée. Ouvrez la carte hors ligne, enregistrez de nouveau, puis envoyez."
     },

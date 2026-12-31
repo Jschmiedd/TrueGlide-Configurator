@@ -10257,6 +10257,12 @@
     "tfTableMissing": {
         "message": "CLI and tabs are not linked on this board (harvest not checked): harvest again."
     },
+    "tfOfflineNothingSent": {
+        "message": "Nothing was sent."
+    },
+    "tfOfflineSaveLost": {
+        "message": "The page was closed during your last save: it is lost. Open the offline board, check your last settings, then save again."
+    },
     "tfOfflineSendListStale": {
         "message": "Nothing was sent: the list of the latest simulated board changes could not be prepared. Open the offline board, save again, then send."
     },

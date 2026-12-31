@@ -327,6 +327,9 @@ export async function checkBeforeSend() {
     if (own >= 0) {
         setActiveBoard(own);
     }
+    if (loadBoard()?.simulee?.enregistrementEnCours) {
+        return { ok: false, reason: "enregistrementPerdu" };
+    }
     if (loadBoard()?.simulee?.listePerimee) {
         const fresh = await actualiserListe(boardId(loadBoard()));
         boardChanged();

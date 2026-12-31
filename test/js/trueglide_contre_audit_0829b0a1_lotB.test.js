@@ -175,6 +175,13 @@ describe("E7 et E8 : contrôles de l'envoi", () => {
         expect(sent).toEqual([]);
     });
 
+    it("page fermée pendant l'enregistrement : arrêt, dit, les commandes d'avant ne partent pas seules", async () => {
+        const simulee = { eeprom: "AAAA", commandes: ["set p_roll = 50"], enregistrementEnCours: true };
+        const { r, sent } = await sendWith(recording({ simulee }), ["set p_roll = 45"]);
+        expect(r).toEqual({ ok: false, reason: "enregistrementPerdu" });
+        expect(sent).toEqual([]);
+    });
+
     it("E7 : changements sur les deux cartes à la fois : refus, rien n'est envoyé", async () => {
         const board = recording({
             writes: [{ cli: "set i_roll = 90" }],
