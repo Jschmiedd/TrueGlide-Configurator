@@ -60,6 +60,12 @@ function activeProfiles(rec) {
     return a ? { pid: a.profile, rate: a.rateprofile, battery: a.battery_profile } : null;
 }
 
+/** Octet de MSP_SELECT_SETTING : [genre du CLI, numéro]. Même ordre que le firmware : bit batterie d'abord, puis rates. */
+export function profilChoisi(value) {
+    const kind = value & BATTERY_FLAG ? "battery" : value & RATE_FLAG ? "rate" : "pid";
+    return [CLI_NAME[kind], kind === "battery" ? value & ~BATTERY_FLAG : value & ~RATE_FLAG];
+}
+
 // Changement de profil demandé par l'onglet : { ok, cli } ou { ok: false }.
 export function selectProfile(rec, value) {
     const active = activeProfiles(rec);

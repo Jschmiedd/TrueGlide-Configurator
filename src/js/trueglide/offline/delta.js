@@ -4,6 +4,8 @@
 // carte simulée réglée hors ligne se lit en comparant leurs « dump all » : chaque ligne de la carte simulée qui n'est
 // pas dans la vraie carte est une commande à envoyer, dans l'ordre du dump, précédée du profil où elle s'applique.
 
+import { cleReglage, estProfil, identites } from "./lignes.js";
+
 // lignes jamais envoyées : identité de la puce et de la carte, commandes d'enchaînement, et ce que seule la vraie
 // carte peut mesurer (étalonnages des capteurs, compteurs de vol) : la carte simulée ne doit jamais l'écraser
 // TrueGlide (audit du lot 4 de b6528127, P1) : l'ordre des moteurs non plus (jamais préparé hors ligne : les moteurs ne
@@ -96,25 +98,50 @@ export function dumpDelta(realDump, simDump) {
     return commands;
 }
 
-// Même réglage dans deux dumps : « set nom », sinon la commande et son rang (« aux 0 »).
-const cleLigne = (l) => l.match(/^set\s+\w+/i)?.[0] ?? l.split(/\s+/).slice(0, 2).join(" ");
+/** Profils actifs à la fin d'un dump : { profile: 0, rateprofile: 0, … }. */
+export function profilsActifs(dump) {
+    const actifs = finalSelection(dumpLines(dump));
+    return Object.fromEntries(Object.entries(actifs).map(([genre, l]) => [genre, Number(l.split(/\s+/)[1])]));
+}
 
-// « dump all » de la vraie carte après l'envoi : celui de la carte simulée, sauf les commandes pas envoyées (exclues), qui
-// gardent leur ligne d'avant.
+/**
+ * « dump all » de la vraie carte après l'envoi : celui de la carte simulée, sauf les commandes pas envoyées (exclues, leurs
+ * identités : lignes.js), dont le réglage garde ses lignes d'avant.
+ */
 export function dumpApresEnvoi(avant, apres, exclues) {
     if (!exclues.length) {
         return apres;
     }
-    const anciennes = new Map(withContext(dumpLines(avant)).map((e) => [`${e.context}\n${cleLigne(e.line)}`, e.line]));
-    let contexte = "";
-    return dumpLines(apres)
-        .map((l) => {
-            if (PROFIL.test(l)) {
-                contexte = l;
-                return l;
-            }
-            const cle = `${l.startsWith("set ") ? contexte : ""}\n${cleLigne(l)}`;
-            return exclues.includes(l) ? (anciennes.get(cle) ?? l) : l;
-        })
-        .join("\n");
+    const avantLignes = dumpLines(avant);
+    const cles = (lignes) => identites(lignes).map((id, n) => `${id.split("|")[0]}|${cleReglage(lignes[n])}`);
+    const anciennes = new Map();
+    for (const [n, cle] of cles(avantLignes).entries()) {
+        anciennes.set(cle, [...(anciennes.get(cle) ?? []), avantLignes[n]]);
+    }
+    const pasEnvoyees = new Set(exclues);
+    const profilsGardes = new Map(
+        Object.entries(finalSelection(avantLignes)).filter(([genre]) =>
+            exclues.some((id) => estProfil(id.slice(1)) && id.slice(1).startsWith(`${genre} `)),
+        ),
+    );
+    const lignes = dumpLines(apres);
+    const ids = identites(lignes);
+    const cle = cles(lignes);
+    const aRemettre = new Set(cle.filter((_, n) => !estProfil(lignes[n]) && pasEnvoyees.has(ids[n])));
+    // fonction coupée (« feature -GPS ») : le dump simulé n'a que la ligne « feature -GPS », déjà dans l'ancien
+    const out = [];
+    for (const [n, l] of lignes.entries()) {
+        if (!aRemettre.has(cle[n])) {
+            out.push(l);
+        } else if (cle.indexOf(cle[n]) === n) {
+            out.push(...(anciennes.get(cle[n]) ?? []));
+        }
+    }
+    for (const [genre, l] of profilsGardes) {
+        const at = out.findLastIndex((x) => x.startsWith(`${genre} `));
+        if (at >= 0) {
+            out[at] = l;
+        }
+    }
+    return out.join("\n");
 }

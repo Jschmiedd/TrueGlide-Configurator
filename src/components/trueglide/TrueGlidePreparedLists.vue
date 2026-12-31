@@ -26,9 +26,21 @@
     <details v-if="prepared.length" class="mt-3 text-sm" data-testid="prepared">
         <summary class="font-semibold cursor-pointer">{{ msg("tfPreparedTitle", [prepared.length]) }}</summary>
         <ul class="mt-1">
-            <li v-for="(l, i) in prepared" :key="`${i} ${l}`" class="flex flex-wrap items-center gap-2 py-0.5">
-                <code>{{ l }}</code>
-                <UButton size="xs" color="neutral" variant="soft" :disabled="locked" @click="removePrepared(i)">
+            <li
+                v-for="(l, i) in prepared"
+                :key="`${i} ${l.contexte} ${l.texte}`"
+                class="flex flex-wrap items-center gap-2 py-0.5"
+            >
+                <span v-if="l.contexte" class="opacity-70">{{ l.contexte }}</span>
+                <code>{{ l.texte }}</code>
+                <UButton
+                    v-if="l.retirable"
+                    size="xs"
+                    color="neutral"
+                    variant="soft"
+                    :disabled="locked"
+                    @click="removePrepared(i)"
+                >
                     {{ msg("tfToFixRemove") }}
                 </UButton>
             </li>
@@ -43,20 +55,18 @@ import { i18n } from "@/js/localization";
 import { gui_log } from "@/js/gui_log";
 import MSPCodes from "@/js/msp/MSPCodes";
 import { lignesLisibles, listeACorriger, retirerACorriger } from "@/js/trueglide/offline/a_corriger.js";
-import { refairePreparation, writeCodes } from "@/js/trueglide/offline/board.js";
+import { writeCodes } from "@/js/trueglide/offline/board.js";
 import { boardChanged } from "@/js/trueglide/offline/harvest_state.js";
-import { commandesSimulees, saveBoard } from "@/js/trueglide/offline/store.js";
+import { lignesPreparees, retirerLigne } from "@/js/trueglide/offline/retirer.js";
+import { saveBoard } from "@/js/trueglide/offline/store.js";
 
 // locked : carte hors ligne ouverte, récolte ou envoi en cours : la carte gardée ne se change pas d'ici
 const props = defineProps({ rec: { type: Object, required: true }, locked: { type: Boolean, default: false } });
 
 const msg = (key, args) => i18n.getMessage(key, args);
 const toFix = computed(() => listeACorriger(props.rec));
-const simulated = computed(() => commandesSimulees(props.rec));
 const nameOf = (code) => Object.keys(MSPCodes).find((n) => MSPCodes[n] === Number(code)) ?? `MSP ${code}`;
-const prepared = computed(() =>
-    simulated.value.length ? simulated.value : (props.rec.writes ?? []).map((w) => w.cli ?? nameOf(w.code)),
-);
+const prepared = computed(() => lignesPreparees(props.rec).map((l) => ({ ...l, texte: l.cli ?? nameOf(l.code) })));
 
 // carte récoltée (la carte simulée fait tourner le vrai firmware : tout y est relié)
 const report = computed(() => {
@@ -87,17 +97,6 @@ function removeToFix(l) {
 }
 
 function removePrepared(i) {
-    const line = prepared.value[i];
-    if (simulated.value.length) {
-        keep((rec) => (rec.simulee.exclues = [...(rec.simulee.exclues ?? []), line]));
-        return;
-    }
-    keep((rec) =>
-        refairePreparation(
-            rec,
-            writeCodes(MSPCodes),
-            rec.writes.filter((_, n) => n !== i),
-        ),
-    );
+    keep((rec) => retirerLigne(rec, writeCodes(MSPCodes), i));
 }
 </script>

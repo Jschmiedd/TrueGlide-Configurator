@@ -11,6 +11,7 @@
 import { applyCliSet } from "./writes.js";
 import { fromHex, hex } from "./frames.js";
 import { applyToViewedProfile, profileKeys, profileResponse, shareCommonBytes } from "./profile_harvest.js";
+import { cleReglage } from "./lignes.js";
 import { currentProfiles, harvestedProfiles, profileCount, profileSections } from "./profiles.js";
 import { AXES, REGLAGES_CURSEURS, calculerCurseurs } from "./curseurs.js";
 import { famille, familleDe, ligneCompacte, memesLignes, nomsDesFamilles } from "./familles.js";
@@ -35,7 +36,7 @@ const mot = (l) => String(l).trim().split(/\s+/)[0].toLowerCase();
 const lignesDe = (rec, nom) => (rec?.cli?.["dump all"] ?? []).map(ligneCompacte).filter((l) => mot(l) === nom);
 
 // profil où se range un réglage : « profile 1 », ou « » s'il est commun à tous
-function contexteDe(rec, nom) {
+export function contexteDe(rec, nom) {
     const genre = profileSections(rec).scope[nom];
     const n = genre ? currentProfiles(rec)?.[genre] : undefined;
     return genre && Number.isInteger(n) ? `${genre} ${n}` : "";
@@ -333,18 +334,17 @@ export function apresCommande(rec, names, commande) {
         );
         return true;
     }
-    // sans onglet, ou pas confirmée : la ligne du même rang (« rxrange 1 … », « resource MOTOR 1 … ») est remplacée
-    const rang = (l) =>
-        l
-            .split(" ")
-            .slice(0, nom === "resource" || nom === "timer" ? 3 : 2)
-            .join(" ")
-            .toLowerCase();
+    // sans onglet, ou pas confirmée : la ligne du même réglage (« rxrange 1 … », « resource MOTOR 1 … ») est remplacée
     const actuelles = rec.familles?.[nom] ?? recoltees;
+    const cle = cleReglage(c);
+    const at = actuelles.findIndex((l) => cleReglage(l) === cle);
+    // « feature » : la carte liste d'abord toutes les fonctions coupées, puis celles en marche
+    const nouvelles = nom === "feature" && !c.includes(" -") ? [c.replace(" ", " -"), c] : [c];
     rec.familles ??= {};
-    rec.familles[nom] = actuelles.some((l) => rang(l) === rang(c))
-        ? actuelles.map((l) => (rang(l) === rang(c) ? c : l))
-        : [...actuelles, c];
+    rec.familles[nom] =
+        at < 0
+            ? [...actuelles, ...nouvelles]
+            : actuelles.flatMap((l, n) => (n === at ? nouvelles : cleReglage(l) === cle ? [] : [l]));
     return true;
 }
 

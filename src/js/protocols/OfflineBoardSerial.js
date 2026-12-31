@@ -10,7 +10,6 @@ import {
     MOTOR_ORDER_REASON,
     OfflineBoard,
     Recorder,
-    commandKey,
     enAttenteDeListe,
     writeCodes,
 } from "../trueglide/offline/board.js";
@@ -48,6 +47,10 @@ import {
     listeACorriger,
     retirerACorriger,
 } from "../trueglide/offline/a_corriger.js";
+import { profilsActifs } from "../trueglide/offline/delta.js";
+import { cleCommande, estProfil, nomAffiche } from "../trueglide/offline/lignes.js";
+import { profilChoisi } from "../trueglide/offline/profile_harvest.js";
+import { profileSections } from "../trueglide/offline/profiles.js";
 import { ongletActif } from "../trueglide/offline/onglet_actif.js";
 
 export const OFFLINE_PATH = "offline";
@@ -233,6 +236,9 @@ class OfflineBoardSerial extends EventTarget {
         this.carte.addEventListener("redemarrage", (e) => this.redemarrage(e.detail, simulation, uid));
         this.simulation = simulation;
         this.uid = uid;
+        // profils où vont les réglages tapés, pour dire lequel est à corriger
+        this.genres = profileSections(recording).scope;
+        this.profils = profilsActifs(recording.simulee.baseApres ?? recording.simulee.base);
         // ce que les onglets ont lu, et ce qu'ils ont écrit depuis le dernier enregistrement
         this.lectures = new Recorder();
         await this.carte.demarrer(depuisBase64(recording.simulee.eeprom), uid);
@@ -359,20 +365,22 @@ class OfflineBoardSerial extends EventTarget {
     // Réponses du firmware aux commandes d'un onglet ou d'un preset : un réglage refusé ira dans « À corriger »
     noterReponsesCli(octets) {
         for (const m of this.cliReponses.feed(octets).filter((x) => x.type === "cli")) {
-            const commande = this.cliDemandees.shift();
+            const { commande, profils } = this.cliDemandees.shift() ?? {};
             const erreur = m.lines.find((l) => /###ERROR|Invalid/i.test(l));
             if (!commande || !isSettingCommand(commande)) {
                 continue;
             }
-            const cle = commandKey(commande);
             const set = commande.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
+            const genre = set && this.genres?.[set[1].toLowerCase()];
+            const contexte = genre && Number.isInteger(profils[genre]) ? `${genre} ${profils[genre]}` : "";
+            const cle = cleCommande(commande, contexte);
             this.refusees.set(
                 cle,
                 erreur
                     ? ligneACorriger({
                           cle,
                           onglet: ongletActif(),
-                          reglage: set ? set[1] : commande,
+                          reglage: nomAffiche(commande, contexte),
                           valeur: set?.[2] ?? "",
                           raison: erreur.replaceAll("###", ""),
                       })
@@ -565,12 +573,22 @@ class OfflineBoardSerial extends EventTarget {
             if (refus) {
                 return encodeCli([refus]);
             }
-            this.cliDemandees.push(m.command.trim().replace(/\s+/g, " "));
+            const commande = m.command.trim().replace(/\s+/g, " ");
+            if (estProfil(commande)) {
+                const [genre, n] = commande.toLowerCase().split(" ");
+                this.profils = { ...this.profils, [genre]: Number(n) };
+            }
+            this.cliDemandees.push({ commande, profils: this.profils });
             if (/^save\b/i.test(m.command.trim())) {
                 this.garderRefus();
                 this.noterEnregistrement();
             }
             return null;
+        }
+        if (m.code === MSPCodes.MSP_SELECT_SETTING && m.payload.length) {
+            // profil choisi dans un onglet
+            const [genre, n] = profilChoisi(m.payload[0]);
+            this.profils = { ...this.profils, [genre]: n };
         }
         if (m.code === MSPCodes.MSP_EEPROM_WRITE) {
             this.garderRefus();

@@ -22,7 +22,7 @@ import {
     tabWriteBefore,
     TAB_WRITE_SETTINGS,
 } from "../write_guard.js";
-import { dumpApresEnvoi } from "./delta.js";
+import { dumpApresEnvoi, dumpDelta } from "./delta.js";
 import { fromHex } from "./frames.js";
 import { boardIdentity, sameBoard } from "./identity.js";
 import { recordingSerialProblem } from "./serial_rules.js";
@@ -35,7 +35,9 @@ import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
 import { forbiddenWrite } from "./safety.js";
 import { finalProfiles, harvestedProfiles, unknownSettingWrite } from "./profiles.js";
 import { applyWrite } from "./writes.js";
-import { commandKey, invalidSetValue, refairePreparation, writeCodes } from "./board.js";
+import { invalidSetValue, writeCodes } from "./board.js";
+import { cleCommande, cleMsp, nomAffiche } from "./lignes.js";
+import { lignesPreparees, retirerLigne } from "./retirer.js";
 import { nouveauDepart } from "./accord.js";
 import { ajouterACorriger, fonctionsCoupees, ligneACorriger, lignesLisibles } from "./a_corriger.js";
 import {
@@ -251,33 +253,33 @@ export function defaultLines(dump, diff) {
 // Envoi relu depuis la carte simulée : la vraie carte est comme elle, sauf les commandes mises de côté
 function simulatedSent(simulee) {
     const exclues = simulee.exclues ?? [];
-    simulee.base = dumpApresEnvoi(simulee.base, simulee.baseApres ?? simulee.base, exclues);
-    simulee.commandes = [...exclues];
+    const apres = simulee.baseApres ?? simulee.base;
+    simulee.base = dumpApresEnvoi(simulee.base, apres, exclues);
+    // les commandes mises de côté restent dans la liste, avec leur profil : la carte simulée les a encore
+    simulee.commandes = exclues.length ? dumpDelta(simulee.base, apres) : [];
 }
 
 // Écriture refusée par la vraie carte : elle passe dans « À corriger » et ne repart pas toute seule ; le reste demeure
 // préparé, et le pilote choisit à l'envoi suivant.
-function setAside(rec, w, raison) {
-    const name = Object.keys(MSPCodes).find((k) => MSPCodes[k] === Number(w.code)) ?? `MSP ${w.code}`;
+// { aside, storageError } ; aside false : un « profile N » refusé reste (ses réglages iraient dans un autre profil).
+function setAside(rec, n, w, raison) {
+    const ligne = lignesPreparees(rec)[n];
+    const profils = Object.fromEntries([ligne?.contexte.split(" ") ?? []].filter((x) => x.length === 2));
     const set = w.cli?.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
-    const ligne = ligneACorriger({
-        cle: w.cli === undefined ? `msp:${w.code}` : commandKey(w.cli),
-        reglage: set ? set[1] : (w.cli ?? name),
+    const { cle, precision } =
+        w.cli === undefined ? cleMsp(w.code, fromHex(w.payload ?? ""), MSPCodes, profils) : { precision: "" };
+    const nom = Object.keys(MSPCodes).find((k) => MSPCodes[k] === Number(w.code)) ?? `MSP ${w.code}`;
+    const aCorriger = ligneACorriger({
+        cle: cle ?? cleCommande(w.cli, ligne?.contexte),
+        reglage: w.cli === undefined ? `${nom}${precision}` : nomAffiche(w.cli, ligne?.contexte),
         valeur: set?.[2] ?? "",
         raison: `refusé par la vraie carte (${raison})`,
     });
-    if (commandesSimulees(rec).length) {
-        rec.simulee.exclues = [...(rec.simulee.exclues ?? []), w.cli];
-    } else {
-        const at = (rec.writes ?? []).findIndex((x) => x.cli === w.cli && x.code === w.code && x.payload === w.payload);
-        refairePreparation(
-            rec,
-            writeCodes(MSPCodes),
-            rec.writes.filter((_, i) => i !== at),
-        );
+    if (!retirerLigne(rec, writeCodes(MSPCodes), n)) {
+        return { aside: false, storageError: null };
     }
-    ajouterACorriger(rec, [ligne]);
-    return keepBoard(rec);
+    ajouterACorriger(rec, [aCorriger]);
+    return { aside: true, storageError: keepBoard(rec) };
 }
 
 // Fonction que le firmware a coupée en enregistrant (GPS sans port série) : la carte l'a acceptée avant « save », la
@@ -518,7 +520,7 @@ async function sendPreparedSteps({
     const stop = async (i, w, reply, unread = false) => {
         const { reinitializeConnection } = await import("../../serial_backend");
         reinitializeConnection();
-        const storageError = unread ? null : setAside(rec, w, reply);
+        const { aside, storageError } = unread ? { aside: false, storageError: null } : setAside(rec, i, w, reply);
         return {
             ok: false,
             reason: "refus",
@@ -526,7 +528,7 @@ async function sendPreparedSteps({
             write: w,
             reply,
             file: backup.file,
-            aside: !unread,
+            aside,
             storageError,
         };
     };

@@ -293,7 +293,7 @@ function parProfil(lignes) {
 }
 
 // la vraie carte est branchée et l'envoi est fait par le bouton du Tableau de bord ; toutes les questions acceptées
-async function envoyer(p, origine, nom, champ) {
+async function envoyer(p, origine, nom, champ, avantEnvoi = null) {
     const r = { questions: [] };
     await debrancher(p);
     await p.evaluate((e) => {
@@ -303,6 +303,7 @@ async function envoyer(p, origine, nom, champ) {
     r.branchee = Boolean(await brancher(p, "reelle"));
     await fenetres(p, false, []);
     const avant = parProfil(await dumpReel(p));
+    r.defauts = avantEnvoi ? await avantEnvoi(p) : [];
     const bouton = p.getByRole("button", { name: fr.tfOfflineSend.message, exact: true });
     for (let essai = 0; essai < 2; essai++) {
         await onglet(p, "dashboard");
@@ -471,6 +472,41 @@ const SCENARIOS = {
             ],
         };
     },
+    // le même texte dans deux profils ; une seule ligne est retirée, la vraie carte branchée, puis le reste part
+    retirer: async (p) => {
+        await taper(p, ["profile 1", "set p_roll = 60", "set i_roll = 61", "profile 0", "set p_roll = 60", "save"]);
+        await revenir(p);
+        return {
+            attendues: ["profile 1 | set i_roll = 61", "profile 0 | set p_roll = 60"],
+            absentes: ["profile 1 | set p_roll = 60"],
+            avantEnvoi: async (p) => {
+                await onglet(p, "dashboard");
+                await attendre(1500);
+                const liste = p.getByTestId("prepared");
+                await liste.locator("summary").click({ timeout: 10000 });
+                const lignes = liste.locator("li");
+                const defauts = [];
+                const n = await lignes.count();
+                let retiree = -1;
+                for (let i = 0; i < n; i++) {
+                    const texte = (await lignes.nth(i).innerText()).replace(/\s+/g, " ").trim();
+                    if (/^profile \d$/.test(texte.replace(fr.tfToFixRemove.message, "").trim())) {
+                        if (await lignes.nth(i).getByRole("button").count()) {
+                            defauts.push(`« Retirer » proposé sur ${texte}`);
+                        }
+                    } else if (/^profile 1 set p_roll = 60/.test(texte)) {
+                        retiree = i;
+                    }
+                }
+                if (retiree < 0) {
+                    return [...defauts, "ligne « profile 1 set p_roll = 60 » pas trouvée"];
+                }
+                await lignes.nth(retiree).getByRole("button").click({ timeout: 5000 });
+                await attendre(500);
+                return defauts;
+            },
+        };
+    },
     abandon: async (p) => {
         await preset(p, ["set motor_kv = 2100", "set zz_nexiste_pas = 1"], { malgre: false });
         const e = await etat(p);
@@ -516,7 +552,8 @@ async function scenario(p, nom, origine, reelle) {
         }
     }
     if (fait.attendues && ENVOI) {
-        o.envoi = await envoyer(p, reelle, null, null);
+        o.envoi = await envoyer(p, reelle, null, null, fait.avantEnvoi);
+        o.defauts.push(...o.envoi.defauts);
         const { changees = [], questions } = o.envoi;
         o.defauts.push(
             ...fait.attendues.filter((l) => !changees.includes(l)).map((l) => `pas sur la vraie carte : ${l}`),

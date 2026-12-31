@@ -9,7 +9,7 @@
 
 import { dumpDelta, dumpLines } from "./delta.js";
 import { retirerACorriger } from "./a_corriger.js";
-import { commandKey } from "./board.js";
+import { cleCommande, estProfil, identites } from "./lignes.js";
 import { FrameReader, encodeRequest, fromHex, hex } from "./frames.js";
 import { loadBoardById, saveBoard } from "./store.js";
 
@@ -280,9 +280,21 @@ export function noterListe(rec, commandes, dump) {
     rec.simulee.baseApres = dump;
     delete rec.simulee.listePerimee;
     // commande mise de côté, puis corrigée hors ligne : elle n'est plus dans la liste, sa ligne « À corriger » non plus
+    const ids = identites(commandes);
     const exclues = rec.simulee.exclues ?? [];
-    const corrigees = exclues.filter((c) => !commandes.includes(c)).map(commandKey);
-    rec.simulee.exclues = exclues.filter((c) => commandes.includes(c));
+    const contexteEtLigne = (id) => [id.slice(0, id.indexOf("|")), id.slice(id.indexOf("|") + 1)];
+    const corrigees = exclues
+        .filter((id) => !ids.includes(id))
+        .map(contexteEtLigne)
+        .map(([contexte, ligne]) => cleCommande(ligne, contexte));
+    // changement de profil retiré, puis réglages faits dans un profil de cette sorte : il est de nouveau nécessaire
+    const necessaire = (id) => {
+        const genre = contexteEtLigne(id)[1].split(" ")[0];
+        return ids.some((x) => x.startsWith(`${genre} `));
+    };
+    rec.simulee.exclues = exclues.filter(
+        (id) => ids.includes(id) && !(estProfil(contexteEtLigne(id)[1]) && necessaire(id)),
+    );
     retirerACorriger(rec, (cle) => corrigees.includes(cle));
 }
 

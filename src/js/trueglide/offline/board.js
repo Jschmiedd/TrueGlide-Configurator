@@ -23,7 +23,9 @@ import {
     repondreCurseurs,
     retourRecolte,
     vueDe,
+    contexteDe,
 } from "./accord.js";
+import { cleCommande, cleMsp, nomAffiche } from "./lignes.js";
 import { currentProfiles, harvestedProfiles, knownSettings, profileSwitch, setName } from "./profiles.js";
 import { applyToViewedProfile, profileResponse, selectProfile, shareCommonBytes } from "./profile_harvest.js";
 import { plageMesuree, suiteFausse } from "./table.js";
@@ -438,12 +440,28 @@ export class OfflineBoard {
             const raison = out.event?.refus ?? this.refusalReason(m.code);
             out.event = { ...(out.event ?? {}), refus: raison };
             if (m.code !== names.MSP_SELECT_SETTING) {
-                this.refused.push({ cle: `msp:${m.code}`, reglage: this.nameOf(m.code), raison });
+                const { cle, precision } = this.cleEcriture(m);
+                this.noterRefus({ cle, reglage: `${this.nameOf(m.code)}${precision}`, raison });
             }
         } else if (isWrite) {
-            this.accepted.add(`msp:${m.code}`);
+            this.noterAccord(this.cleEcriture(m).cle);
         }
         return out;
+    }
+
+    cleEcriture(m) {
+        return cleMsp(m.code, m.payload, this.codes.names, currentProfiles(this.rec));
+    }
+
+    // Le dernier résultat compte : un réglage accepté puis refusé est à corriger, refusé puis accepté ne l'est plus
+    noterRefus(ligne) {
+        this.accepted.delete(ligne.cle);
+        this.refused = [...this.refused.filter((x) => x.cle !== ligne.cle), ligne];
+    }
+
+    noterAccord(cle) {
+        this.accepted.add(cle);
+        this.refused = this.refused.filter((x) => x.cle !== cle);
     }
 
     changedSinceSave() {
@@ -478,7 +496,7 @@ export class OfflineBoard {
             }
         }
         retirerACorriger(this.rec, (cle) => this.accepted.has(cle));
-        const refusees = this.refused.filter((x) => !this.accepted.has(x.cle)).map((x) => ligneACorriger(x));
+        const refusees = this.refused.map((x) => ligneACorriger(x));
         if (refusees.length) {
             const gardes = this.rec.writes.length - JSON.parse(this.saved.ecritures).length;
             for (const l of refusees) {
@@ -728,19 +746,21 @@ export class OfflineBoard {
     cliFromTab(command) {
         const c = String(command).trim().replace(/\s+/g, " ");
         const reply = this.cli(command);
-        const cle = commandKey(c);
+        const set = c.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
+        const contexte = set ? contexteDe(this.rec, set[1].toLowerCase()) : "";
+        const cle = cleCommande(c, contexte);
         if (/^###ERROR/.test(String(reply[0] ?? ""))) {
             if (isSettingCommand(c) && !setsMotorOrder(c)) {
-                const set = c.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
                 const raison = String(reply[0])
                     .replace(/^###ERROR\s*/, "")
                     .replace(c, "")
                     .replace(/^[\s:]+/, "");
-                this.refused = this.refused.filter((x) => x.cle !== cle);
-                this.refused.push({ cle, reglage: set ? set[1] : c, valeur: set?.[2] ?? "", raison });
+                this.noterRefus({ cle, reglage: nomAffiche(c, contexte), valeur: set?.[2] ?? "", raison });
             }
         } else {
-            this.accepted.add(cle);
+            this.noterAccord(cle);
+            // refusé quand la carte ne connaissait pas ce réglage : son profil n'était pas connu non plus
+            this.noterAccord(cleCommande(c));
         }
         return reply;
     }
@@ -890,31 +910,28 @@ export class OfflineBoard {
     }
 }
 
-export { commandKey };
-
 const setsMotorOrder = (c) => /^set\s+motor_output_reordering\s*=/i.test(c);
-
-// Le même réglage : « cli:set p_roll », « cli:feature gps », « cli:aux 0 », « cli:vtxtable band 1 »
-function commandKey(c) {
-    const words = c.toLowerCase().replace("=", " = ").split(/\s+/);
-    if (words[0] === "vtxtable") {
-        return `cli:${words.slice(0, words[1] === "band" ? 3 : 2).join(" ")}`;
-    }
-    return `cli:${words[0]} ${(words[1] ?? "").replace(/^-/, "")}`.trim();
-}
 
 /** Refait la préparation avec ces écritures seulement (une ligne retirée par le pilote, ou refusée par la vraie carte). */
 export function refairePreparation(rec, codes, writes) {
+    const aCorriger = rec.aCorriger;
     retourRecolte(rec);
+    delete rec.aCorriger;
     const board = new OfflineBoard(rec, codes);
     for (const w of writes) {
         if (w.cli === undefined) {
             board.msp({ type: "msp", version: 2, code: Number(w.code), payload: fromHex(w.payload ?? "") });
         } else {
-            board.cli(w.cli);
+            board.cliFromTab(w.cli);
         }
     }
     board.save();
+    // les lignes déjà à corriger restent ; une écriture que la carte hors ligne ne reprend pas s'y ajoute
+    if (aCorriger?.length) {
+        const nouvelles = rec.aCorriger ?? [];
+        rec.aCorriger = aCorriger;
+        ajouterACorriger(rec, nouvelles);
+    }
 }
 
 // Dernière valeur gardée pour l'envoi par « set nom = valeur » (nom sans tenir compte des majuscules), ou null.

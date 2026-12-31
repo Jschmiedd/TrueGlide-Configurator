@@ -5,6 +5,8 @@
 // loadBoard() / saveBoard() lisent et écrivent. Le fichier carte s'enregistre aussi sur l'ordinateur.
 
 import { FORMAT, VERSION, enAttenteDeListe } from "./board.js";
+import { profilsActifs } from "./delta.js";
+import { estProfil, identites, profilsInutiles } from "./lignes.js";
 import { forbiddenWrite } from "./safety.js";
 
 // TrueGlide (11/12/2026) : 6 cartes au lieu de 3. Mémoire du navigateur pleine : writeAll() refuse
@@ -140,11 +142,34 @@ export function placeFor(uid, storage = globalThis.localStorage) {
     return own >= 0 ? own : slots.findIndex((rec) => !rec);
 }
 
-/** Commandes de la carte simulée à envoyer : sans celles que la vraie carte a refusées ou que le pilote a retirées. */
-export function commandesSimulees(rec) {
-    const exclues = rec?.simulee?.exclues ?? [];
-    return (rec?.simulee?.commandes ?? []).filter((c) => !exclues.includes(c));
+/**
+ * Commandes de la carte simulée à envoyer, sans celles que la vraie carte a refusées ou que le pilote a retirées :
+ * [{ cli, id }] (id : lignes.js). Un « profile N » ne part que si un réglage en a besoin, ou s'il change le profil actif.
+ */
+export function lignesSimulees(rec) {
+    const commandes = rec?.simulee?.commandes ?? [];
+    const ids = identites(commandes);
+    const toutes = commandes.map((cli, n) => ({ cli, id: ids[n] }));
+    const exclues = new Set(rec?.simulee?.exclues ?? []);
+    if (!exclues.size) {
+        return toutes;
+    }
+    const gardees = toutes.filter((l) => estProfil(l.cli) || !exclues.has(l.id));
+    const genresDe = (l) => (estProfil(l.cli) ? [] : [l.id.split(" ")[0]]);
+    // changement de profil retiré par le pilote : seulement si aucun réglage n'est dans un profil de cette sorte
+    const voulues = gardees.filter((l) => {
+        const genre = l.cli.trim().split(/\s+/)[0].toLowerCase();
+        return !estProfil(l.cli) || !exclues.has(l.id) || gardees.some((x) => genresDe(x).includes(genre));
+    });
+    const inutiles = profilsInutiles(
+        voulues.map((l) => l.cli),
+        (n) => genresDe(voulues[n]),
+        profilsActifs(rec.simulee.base),
+    );
+    return voulues.filter((_, n) => !inutiles.has(n));
 }
+
+export const commandesSimulees = (rec) => lignesSimulees(rec).map((l) => l.cli);
 
 /** Changements préparés pas encore envoyés d'une carte gardée : commandes de la carte simulée, sinon écritures. */
 export function pendingCount(rec) {

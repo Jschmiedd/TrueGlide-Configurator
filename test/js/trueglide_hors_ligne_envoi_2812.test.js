@@ -108,6 +108,38 @@ describe("envoi des changements préparés", () => {
         expect(r.aside).toBe(true);
     });
 
+    // même texte dans deux profils : seule la ligne refusée est mise de côté (audit de a0f32903, R1 et R2)
+    const DEUX = ["profile 1", "set p_roll = 60", "set i_roll = 61", "profile 0", "set i_roll = 62"];
+    const DUMP = ["profile 0", "set p_roll = 45", "set i_roll = 80", "profile 1", "set p_roll = 45", "set i_roll = 80"];
+    it.each(["récoltée", "simulée"])(
+        "carte %s : ligne refusée dans le profil 1, le reste garde ses profils",
+        async (carte) => {
+            board = makeBoard(carte === "récoltée" ? DEUX.map((cli) => ({ cli })) : []);
+            board.cli["dump all"] = [...DUMP, "profile 0"];
+            if (carte === "simulée") {
+                board.simulee = { eeprom: "AAAA", base: board.cli["dump all"].join("\n"), commandes: DEUX };
+            }
+            Object.assign(replies, { "profile 0": ["profile 0"], "profile 1": ["profile 1"] });
+            replies["set p_roll = 60"] = ["###ERROR IN set: INVALID VALUE###"];
+            const r = await sendNow();
+            expect(r).toMatchObject({ ok: false, reason: "refus", index: 1, aside: true });
+            const { commandesSimulees } = await import("../../src/js/trueglide/offline/store.js");
+            const reste = carte === "simulée" ? commandesSimulees(board) : board.writes.map((w) => w.cli);
+            expect(reste).toEqual(DEUX.filter((c) => c !== "set p_roll = 60"));
+            expect(board.aCorriger).toMatchObject([{ reglage: "p_roll (profile 1)", valeur: "60" }]);
+        },
+    );
+
+    it("« profile N » refusé : rien n'est mis de côté, les réglages ne changent pas de profil", async () => {
+        board = makeBoard(DEUX.map((cli) => ({ cli })));
+        board.cli["dump all"] = [...DUMP, "profile 0"];
+        replies["profile 1"] = ["###ERROR IN profile: INVALID###"];
+        const r = await sendNow();
+        expect(r).toMatchObject({ ok: false, reason: "refus", index: 0, aside: false });
+        expect(board.writes.map((w) => w.cli)).toEqual(DEUX);
+        expect(board.aCorriger).toBeUndefined();
+    });
+
     it("9 : refus sans mot d'erreur (pas de confirmation « set to ») : même arrêt", async () => {
         board = makeBoard([{ cli: "set p_roll = 50" }, { cli: "set i_roll = 90" }]);
         replies["set p_roll = 50"] = [];
