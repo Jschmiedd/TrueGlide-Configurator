@@ -7,7 +7,7 @@
 
 import { isSettingCommand } from "../cli_safety.js";
 import { hasSendCheck } from "../studio_tab.js";
-import { FrameReader, encodeCli, encodeResponse, fromHex, hex } from "./frames.js";
+import { FrameReader, encodeCli, encodeResponse, fromHex, hex, parametreRepete } from "./frames.js";
 import { applyWrite } from "./writes.js";
 import {
     apresCommande,
@@ -118,7 +118,9 @@ export class Recorder {
             if (NOT_RECORDED.has(m.code)) {
                 continue;
             }
-            const k = key(m.code, this.lastRequest.get(m.code) ?? "");
+            // réponse en retard (demande répétée sur une liaison lente) : rangée sous le numéro qu'elle porte
+            const repete = m.error ? null : parametreRepete(m.code, m.payload);
+            const k = key(m.code, repete ?? this.lastRequest.get(m.code) ?? "");
             if (m.error) {
                 this.data.unsupported[k] = true;
                 delete this.data.msp[k];

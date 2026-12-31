@@ -10,7 +10,7 @@
 import { dumpDelta, dumpLines } from "./delta.js";
 import { retirerACorriger } from "./a_corriger.js";
 import { cleCommande, estProfil, identites } from "./lignes.js";
-import { FrameReader, encodeRequest, fromHex, hex } from "./frames.js";
+import { FrameReader, encodeRequest, fromHex, hex, parametreRepete } from "./frames.js";
 import { loadBoardById, saveBoard } from "./store.js";
 
 let manifeste = null;
@@ -119,7 +119,10 @@ export class CarteSimulee extends EventTarget {
             const lecteur = new FrameReader("response");
             const reponse = new Promise((resolve) => {
                 const ecoute = (e) => {
-                    const m = lecteur.feed(e.detail).find((x) => x.type === "msp" && x.code === Number(code));
+                    const m = lecteur.feed(e.detail).find((x) => {
+                        const repete = x.type === "msp" && !x.error ? parametreRepete(x.code, x.payload) : null;
+                        return x.type === "msp" && x.code === Number(code) && (repete ?? param) === param;
+                    });
                     if (m) {
                         this.removeEventListener("sortie", ecoute);
                         resolve(m);

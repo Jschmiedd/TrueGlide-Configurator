@@ -205,3 +205,12 @@ export function encodeCli(lines) {
     const text = (lines ?? []).join("\r\n");
     return Uint8Array.from([STX, ...Array.from(text, (c) => c.charCodeAt(0) & 0xff), ETX]);
 }
+
+// Lectures dont la réponse répète en premier octet le numéro demandé (src/main/msp/msp.c) : bande et puissance VTX, texte.
+// Les autres réponses ne disent pas à quelle demande elles répondent.
+const REPETE = new Set([137, 138, 0x3006]);
+
+/** Numéro que cette réponse dit porter, en hex ; null si ce code ne le répète pas (code : numéro MSP). */
+export function parametreRepete(code, payload) {
+    return REPETE.has(Number(code)) && payload?.length ? hex(payload.slice(0, 1)) : null;
+}

@@ -66,7 +66,8 @@ describe("TrueGlide offline: harvest and offline board", () => {
         rec.sent(u8(MSP.encode_message_v1(MSPCodes.MSP_PID, [])));
         rec.received(encodeResponse(1, MSPCodes.MSP_PID, u8([45, 80, 30])));
         rec.sent(u8(MSP.encode_message_v2(MSPCodes.MSP2_GET_TEXT, [1])));
-        rec.received(encodeResponse(2, MSPCodes.MSP2_GET_TEXT, u8([3, 65, 66, 67])));
+        // comme le firmware : type demandé, longueur, texte
+        rec.received(encodeResponse(2, MSPCodes.MSP2_GET_TEXT, u8([1, 3, 65, 66, 67])));
         rec.sent(u8(MSP.encode_message_v1(MSPCodes.MSP_GPS_CONFIG, [])));
         rec.received(encodeResponse(1, MSPCodes.MSP_GPS_CONFIG, u8([]), true));
         rec.sent(u8(MSP.encode_message_cli("get motor_poles")));
@@ -77,7 +78,7 @@ describe("TrueGlide offline: harvest and offline board", () => {
     it("keeps each answer with its request", () => {
         const d = harvested();
         expect(d.msp[key(MSPCodes.MSP_PID, "")]).toBe("2d501e");
-        expect(d.msp[key(MSPCodes.MSP2_GET_TEXT, "01")]).toBe("03414243");
+        expect(d.msp[key(MSPCodes.MSP2_GET_TEXT, "01")]).toBe("0103414243");
         expect(d.unsupported[key(MSPCodes.MSP_GPS_CONFIG, "")]).toBe(true);
         expect(d.cli["get motor_poles"]).toEqual(["motor_poles = 14"]);
     });
@@ -93,7 +94,7 @@ describe("TrueGlide offline: harvest and offline board", () => {
             return { out: replies.flatMap((x) => resp.feed(x)), events };
         };
         expect(ask(MSP.encode_message_v1(MSPCodes.MSP_PID, [])).out[0].payload).toEqual(u8([45, 80, 30]));
-        expect(hex(ask(MSP.encode_message_v2(MSPCodes.MSP2_GET_TEXT, [1])).out[0].payload)).toBe("03414243");
+        expect(hex(ask(MSP.encode_message_v2(MSPCodes.MSP2_GET_TEXT, [1])).out[0].payload)).toBe("0103414243");
         expect(ask(MSP.encode_message_v1(MSPCodes.MSP_GPS_CONFIG, [])).out[0].error).toBe(true);
         expect(ask(MSP.encode_message_v1(MSPCodes.MSP_RAW_GPS, [])).out[0].error).toBe(true); // jamais récoltée
         expect(ask(MSP.encode_message_cli("get motor_poles")).out[0].lines).toEqual(["motor_poles = 14"]);

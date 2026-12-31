@@ -7,7 +7,7 @@
 // écriture sans lecture connue : « non relue », jamais « OK ».
 
 import { applyWrite } from "./writes.js";
-import { fromHex, hex } from "./frames.js";
+import { fromHex, hex, parametreRepete } from "./frames.js";
 import { READS } from "./profile_harvest.js";
 
 // Octets calculés par la carte au démarrage, pas enregistrés : ils changent d'eux-mêmes après « save »
@@ -222,14 +222,23 @@ export async function checkTabReread(expected, names, read) {
     return out;
 }
 
-// Lecture MSP sur la vraie carte, en hex (null si refusée ou sans réponse, « » si la carte répond vide).
+// Lecture MSP sur la vraie carte, en hex (null si refusée ou sans réponse, « » si la carte répond vide). Réponse d'un
+// autre numéro (une demande répétée sur une liaison lente a deux réponses, la 2e arrive à la lecture suivante) : relue.
+const ESSAIS = 5;
 export function mspReader(MSP) {
     return async (code, param) => {
-        const response = await MSP.promise(code, param ? fromHex(param) : undefined);
-        const view = response?.data;
-        if (!view || response.unsupported || response.crcError) {
-            return null;
+        for (let i = 0; i < ESSAIS; i++) {
+            const response = await MSP.promise(code, param ? fromHex(param) : undefined);
+            const view = response?.data;
+            if (!view || response.unsupported || response.crcError) {
+                return null;
+            }
+            const octets = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+            const repete = param ? parametreRepete(code, octets) : null;
+            if (repete === null || repete === param) {
+                return hex(octets);
+            }
         }
-        return hex(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
+        return null;
     };
 }
