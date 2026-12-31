@@ -9,8 +9,8 @@ garde tous les onglets de Betaflight et y ajoute les réglages TrueGlide. Contac
 
 Lancer en local : `npm ci`, puis `npm run build` et `npx vite preview` (Chrome ou Edge, connexion USB par Web Serial).
 
-Le logo Talk True FPV / TrueGlide (`src/images/tf_logo_*.png`, `src/images/pwa/*`) est la marque de Johann
-(TalkTrueFPV) : il n'est pas sous GPL et ne doit pas être réutilisé pour un autre produit sans son accord.
+Le logo Talk True FPV / TrueGlide (`src/images/tf_logo_*.png`, `src/images/pwa/*`) est la marque de
+TalkTrueFPV : il n'est pas sous GPL et ne doit pas être réutilisé pour un autre produit sans son accord.
 Betaflight et les autres marques citées appartiennent à leurs titulaires ; TrueGlide n'est ni affilié au projet
 Betaflight ni approuvé par lui. Les licences des composants tiers sont dans `resources/THIRD_PARTY_NOTICES.txt`
 (à régénérer après tout changement de dépendance : `node scripts/third-party-notices.mjs`).

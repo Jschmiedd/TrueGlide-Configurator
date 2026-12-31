@@ -13,12 +13,12 @@ The TrueGlide firmware and TrueGlide Configurator are based on Betaflight 2026.6
 
 ## Trademark and logo
 
-The Talk True FPV / TrueGlide logo is the trademark of Johann (TalkTrueFPV). It is not under the GPL: it may be shown
-with TrueGlide, not reused for another product without his consent.
+The Talk True FPV / TrueGlide logo is the trademark of TalkTrueFPV. It is not under the GPL: it may be shown
+with TrueGlide, not reused for another product without its consent.
 
 ## Credits
 
-- TrueGlide: Johann (TalkTrueFPV).
+- TrueGlide: TalkTrueFPV.
 - The base firmware and app: their authors and contributors, under GPL-3.0.
 - Reference presets of the [Tuning assistant](assistant-reglage.md): tuners published in the public presets
   repository (SupaflyFPV, UAV Tech, AOS).
