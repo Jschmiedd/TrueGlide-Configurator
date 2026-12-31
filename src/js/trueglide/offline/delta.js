@@ -47,6 +47,14 @@ function finalSelection(lines) {
     return selection;
 }
 
+// Bande VTX ajoutée mais pas remplie : « vtxtable bands N » suffit à la créer vide. Le CLI refuse la ligne d'une bande sans
+// nom, l'envoi entier s'arrêterait. Une bande qui existait et a été vidée reste dans la liste : la carte la refusera, et
+// le pilote le saura (« À corriger »).
+function bandeVide(line, realLines) {
+    const m = /^vtxtable band (\d+)\s+(?:CUSTOM|FACTORY)$/.exec(line);
+    return Boolean(m) && !realLines.some((l) => l.startsWith(`vtxtable band ${m[1]} `));
+}
+
 // Commandes qui font passer la vraie carte de `realDump` à `simDump` (textes des « dump all »).
 export function dumpDelta(realDump, simDump) {
     const realLines = dumpLines(realDump);
@@ -55,7 +63,7 @@ export function dumpDelta(realDump, simDump) {
     const commands = [];
     const active = {};
     for (const { line, context } of withContext(simLines)) {
-        if (IGNOREES.test(line) || real.has(`${context}\n${line}`)) {
+        if (IGNOREES.test(line) || real.has(`${context}\n${line}`) || bandeVide(line, realLines)) {
             continue;
         }
         // le profil de ce réglage d'abord, s'il n'est pas déjà choisi

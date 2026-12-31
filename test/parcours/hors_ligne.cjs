@@ -557,7 +557,10 @@ function juger(o) {
     if (o.envoi) {
         const v = o.envoi;
         // protocole moteur ou DShot bidirectionnel changé sans lecture récente des ESC : arrêt voulu (règle carte / ESC)
-        if (v.resultat === ESC_PAS_LUS && /dshot_bidir|motor_pwm_protocol/.test([...e.gardes, ...(e.commandes ?? [])].join())) {
+        if (
+            v.resultat === ESC_PAS_LUS &&
+            /dshot_bidir|motor_pwm_protocol/.test([...e.gardes, ...(e.commandes ?? [])].join())
+        ) {
             return d;
         }
         if (v.restent || !v.changees) {

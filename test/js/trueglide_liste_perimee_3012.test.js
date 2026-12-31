@@ -6,6 +6,7 @@ import MSPCodes from "../../src/js/msp/MSPCodes";
 import { createPinia, setActivePinia } from "pinia";
 import { OfflineBoard, emptyRecording, writeCodes } from "../../src/js/trueglide/offline/board.js";
 import { CarteSimulee, actualiserListe } from "../../src/js/trueglide/offline/simulation.js";
+import { dumpDelta } from "../../src/js/trueglide/offline/delta.js";
 import { addBoard, loadBoard, pendingCount } from "../../src/js/trueglide/offline/store.js";
 import OfflineBoardSerial from "../../src/js/protocols/OfflineBoardSerial.js";
 
@@ -69,5 +70,18 @@ describe("liste à envoyer de la carte simulée pas encore calculée", () => {
     it("liste déjà à jour : rien n'est recalculé", async () => {
         expect(await actualiserListe(loadBoard().id)).toBe(true);
         expect(CarteSimulee.prototype.cli).not.toHaveBeenCalled();
+    });
+});
+
+describe("bande VTX ajoutée sans être remplie", () => {
+    const vide = "vtxtable band 1            CUSTOM";
+
+    it("seul le nombre de bandes part : la carte refuserait la ligne vide", () => {
+        expect(dumpDelta("vtxtable bands 0", `vtxtable bands 1\n${vide}`)).toEqual(["vtxtable bands 1"]);
+    });
+
+    it("bande qui existait, puis vidée : la ligne reste, rien n'est caché", () => {
+        const avant = "vtxtable bands 1\nvtxtable band 1 BOSCAM_A A CUSTOM 5865";
+        expect(dumpDelta(avant, `vtxtable bands 1\n${vide}`)).toEqual([vide]);
     });
 });
