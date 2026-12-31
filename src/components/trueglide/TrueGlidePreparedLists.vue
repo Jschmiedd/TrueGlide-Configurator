@@ -32,7 +32,7 @@
                 class="flex flex-wrap items-center gap-2 py-0.5"
             >
                 <span v-if="l.contexte" class="opacity-70">{{ l.contexte }}</span>
-                <code>{{ l.texte }}</code>
+                <span>{{ l.texte }}</span>
                 <UButton
                     v-if="l.retirable"
                     size="xs"
@@ -45,6 +45,13 @@
                 </UButton>
             </li>
         </ul>
+        <p v-if="old" class="mt-1 opacity-70">{{ msg("tfPreparedOld") }}</p>
+        <p v-else-if="partial" class="mt-1 flex flex-wrap items-center gap-2">
+            <span class="opacity-70">{{ msg("tfPreparedPartial") }}</span>
+            <UButton size="xs" color="neutral" variant="soft" :disabled="locked" @click="keep(toutRetirer)">
+                {{ msg("tfPreparedRemoveAll") }}
+            </UButton>
+        </p>
     </details>
     <p v-if="report" class="mt-2 text-xs opacity-70">{{ report }}</p>
 </template>
@@ -54,10 +61,11 @@ import { computed } from "vue";
 import { i18n } from "@/js/localization";
 import { gui_log } from "@/js/gui_log";
 import MSPCodes from "@/js/msp/MSPCodes";
+import { decodeIsolated } from "@/js/msp/MSPHelper";
 import { lignesLisibles, listeACorriger, retirerACorriger } from "@/js/trueglide/offline/a_corriger.js";
-import { writeCodes } from "@/js/trueglide/offline/board.js";
+import { ancienneVersion, writeCodes } from "@/js/trueglide/offline/board.js";
 import { boardChanged } from "@/js/trueglide/offline/harvest_state.js";
-import { lignesPreparees, retirerLigne } from "@/js/trueglide/offline/retirer.js";
+import { lignesPreparees, retirerLigne, toutRetirer } from "@/js/trueglide/offline/retirer.js";
 import { saveBoard } from "@/js/trueglide/offline/store.js";
 
 // locked : carte hors ligne ouverte, récolte ou envoi en cours : la carte gardée ne se change pas d'ici
@@ -65,8 +73,12 @@ const props = defineProps({ rec: { type: Object, required: true }, locked: { typ
 
 const msg = (key, args) => i18n.getMessage(key, args);
 const toFix = computed(() => listeACorriger(props.rec));
-const nameOf = (code) => Object.keys(MSPCodes).find((n) => MSPCodes[n] === Number(code)) ?? `MSP ${code}`;
-const prepared = computed(() => lignesPreparees(props.rec).map((l) => ({ ...l, texte: l.cli ?? nameOf(l.code) })));
+const prepared = computed(() => lignesPreparees(props.rec, writeCodes(MSPCodes), decodeIsolated));
+const old = computed(() => ancienneVersion(props.rec));
+// changements d'un onglet qu'aucun réglage du CLI ne dit : ils ne se retirent qu'ensemble
+const partial = computed(
+    () => !props.rec.enAttenteRelecture && !props.rec.simulee?.eeprom && prepared.value.some((l) => !l.retirable),
+);
 
 // carte récoltée (la carte simulée fait tourner le vrai firmware : tout y est relié)
 const report = computed(() => {
@@ -97,6 +109,10 @@ function removeToFix(l) {
 }
 
 function removePrepared(i) {
-    keep((rec) => retirerLigne(rec, writeCodes(MSPCodes), i));
+    keep((rec) => {
+        if (!retirerLigne(rec, writeCodes(MSPCodes), i)) {
+            gui_log(msg("tfPreparedNotRemoved"));
+        }
+    });
 }
 </script>

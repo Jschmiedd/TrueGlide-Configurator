@@ -33,7 +33,7 @@ const SET = /^set\s+(\w+)\s*=\s*(.*)$/i;
 const GENRES = { pid: "profile", rate: "rateprofile", battery: "battery_profile" };
 
 const mot = (l) => String(l).trim().split(/\s+/)[0].toLowerCase();
-const lignesDe = (rec, nom) => (rec?.cli?.["dump all"] ?? []).map(ligneCompacte).filter((l) => mot(l) === nom);
+export const lignesDe = (rec, nom) => (rec?.cli?.["dump all"] ?? []).map(ligneCompacte).filter((l) => mot(l) === nom);
 
 // profil où se range un réglage : « profile 1 », ou « » s'il est commun à tous
 export function contexteDe(rec, nom) {
@@ -43,7 +43,7 @@ export function contexteDe(rec, nom) {
 }
 
 // valeurs du « dump all » récolté : { "contexte|nom": valeur }
-function valeursRecoltees(rec) {
+export function valeursRecoltees(rec) {
     const out = {};
     let section = "";
     for (const l of rec?.cli?.["dump all"] ?? []) {

@@ -279,12 +279,21 @@ export const PENDING_REREAD_REFUSAL =
     "un envoi attend d'être relu sur la vraie carte : branchez-la d'abord (elle est relue à la connexion), puis préparez d'autres changements.";
 // (E7) changements déjà préparés sur la carte simulée, qui n'a pas pu s'ouvrir cette fois : l'envoi ne prend qu'eux
 export const SIMULATED_FIRST_REFUSAL = "des changements sont déjà préparés sur la carte simulée : envoyez-les d'abord.";
+// carte préparée par une version d'avant, puis écriture refusée par la vraie carte : ses lectures d'origine ne sont pas gardées
+export const OLD_PREPARATION_REFUSAL =
+    "la vraie carte a refusé un changement préparé par une version d'avant, et les onglets montrent encore sa valeur : refaites la récolte.";
+/** Changements préparés par une version d'avant : les lectures de la récolte ont été changées sans être gardées. */
+export const ancienneVersion = (rec) => Boolean(rec?.writes?.length && !rec.mspAvant);
+
 /** Carte simulée enregistrée dont la liste à envoyer n'est pas faite, ou dont l'enregistrement a été coupé. */
 export const enAttenteDeListe = (rec) => Boolean(rec?.simulee?.listePerimee || rec?.simulee?.enregistrementEnCours);
 
 function preparationBlocked(rec) {
     if (rec.enAttenteRelecture) {
         return PENDING_REREAD_REFUSAL;
+    }
+    if (rec.recolteARefaire) {
+        return OLD_PREPARATION_REFUSAL;
     }
     return rec.simulee?.commandes?.length || enAttenteDeListe(rec) ? SIMULATED_FIRST_REFUSAL : null;
 }
@@ -540,6 +549,7 @@ export class OfflineBoard {
             }
             const sel = selectProfile(this.rec, m.payload?.[0] ?? 0);
             if (sel.ok) {
+                avantChangement(this.rec);
                 this.rec.writes.push({ cli: sel.cli });
                 return { reply: encodeResponse(m.version, m.code) };
             }
@@ -789,6 +799,7 @@ export class OfflineBoard {
         }
         if (sw) {
             if (sw.ok) {
+                avantChangement(this.rec);
                 this.rec.writes.push({ cli: c.toLowerCase().replace(/\s+/g, " ") });
                 return sw.reply;
             }

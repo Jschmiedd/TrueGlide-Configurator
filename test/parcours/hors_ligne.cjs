@@ -472,37 +472,41 @@ const SCENARIOS = {
             ],
         };
     },
-    // le même texte dans deux profils ; une seule ligne est retirée, la vraie carte branchée, puis le reste part
+    // le même texte dans deux profils, puis l'onglet PID qui renvoie toute sa page ; deux réglages sont retirés à l'écran, la
+    // vraie carte branchée, puis le reste part
     retirer: async (p) => {
-        await taper(p, ["profile 1", "set p_roll = 60", "set i_roll = 61", "profile 0", "set p_roll = 60", "save"]);
+        await taper(p, [
+            "profile 1",
+            "set p_roll = 60",
+            "set i_roll = 61",
+            "profile 0",
+            "set p_roll = 60",
+            "set i_pitch = 77",
+            "save",
+        ]);
         await revenir(p);
+        const d = await changerChamp(p, "pid_tuning");
         return {
-            attendues: ["profile 1 | set i_roll = 61", "profile 0 | set p_roll = 60"],
-            absentes: ["profile 1 | set p_roll = 60"],
+            champs: [d],
+            attendues: ["profile 1 | set i_roll = 61", `profile 0 | set p_roll = ${d.apres}`],
+            absentes: ["profile 1 | set p_roll = 60", "profile 0 | set i_pitch = 77"],
             avantEnvoi: async (p) => {
                 await onglet(p, "dashboard");
                 await attendre(1500);
                 const liste = p.getByTestId("prepared");
                 await liste.locator("summary").click({ timeout: 10000 });
-                const lignes = liste.locator("li");
                 const defauts = [];
-                const n = await lignes.count();
-                let retiree = -1;
-                for (let i = 0; i < n; i++) {
-                    const texte = (await lignes.nth(i).innerText()).replace(/\s+/g, " ").trim();
-                    if (/^profile \d$/.test(texte.replace(fr.tfToFixRemove.message, "").trim())) {
-                        if (await lignes.nth(i).getByRole("button").count()) {
-                            defauts.push(`« Retirer » proposé sur ${texte}`);
-                        }
-                    } else if (/^profile 1 set p_roll = 60/.test(texte)) {
-                        retiree = i;
+                for (const debut of [/^profile 1 p_roll : \d+ → 60/, /^profile 0 i_pitch : \d+ → 77/]) {
+                    const lignes = liste.locator("li");
+                    const textes = (await lignes.allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+                    const n = textes.findIndex((t) => debut.test(t));
+                    if (n < 0) {
+                        defauts.push(`${debut} pas dans la liste : ${textes.join(" ; ")}`);
+                        continue;
                     }
+                    await lignes.nth(n).getByRole("button").click({ timeout: 5000 });
+                    await attendre(800);
                 }
-                if (retiree < 0) {
-                    return [...defauts, "ligne « profile 1 set p_roll = 60 » pas trouvée"];
-                }
-                await lignes.nth(retiree).getByRole("button").click({ timeout: 5000 });
-                await attendre(500);
                 return defauts;
             },
         };

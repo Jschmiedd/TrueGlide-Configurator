@@ -10214,6 +10214,18 @@
     "tfToFixAside": {
         "message": "Ce réglage est dans la liste « À corriger » ; les autres changements restent préparés."
     },
+    "tfPreparedOld": {
+        "message": "Préparés par une version d'avant : ils ne se retirent pas un par un. Envoyez-les tous, ou refaites la récolte (elle les efface)."
+    },
+    "tfPreparedPartial": {
+        "message": "Les lignes sans bouton ne se retirent pas une par une."
+    },
+    "tfPreparedRemoveAll": {
+        "message": "Tout retirer"
+    },
+    "tfPreparedNotRemoved": {
+        "message": "Ce changement n'a pas pu être retiré : rien n'a été changé."
+    },
     "tfPreparedTitle": {
         "message": "Changements préparés ($1)"
     },

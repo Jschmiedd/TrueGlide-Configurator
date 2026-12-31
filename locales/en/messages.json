@@ -10245,6 +10245,18 @@
     "tfToFixAside": {
         "message": "This setting is now in the \"To fix\" list; the other changes stay prepared."
     },
+    "tfPreparedOld": {
+        "message": "Prepared by an earlier version: they cannot be removed one by one. Send them all, or harvest again (this clears them)."
+    },
+    "tfPreparedPartial": {
+        "message": "Lines without a button cannot be removed one by one."
+    },
+    "tfPreparedRemoveAll": {
+        "message": "Remove all"
+    },
+    "tfPreparedNotRemoved": {
+        "message": "This change could not be removed: nothing was changed."
+    },
     "tfPreparedTitle": {
         "message": "Prepared changes ($1)"
     },

@@ -37,7 +37,7 @@ import { finalProfiles, harvestedProfiles, unknownSettingWrite } from "./profile
 import { applyWrite } from "./writes.js";
 import { invalidSetValue, writeCodes } from "./board.js";
 import { cleCommande, cleMsp, nomAffiche } from "./lignes.js";
-import { lignesPreparees, retirerLigne } from "./retirer.js";
+import { mettreDeCote } from "./retirer.js";
 import { nouveauDepart } from "./accord.js";
 import { ajouterACorriger, fonctionsCoupees, ligneACorriger, lignesLisibles } from "./a_corriger.js";
 import {
@@ -263,22 +263,22 @@ function simulatedSent(simulee) {
 // préparé, et le pilote choisit à l'envoi suivant.
 // { aside, storageError } ; aside false : un « profile N » refusé reste (ses réglages iraient dans un autre profil).
 function setAside(rec, n, w, raison) {
-    const ligne = lignesPreparees(rec)[n];
-    const profils = Object.fromEntries([ligne?.contexte.split(" ") ?? []].filter((x) => x.length === 2));
-    const set = w.cli?.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
-    const { cle, precision } =
-        w.cli === undefined ? cleMsp(w.code, fromHex(w.payload ?? ""), MSPCodes, profils) : { precision: "" };
-    const nom = Object.keys(MSPCodes).find((k) => MSPCodes[k] === Number(w.code)) ?? `MSP ${w.code}`;
-    const aCorriger = ligneACorriger({
-        cle: cle ?? cleCommande(w.cli, ligne?.contexte),
-        reglage: w.cli === undefined ? `${nom}${precision}` : nomAffiche(w.cli, ligne?.contexte),
-        valeur: set?.[2] ?? "",
-        raison: `refusé par la vraie carte (${raison})`,
-    });
-    if (!retirerLigne(rec, writeCodes(MSPCodes), n)) {
+    const mise = mettreDeCote(rec, writeCodes(MSPCodes), n);
+    if (!mise) {
         return { aside: false, storageError: null };
     }
-    ajouterACorriger(rec, [aCorriger]);
+    const { contexte, profils } = mise;
+    const set = w.cli?.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
+    const page = w.cli === undefined ? cleMsp(w.code, fromHex(w.payload ?? ""), MSPCodes, profils) : null;
+    const nom = Object.keys(MSPCodes).find((k) => MSPCodes[k] === Number(w.code)) ?? `MSP ${w.code}`;
+    ajouterACorriger(rec, [
+        ligneACorriger({
+            cle: page?.cle ?? cleCommande(w.cli, contexte),
+            reglage: page ? `${nom}${page.precision}` : nomAffiche(w.cli, contexte),
+            valeur: set?.[2] ?? "",
+            raison: `refusé par la vraie carte (${raison})`,
+        }),
+    ]);
     return { aside: true, storageError: keepBoard(rec) };
 }
 
