@@ -3,7 +3,7 @@
 // Parcours complet du réglage hors ligne dans l'application montée (Chromium), avec le vrai firmware compilé pour le
 // navigateur comme « vraie carte » : connexion, récolte, chaque onglet ouvert, modifié et enregistré, CLI, preset,
 // onglets TrueGlide, puis envoi et relecture. Sur la carte récoltée et sur la carte simulée.
-// Usage : node test/parcours/hors_ligne.cjs [dossier du logiciel] [--api 1.48.0] [--carte recoltee|simulee] [--onglets a,b]
+// Usage : node test/parcours/hors_ligne.cjs [dossier du logiciel] [--api 1.48.0 | 1.47.0 | 1.49.0 (récolte fabriquée, sans envoi)] [--carte recoltee|simulee] [--onglets a,b]
 //   [--scenarios a,b] (« aucun » : pas de scénario) [--nom NOM] (nom du drone donné à la vraie carte avant la récolte)
 // Playwright n'est pas une dépendance du projet : NODE_PATH doit le contenir.
 const path = require("node:path");
@@ -15,10 +15,14 @@ const args = process.argv.slice(2);
 const option = (n, d) => (args.includes(n) ? args[args.indexOf(n) + 1] : d);
 const RACINE = path.resolve(args[0] && !args[0].startsWith("--") ? args[0] : path.join(__dirname, "../.."));
 const API = option("--api", "1.48.0");
-const CARTES = option("--carte", "recoltee,simulee").split(",");
+const CARTES = option("--carte", API === "1.49.0" ? "recoltee" : "recoltee,simulee").split(",");
 const PORT = Number(option("--port", 5210));
 const RAPPORT = option("--rapport", null);
-const ENVOI = !args.includes("--sans-envoi");
+// aucun firmware simulé n'a l'API 1.49 : la récolte d'une carte 1.48 est annoncée comme 1.49. Moins fidèle : seulement la
+// carte récoltée, et rien n'est envoyé (la vraie carte n'est plus la même)
+const FABRIQUEE = API === "1.49.0";
+const API_FIRMWARE = FABRIQUEE ? "1.48.0" : API;
+const ENVOI = !args.includes("--sans-envoi") && !FABRIQUEE;
 const TOUS =
     "setup,ports,configuration,receiver,auxiliary,power,motors,servos,failsafe,tf_protections,tf_speeder,tf_navigation,tf_camera,tf_radio,pid_tuning,trueglide_tune,adjustments,gps,osd,vtx,led_strip,sensors,onboard_logging";
 const ONGLETS = option("--onglets", TOUS)
@@ -161,7 +165,8 @@ async function onglet(p, nom) {
 }
 
 // gestes propres à un onglet, quand « premier champ, puis Enregistrer » n'y change rien
-const SANS_ENREGISTRER = new Set(["setup"]);
+// Ports : lecture seule à partir de l'API 1.49 (usePortsReadOnly.ts)
+const SANS_ENREGISTRER = new Set(FABRIQUEE ? ["setup", "ports"] : ["setup"]);
 const ESC_PAS_LUS = fr.tfOfflineSendEscUnknown.message;
 
 // champ : { role, i } ; valeur affichée, ou null s'il n'est pas là
@@ -496,7 +501,13 @@ async function scenario(p, nom, origine, reelle) {
     if (fait.rien === false) {
         o.defauts.push(`il reste quelque chose : ${[...e.gardes, ...(e.commandes ?? []), ...e.aCorriger].join(" ; ")}`);
     }
-    if (fait.attendues) {
+    if (fait.attendues && !ENVOI) {
+        o.pasEssaye = "préparé seulement, rien n'est envoyé";
+        if (!e.gardes.length && !e.commandes?.length) {
+            o.defauts.push("rien n'est préparé");
+        }
+    }
+    if (fait.attendues && ENVOI) {
         o.envoi = await envoyer(p, reelle, null, null);
         const { changees = [], questions } = o.envoi;
         o.defauts.push(
@@ -539,7 +550,7 @@ function juger(o) {
     }
     // fonction GPS sans port série : le firmware la coupe en enregistrant (validateAndFixConfig). Le logiciel doit le dire :
     // tout de suite sur la carte simulée ; à l'envoi sur la carte récoltée, le reste partant à l'envoi suivant
-    if (o.nom === "gps") {
+    if (o.nom === "gps" && ENVOI) {
         if (![...e.aCorriger, ...(o.envoi?.aCorriger ?? [])].some((l) => /GPS|FEATURE_CONFIG/.test(l))) {
             d.push("fonction GPS coupée par la carte, sans le dire");
         }
@@ -626,6 +637,18 @@ async function parcours(p, carte, dossier) {
     }
     await attendre(1500);
     await debrancher(p);
+    if (FABRIQUEE) {
+        await p.evaluate(() => {
+            const o = JSON.parse(localStorage.getItem("trueglide-cartes-hors-ligne"));
+            const rec = o.slots[o.active];
+            rec.carte.api = "1.49.0";
+            // réponse de MSP_API_VERSION : protocole, 1, 49
+            rec.msp["1:"] = `${rec.msp["1:"].slice(0, 4)}31`;
+            // ce que la récolte d'une carte 1.49 écrit : table CLI / MSP contrôlée, mais pas mesurée pour cette API
+            rec.table.mesuree = false;
+            localStorage.setItem("trueglide-cartes-hors-ligne", JSON.stringify(o));
+        });
+    }
     if (carte === "recoltee") {
         // la carte simulée est dite inutilisable : le logiciel rejoue alors la récolte
         await p.evaluate(() => {
@@ -684,6 +707,18 @@ async function parcours(p, carte, dossier) {
             o.envoi ? { envoi: o.envoi.resultat, changees: o.envoi.changees?.slice(0, 12), relu: o.envoi.relu } : "",
         );
     }
+    if (FABRIQUEE) {
+        await debrancher(p);
+        await p.evaluate((o) => localStorage.setItem("trueglide-cartes-hors-ligne", o), origine);
+        await brancher(p, "offline");
+        await onglet(p, "dashboard");
+        await attendre(1500);
+        const texte = fr.tfTableNotMeasured.message.split("$1")[1].trim();
+        const vue = await p.locator("#content, main").first().innerText();
+        const defauts = vue.includes(texte) ? [] : ["l'écran ne dit pas que la table n'est pas mesurée pour cette API"];
+        r.onglets["table pas mesurée"] = { nom: "table", ouvert: true, defauts };
+        dire(`${defauts.length ? "DÉFAUT" : "ok"} table pas mesurée :`, defauts);
+    }
     for (const nom of CHOISIS) {
         r.onglets[`scénario ${nom}`] = await scenario(p, nom, origine, reelle);
     }
@@ -726,7 +761,7 @@ async function parcours(p, carte, dossier) {
         });
         await ctx.addInitScript({ path: path.join(__dirname, "carte_reelle.js") });
         const cartes = JSON.parse(fs.readFileSync(path.join(RACINE, "simulee/cartes.json"), "utf8"));
-        const s = Object.values(cartes).find((x) => x.api === API);
+        const s = Object.values(cartes).find((x) => x.api === API_FIRMWARE);
         for (const carte of CARTES) {
             const p = await ctx.newPage();
             const erreurs = [];
