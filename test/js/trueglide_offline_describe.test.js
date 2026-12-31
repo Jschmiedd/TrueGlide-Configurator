@@ -1,15 +1,22 @@
 // TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
-// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import MSPCodes from "../../src/js/msp/MSPCodes";
 import { describePrepared } from "../../src/js/trueglide/offline/describe.js";
 
 describe("question avant l'envoi des changements préparés", () => {
-    it("carte simulée : les commandes du CLI, profil inchangé (essai du 02/11)", () => {
+    it("carte simulée : les lignes de la liste, profil inchangé (essai du 02/11)", () => {
         const rec = {
             carte: { profil: 3, profilRate: 3 },
             simulee: {
+                base: [
+                    "profile 3",
+                    "set p_roll = 45",
+                    "set simplified_pids_mode = RPY",
+                    "rateprofile 3",
+                    "set roll_srate = 67",
+                    "profile 3",
+                ].join("\n"),
                 commandes: [
                     "profile 3",
                     "set p_roll = 66",
@@ -19,8 +26,12 @@ describe("question avant l'envoi des changements préparés", () => {
                 ],
             },
         };
-        const d = describePrepared(rec, MSPCodes);
-        expect(d.lignes).toEqual(rec.simulee.commandes);
+        const d = describePrepared(rec);
+        expect(d.lignes).toEqual([
+            "profile 3 p_roll : 45 → 66",
+            "profile 3 simplified_pids_mode : RPY → OFF",
+            "rateprofile 3 roll_srate : 67 → 55",
+        ]);
         expect(d.profils).toBeNull();
     });
 
@@ -29,7 +40,7 @@ describe("question avant l'envoi des changements préparés", () => {
             carte: { profil: 3, profilRate: 3 },
             simulee: { commandes: ["rateprofile 0", "set roll_srate = 55"] },
         };
-        expect(describePrepared(rec, MSPCodes).profils).toMatchObject({
+        expect(describePrepared(rec).profils).toMatchObject({
             pid: null,
             rates: 1,
             batterie: null,
@@ -42,7 +53,7 @@ describe("question avant l'envoi des changements préparés", () => {
             carte: { profil: 3, profilRate: 3 },
             simulee: { commandes: ["profile 0", "set p_roll = 50", "profile 3"] },
         };
-        expect(describePrepared(rec, MSPCodes).profils).toBeNull();
+        expect(describePrepared(rec).profils).toBeNull();
     });
 
     it("carte qui rejoue la récolte : les écritures par leur nom", () => {
@@ -54,7 +65,7 @@ describe("question avant l'envoi des changements préparés", () => {
                 { cli: "set x = 1" },
             ],
         };
-        expect(describePrepared(rec, MSPCodes).lignes).toEqual(["MSP_SET_PID", "MSP_EEPROM_WRITE", "set x = 1"]);
+        expect(describePrepared(rec).lignes).toEqual(["MSP_SET_PID", "MSP_EEPROM_WRITE", "set x = 1"]);
     });
 
     // essai SEQURE H743 V1 (08/12/2026) : diff all collé hors ligne, profils actifs choisis à la fin
@@ -70,7 +81,7 @@ describe("question avant l'envoi des changements préparés", () => {
                 { cli: "battery_profile 0" },
             ],
         };
-        expect(describePrepared(rec, MSPCodes).profils).toEqual({
+        expect(describePrepared(rec).profils).toEqual({
             pid: 3,
             rates: 4,
             batterie: null,
@@ -80,7 +91,7 @@ describe("question avant l'envoi des changements préparés", () => {
 
     it("liste longue coupée, avec le nombre restant", () => {
         const rec = { simulee: { commandes: Array.from({ length: 45 }, (_, i) => `set a${i} = 1`) } };
-        const d = describePrepared(rec, MSPCodes);
+        const d = describePrepared(rec);
         expect(d.lignes).toHaveLength(40);
         expect(d.reste).toBe(5);
     });

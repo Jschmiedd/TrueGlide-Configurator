@@ -10,6 +10,8 @@ import C from "../../src/js/msp/MSPCodes";
 import { useFlightControllerStore } from "../../src/stores/fc";
 import { OfflineBoard, emptyRecording, writeCodes } from "../../src/js/trueglide/offline/board.js";
 import { lignesLisibles, listeACorriger } from "../../src/js/trueglide/offline/a_corriger.js";
+import { describePrepared } from "../../src/js/trueglide/offline/describe.js";
+import { retirerLigne } from "../../src/js/trueglide/offline/retirer.js";
 import { fromHex } from "../../src/js/trueglide/offline/frames.js";
 import { changementsPrepares, pendingCount } from "../../src/js/trueglide/offline/nombre.js";
 
@@ -316,5 +318,99 @@ describe("nombre de changements préparés : des réglages, le même partout", (
     it("carte d'une version d'avant : les « profile N » ne comptent pas", () => {
         board.writes = [{ cli: "profile 1" }, { cli: "set p_roll = 47" }, { cli: "profile 0" }];
         expect(nombre()).toEqual(["set p_roll = 47"]);
+    });
+
+    it("« Retirer » garde une page dont les valeurs ne se relisent pas", () => {
+        const b = ouvrir(board);
+        delete board.msp[`${C.MSP_BOARD_ALIGNMENT_CONFIG}:`];
+        ["set p_roll = 50", "set osd_rssi_alarm = 21"].forEach((c) => b.cliFromTab(c));
+        ecrire(b, "MSP_SET_BOARD_ALIGNMENT_CONFIG", [1, 0, 0, 0, 0, 0]);
+        enregistrer(b);
+        const avant = nombre();
+        const n = changementsPrepares(board).findIndex((l) => /osd_rssi/.test(l.texte));
+        expect(retirerLigne(board, writeCodes(C), n)).toBe(true);
+        expect(nombre()).toEqual(avant.filter((t) => !/osd_rssi/.test(t)));
+        expect(board.writes.some((w) => w.code === C.MSP_SET_BOARD_ALIGNMENT_CONFIG)).toBe(true);
+    });
+
+    it("profil changé puis remis : rien à envoyer, la carte n'est pas bloquée", () => {
+        const b = ouvrir(board);
+        ["profile 1", "profile 0"].forEach((c) => b.cliFromTab(c));
+        enregistrer(b);
+        expect([nombre(), board.writes]).toEqual([[], []]);
+    });
+
+    it("à côté d'un vrai changement : ni les réglages remis, ni leurs « profile N », ni les valeurs refaites", () => {
+        const b = ouvrir(board);
+        for (const c of [
+            ...["profile 1", "set p_roll = 50", "set p_roll = 45", "set motor_poles = 014", "profile 0"],
+            ...["set i_roll = 81", "set i_roll = 82"],
+        ]) {
+            b.cliFromTab(c);
+        }
+        enregistrer(b);
+        page(b, "MSP_SET_PID", PID, { 2: 61 });
+        page(b, "MSP_SET_PID", PID, { 2: 62 });
+        expect(board.writes.filter((w) => w.cli)).toEqual([{ cli: "set i_roll = 82" }]);
+        expect(board.writes).toHaveLength(2);
+        expect(nombre()).toEqual(["profile 0 d_roll : 30 → 62", "profile 0 i_roll : 80 → 82"]);
+        expect(describePrepared(board).lignes.toSorted()).toEqual(nombre());
+    });
+
+    it("plus de 80 écritures, toutes remises : rien à envoyer ; une seule reste : elle seule part", () => {
+        const b = ouvrir(board);
+        for (let i = 0; i < 45; i++) {
+            b.cliFromTab(`set p_roll = ${50 + i}`);
+            b.cliFromTab(`set i_roll = ${90 + i}`);
+        }
+        b.cliFromTab("set p_roll = 45");
+        enregistrer(b);
+        expect(board.writes).toEqual([{ cli: "set i_roll = 134" }]);
+        b.cliFromTab("set i_roll = 80");
+        enregistrer(b);
+        expect([nombre(), board.writes]).toEqual([[], []]);
+    });
+
+    // au hasard, toujours le même tirage : la liste vide veut dire rien à envoyer, et ce qui part donne ce que l'écran montre
+    it("au hasard : nombre 0 si et seulement si rien n'est gardé ; rejoué sur la récolte, même résultat", () => {
+        let graine = 20261231;
+        const hasard = (n) => {
+            graine = (graine * 1103515245 + 12345) % 2147483648;
+            return Math.floor((graine / 2147483648) * n);
+        };
+        const vue = (rec) => [ouvrir(rec).cli("dump all"), rec.msp[PID], rec.msp[`${C.MSP_FEATURE_CONFIG}:`]];
+        const FEATURE = `${C.MSP_FEATURE_CONFIG}:`;
+        const gestes = [
+            (b) => b.cliFromTab(`set p_roll = ${45 + hasard(2)}`),
+            (b) => b.cliFromTab(`set i_roll = ${80 + hasard(2)}`),
+            (b) => b.cliFromTab(`set motor_poles = 0${14 - hasard(2)}`),
+            (b) => b.cliFromTab(`set osd_rssi_alarm = ${20 + hasard(2)}`),
+            (b) => b.cliFromTab(`profile ${hasard(2)}`),
+            (b) => b.cliFromTab(`feature ${hasard(2) ? "" : "-"}GPS`),
+            (b) => page(b, "MSP_SET_PID", PID, { [hasard(3)]: 30 + hasard(3) }),
+            (b) =>
+                page(b, "MSP_SET_FEATURE_CONFIG", FEATURE, {
+                    0: fromHex(recolte().msp[FEATURE])[0] ^ (hasard(2) * 0x80),
+                }),
+        ];
+        let vides = 0;
+        for (let essai = 0; essai < 25; essai++) {
+            board = recolte();
+            const b = ouvrir(board);
+            for (let i = 0, n = 1 + hasard(7); i < n; i++) {
+                gestes[hasard(gestes.length)](b);
+            }
+            enregistrer(b);
+            expect(nombre().length === 0, JSON.stringify(board.writes)).toBe(board.writes.length === 0);
+            vides += board.writes.length ? 0 : 1;
+            const reelle = ouvrir(recolte());
+            board.writes.forEach((w) =>
+                w.cli === undefined
+                    ? reelle.msp({ version: 2, code: w.code, payload: fromHex(w.payload) })
+                    : reelle.cli(w.cli),
+            );
+            expect(vue(reelle.rec), JSON.stringify(board.writes)).toEqual(vue(board));
+        }
+        expect(vides).toBeGreaterThan(0);
     });
 });

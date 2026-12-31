@@ -5,10 +5,10 @@
 // suffit pas, la valeur finale doit redevenir celle de la récolte (ou du dernier envoi) partout.
 
 import { accorde, contexteDe, lignesDe, retourRecolte } from "./accord.js";
-import { OfflineBoard, ancienneVersion, refairePreparation } from "./board.js";
+import { OfflineBoard, ancienneVersion, refaire, refairePreparation } from "./board.js";
 import { changementsRecoltes, cleDe, profilsChanges, reglagesPerdus } from "./changements.js";
 import { profilsActifs } from "./delta.js";
-import { cleMsp, estProfil, identites } from "./lignes.js";
+import { cleMsp, estProfil, identites, profilsInutiles } from "./lignes.js";
 import { currentProfiles, harvestedProfiles, profileSections } from "./profiles.js";
 import { lignesSimulees } from "./store.js";
 import { describeTabChanges } from "./tab_reread.js";
@@ -198,46 +198,103 @@ function simplifier(rec, codes) {
     return courant;
 }
 
-// Commandes d'un réglage que la liste des changements ne montre pas : « set p_roll = 50 », puis remis à 45
-function sansEffet(rec, changements) {
+// Écritures qu'on peut sans doute enlever, par groupes : commandes d'un réglage que la liste ne montre pas (« set p_roll =
+// 50 », puis remis à 45), commandes et pages refaites plus loin, « profile N » dont rien ne dépend.
+function superflues(rec, codes) {
     const { scope } = profileSections(rec);
     const actifs = { ...harvestedProfiles(rec) };
-    const cles = new Set(changements.map((c) => c.cle));
-    return rec.writes.filter((w) => {
+    const montres = new Set(changementsRecoltes(rec).map((c) => c.cle));
+    const [sansEffet, refaites, pages, vues] = [[], [], new Map(), new Set()];
+    const ecritures = rec.writes.map((w) => {
         if (w.cli === undefined) {
-            return false;
+            const cle = cleMsp(w.code, fromHex(w.payload ?? ""), codes.names, actifs).cle;
+            return { w, cle, page: true };
         }
         if (estProfil(w.cli)) {
             actifs[genreDe(w.cli)] = Number(mots(w.cli)[1]);
-            return false;
+            return { w, profil: true };
         }
-        const genre = scope[w.cli.match(VALEUR)?.[1].toLowerCase()];
-        return !peutEtreCache(rec, w.cli) && !cles.has(cleDe(genre ? `${genre} ${actifs[genre]}` : "", w.cli));
+        const nom = w.cli.match(VALEUR)?.[1].toLowerCase();
+        const cle = cleDe(scope[nom] ? `${scope[nom]} ${actifs[scope[nom]]}` : "", w.cli);
+        return { w, cle, set: Boolean(nom) };
+    });
+    for (const { w, cle, page, profil, set } of ecritures.toReversed()) {
+        if (profil) {
+            continue;
+        }
+        if (vues.has(cle) && page && !(rec.notReread ?? []).includes(Number(w.code))) {
+            pages.set(w.code, [...(pages.get(w.code) ?? []), w]);
+        } else if (vues.has(cle) && set) {
+            refaites.push(w);
+        } else if (!page && !montres.has(cle) && !peutEtreCache(rec, w.cli)) {
+            sansEffet.push(w);
+        }
+        vues.add(cle);
+    }
+    return { sansEffet, refaites, pages };
+}
+
+// « profile N » dont rien ne dépend (une page d'onglet peut dépendre de chaque genre de profil),
+function profilsSuperflus(rec) {
+    const { scope } = profileSections(rec);
+    const depend = (w) =>
+        w.cli === undefined
+            ? ["profile", "rateprofile", "battery_profile"]
+            : [scope[w.cli.match(VALEUR)?.[1].toLowerCase()]];
+    const inutiles = profilsInutiles(
+        rec.writes.map((w) => w.cli ?? ""),
+        (i) => depend(rec.writes[i]),
+        harvestedProfiles(rec),
+    );
+    // ou qui choisissent le profil déjà actif
+    const actifs = { ...harvestedProfiles(rec) };
+    return rec.writes.filter((w, i) => {
+        if (w.cli === undefined || !estProfil(w.cli) || inutiles.has(i)) {
+            return inutiles.has(i);
+        }
+        const [genre, n] = [genreDe(w.cli), Number(mots(w.cli)[1])];
+        const deja = actifs[genre] === n;
+        actifs[genre] = n;
+        return deja;
     });
 }
 
-/** À l'enregistrement : ce qui revient à la récolte n'est plus à envoyer. Une écriture gardée est toujours montrée. */
+/**
+ * À l'enregistrement : les écritures sans effet sur le résultat sont enlevées. Aucun changement : plus rien à envoyer. Ce
+ * qui part est donc ce que la liste montre.
+ */
 export function nettoyer(rec, codes) {
     if (!rec.writes.length || !rec.mspAvant) {
         return;
     }
+    const voulu = etatFinal(rec);
     const depart = copier(rec);
     retourRecolte(depart);
-    if (etatFinal(depart) === etatFinal(rec)) {
+    if (etatFinal(depart) === voulu) {
         retourRecolte(rec);
         return;
     }
-    const inutiles = new Set(sansEffet(rec, changementsRecoltes(rec)));
-    if (inutiles.size) {
-        const essai = sauver(
-            rec,
-            codes,
-            rec.writes.filter((w) => !inutiles.has(w)),
-        );
-        if (etatFinal(essai) === etatFinal(rec)) {
-            remplacer(rec, essai);
+    // chaque groupe est enlevé seulement si le résultat reste le même ; rec.writes change alors, le suivant est recherché
+    const enlever = (groupe) => {
+        if (!groupe?.length) {
+            return;
         }
+        const essai = copier(rec);
+        refaire(
+            essai,
+            codes,
+            rec.writes.filter((w) => !groupe.includes(w)),
+        );
+        if (etatFinal(essai) === voulu) {
+            remplacer(rec, rec.aCorriger ? { ...essai, aCorriger: rec.aCorriger } : essai);
+        }
+    };
+    enlever(superflues(rec, codes).sansEffet);
+    enlever(superflues(rec, codes).refaites);
+    for (const code of superflues(rec, codes).pages.keys()) {
+        enlever(superflues(rec, codes).pages.get(code));
     }
+    enlever(profilsSuperflus(rec));
 }
 
 // Retire un réglage : ses commandes d'abord ; si une page d'onglet l'écrit encore, sa valeur d'avant est remise après elle.

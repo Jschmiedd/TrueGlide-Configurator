@@ -242,7 +242,7 @@ async function start() {
 
 // question avant l'envoi : le nombre, la liste de ce qui partira, et le profil de la vraie carte s'il change
 function sendQuestion(tabLines = []) {
-    const d = describePrepared(board.value, MSPCodes);
+    const d = describePrepared(board.value);
     let text = msg("tfOfflineSendConfirm", [writes.value]);
     text += `\n\n${msg("tfOfflineSendList")}\n${d.lignes.join("\n")}`;
     if (d.reste) {

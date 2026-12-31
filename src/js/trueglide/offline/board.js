@@ -979,9 +979,8 @@ export class OfflineBoard {
 
 const setsMotorOrder = (c) => /^set\s+motor_output_reordering\s*=/i.test(c);
 
-/** Refait la préparation avec ces écritures seulement (une ligne retirée par le pilote, ou refusée par la vraie carte). */
-export function refairePreparation(rec, codes, writes) {
-    const aCorriger = rec.aCorriger;
+/** Rejoue ces écritures sur la récolte, sans enregistrer. Rend la carte hors ligne. */
+export function refaire(rec, codes, writes) {
     retourRecolte(rec);
     delete rec.aCorriger;
     const board = new OfflineBoard(rec, codes);
@@ -992,7 +991,13 @@ export function refairePreparation(rec, codes, writes) {
             board.cliFromTab(w.cli);
         }
     }
-    board.save();
+    return board;
+}
+
+/** Refait la préparation avec ces écritures seulement (une ligne retirée par le pilote, ou refusée par la vraie carte). */
+export function refairePreparation(rec, codes, writes) {
+    const aCorriger = rec.aCorriger;
+    refaire(rec, codes, writes).save();
     // les lignes déjà à corriger restent ; une écriture que la carte hors ligne ne reprend pas s'y ajoute
     if (aCorriger?.length) {
         const nouvelles = rec.aCorriger ?? [];
