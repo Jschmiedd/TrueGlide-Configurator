@@ -3,7 +3,7 @@
 // TrueGlide : ce qui partira vers la vraie carte, lisible avant de confirmer l'envoi des changements préparés.
 // Les mêmes lignes que « Changements préparés » (« profile 1 p_roll : 45 → 47 ») : la question montre ce qu'elle compte.
 
-import { changementsPrepares } from "./nombre.js";
+import { changementsPrepares, remisesPreparees } from "./nombre.js";
 import { finalProfiles } from "./profiles.js";
 import { commandesSimulees } from "./store.js";
 
@@ -29,7 +29,7 @@ function profileChanges(rec, fin) {
 }
 
 /**
- * @returns {{ lignes: string[], reste: number, profils: { pid: number|null, rates: number|null, batterie: number|null, avant: object } | null }}
+ * @returns {{ lignes: string[], reste: number, remises: string[], profils: { pid: number|null, rates: number|null, batterie: number|null, avant: object } | null }}
  * profils : profils actifs de la vraie carte après l'envoi (numérotés à partir de 1 comme dans le logiciel), quand
  * les commandes en changent ; null sinon.
  */
@@ -38,5 +38,10 @@ export function describePrepared(rec) {
     const commandes = commandesSimulees(rec);
     // TrueGlide (08/12/2026) : les profils choisis hors ligne restent actifs à l'envoi ; on l'annonce aussi ici
     const profils = profileChanges(rec, finalProfiles(commandes.length ? commandes : rec?.writes));
-    return { lignes: tout.slice(0, MAX_LIGNES), reste: Math.max(0, tout.length - MAX_LIGNES), profils };
+    return {
+        lignes: tout.slice(0, MAX_LIGNES),
+        reste: Math.max(0, tout.length - MAX_LIGNES),
+        profils,
+        remises: remisesPreparees(rec),
+    };
 }

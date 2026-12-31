@@ -10391,6 +10391,9 @@
     "tfOfflineSendMore": {
         "message": "… et $1 autre(s)."
     },
+    "tfOfflineSendBack": {
+        "message": "Envoyé aussi, pas compté : valeur d'avant remise, car la page d'un onglet la change ou peut la changer :"
+    },
     "tfOfflineSendProfilePid": {
         "message": "profil PID actif après l'envoi : $1 (avant : $2)"
     },

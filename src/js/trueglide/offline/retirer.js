@@ -8,7 +8,7 @@ import { accorde, contexteDe, lignesDe, retourRecolte } from "./accord.js";
 import { OfflineBoard, ancienneVersion, refaire, refairePreparation } from "./board.js";
 import { changementsRecoltes, cleDe, profilsChanges, reglagesPerdus } from "./changements.js";
 import { profilsActifs } from "./delta.js";
-import { cleMsp, estProfil, identites, profilsInutiles } from "./lignes.js";
+import { cleMsp, estProfil, identites, nomAffiche, profilsInutiles } from "./lignes.js";
 import { currentProfiles, harvestedProfiles, profileSections } from "./profiles.js";
 import { lignesSimulees } from "./store.js";
 import { describeTabChanges } from "./tab_reread.js";
@@ -198,40 +198,60 @@ function simplifier(rec, codes) {
     return courant;
 }
 
-// Écritures qu'on peut sans doute enlever, par groupes : commandes d'un réglage que la liste ne montre pas (« set p_roll =
-// 50 », puis remis à 45), commandes et pages refaites plus loin, « profile N » dont rien ne dépend.
-function superflues(rec, codes) {
+// chaque écriture et ce qu'elle règle : { w, cle, genre: "profil" | "page" | "set" | "commande" }
+function reperer(rec, codes) {
     const { scope } = profileSections(rec);
     const actifs = { ...harvestedProfiles(rec) };
-    const montres = new Set(changementsRecoltes(rec).map((c) => c.cle));
-    const [sansEffet, refaites, pages, vues] = [[], [], new Map(), new Set()];
-    const ecritures = rec.writes.map((w) => {
+    return rec.writes.map((w) => {
         if (w.cli === undefined) {
-            const cle = cleMsp(w.code, fromHex(w.payload ?? ""), codes.names, actifs).cle;
-            return { w, cle, page: true };
+            return { w, cle: cleMsp(w.code, fromHex(w.payload ?? ""), codes.names, actifs).cle, genre: "page" };
         }
         if (estProfil(w.cli)) {
             actifs[genreDe(w.cli)] = Number(mots(w.cli)[1]);
-            return { w, profil: true };
+            return { w, cle: null, genre: "profil" };
         }
         const nom = w.cli.match(VALEUR)?.[1].toLowerCase();
         const cle = cleDe(scope[nom] ? `${scope[nom]} ${actifs[scope[nom]]}` : "", w.cli);
-        return { w, cle, set: Boolean(nom) };
+        return { w, cle, genre: nom ? "set" : "commande" };
     });
-    for (const { w, cle, page, profil, set } of ecritures.toReversed()) {
-        if (profil) {
+}
+
+// Écritures qu'on peut sans doute enlever, réglage par réglage { clé: [écritures] } : commandes d'un réglage que la liste
+// ne montre pas (« set p_roll = 50 », puis remis à 45) ; commandes et pages refaites plus loin.
+function superflues(rec, codes) {
+    const montres = new Set(changementsRecoltes(rec).map((c) => c.cle));
+    const [sansEffet, refaites, vues] = [new Map(), new Map(), new Set()];
+    const ajouter = (ou, cle, w) => ou.set(cle, [...(ou.get(cle) ?? []), w]);
+    for (const { w, cle, genre } of reperer(rec, codes).toReversed()) {
+        if (genre === "profil") {
             continue;
         }
-        if (vues.has(cle) && page && !(rec.notReread ?? []).includes(Number(w.code))) {
-            pages.set(w.code, [...(pages.get(w.code) ?? []), w]);
-        } else if (vues.has(cle) && set) {
-            refaites.push(w);
-        } else if (!page && !montres.has(cle) && !peutEtreCache(rec, w.cli)) {
-            sansEffet.push(w);
+        const illisible = genre === "page" && (rec.notReread ?? []).includes(Number(w.code));
+        if (genre !== "page" && !montres.has(cle) && !peutEtreCache(rec, w.cli)) {
+            ajouter(sansEffet, cle, w);
+        } else if (vues.has(cle) && genre !== "commande" && !illisible) {
+            ajouter(refaites, cle, w);
         }
         vues.add(cle);
     }
-    return { sansEffet, refaites, pages };
+    return { sansEffet, refaites };
+}
+
+/**
+ * Commandes gardées sans être un changement de la liste : elles remettent la valeur d'avant après une page d'onglet qui la
+ * change, ou peut l'avoir changée sans qu'on le relise. [« p_roll (profile 0) = 45 »]
+ */
+export function remises(rec, codes) {
+    if (lignesSimulees(rec).length || !rec?.writes?.length || !rec.mspAvant) {
+        return [];
+    }
+    const montres = new Set(changementsRecoltes(rec).map((c) => c.cle));
+    return reperer(rec, codes)
+        .filter(({ cle, genre }) => (genre === "set" || genre === "commande") && !montres.has(cle))
+        .map(({ w, cle }) => {
+            const valeur = w.cli.match(VALEUR)?.[2];
+            return `${nomAffiche(w.cli, contexteId(cle))}${valeur === undefined ? "" : ` = ${valeur}`}`;
+        });
 }
 
 // « profile N » dont rien ne dépend (une page d'onglet peut dépendre de chaque genre de profil),
@@ -274,25 +294,37 @@ export function nettoyer(rec, codes) {
         retourRecolte(rec);
         return;
     }
-    // chaque groupe est enlevé seulement si le résultat reste le même ; rec.writes change alors, le suivant est recherché
-    const enlever = (groupe) => {
-        if (!groupe?.length) {
-            return;
+    // enlevées seulement si le résultat reste le même
+    const enlever = (ecritures) => {
+        if (!ecritures.length) {
+            return true;
         }
         const essai = copier(rec);
         refaire(
             essai,
             codes,
-            rec.writes.filter((w) => !groupe.includes(w)),
+            rec.writes.filter((w) => !ecritures.includes(w)),
         );
-        if (etatFinal(essai) === voulu) {
-            remplacer(rec, rec.aCorriger ? { ...essai, aCorriger: rec.aCorriger } : essai);
+        if (etatFinal(essai) !== voulu) {
+            return false;
         }
+        remplacer(rec, rec.aCorriger ? { ...essai, aCorriger: rec.aCorriger } : essai);
+        return true;
     };
-    enlever(superflues(rec, codes).sansEffet);
-    enlever(superflues(rec, codes).refaites);
-    for (const code of superflues(rec, codes).pages.keys()) {
-        enlever(superflues(rec, codes).pages.get(code));
+    for (const sorte of ["sansEffet", "refaites"]) {
+        const trouvees = () => superflues(rec, codes)[sorte];
+        // toutes à la fois ; sinon réglage par réglage : l'un d'eux est nécessaire (rec.writes change à chaque fois)
+        if (!enlever([...trouvees().values()].flat())) {
+            for (const cle of trouvees().keys()) {
+                enlever(trouvees().get(cle) ?? []);
+            }
+            // du réglage nécessaire, seule la dernière commande compte
+            for (const [cle, ecritures] of trouvees()) {
+                if (ecritures.length > 1) {
+                    enlever((trouvees().get(cle) ?? []).slice(1));
+                }
+            }
+        }
     }
     enlever(profilsSuperflus(rec));
 }

@@ -10422,6 +10422,9 @@
     "tfOfflineSendMore": {
         "message": "… and $1 more."
     },
+    "tfOfflineSendBack": {
+        "message": "Also sent, not counted: previous value put back, because a tab page changes it or may change it:"
+    },
     "tfOfflineSendProfilePid": {
         "message": "active PID profile after sending: $1 (before: $2)"
     },

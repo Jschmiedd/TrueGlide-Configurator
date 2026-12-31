@@ -6,11 +6,14 @@
 import MSPCodes from "../../msp/MSPCodes";
 import { decodeIsolated } from "../../msp/MSPHelper";
 import { enAttenteDeListe, writeCodes } from "./board.js";
-import { lignesPreparees } from "./retirer.js";
+import { lignesPreparees, remises } from "./retirer.js";
 import { findBoardIndex, listBoards } from "./store.js";
 
 /** Lignes de « Changements préparés » : [{ contexte, texte, retirable }]. */
 export const changementsPrepares = (rec) => lignesPreparees(rec, writeCodes(MSPCodes), decodeIsolated);
+
+/** Commandes envoyées sans être un changement : valeur d'avant remise après une page d'onglet. */
+export const remisesPreparees = (rec) => remises(rec, writeCodes(MSPCodes));
 
 /** Changements préparés pas encore envoyés d'une carte gardée. */
 export function pendingCount(rec) {

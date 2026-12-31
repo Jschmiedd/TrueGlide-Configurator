@@ -371,6 +371,39 @@ describe("nombre de changements préparés : des réglages, le même partout", (
         expect([nombre(), board.writes]).toEqual([[], []]);
     });
 
+    it("une remise nécessaire ne garde pas les autres commandes sans effet ; la question la dit, sans la compter", () => {
+        const b = ouvrir(board);
+        const DEADBAND = `${C.MSP_RC_DEADBAND}:`;
+        ["set i_roll = 37", "set motor_poles = 9"].forEach((c) => b.cliFromTab(c));
+        ecrire(b, "MSP_SET_RC_DEADBAND", fromHex(board.msp[DEADBAND]).with(0, 5).with(1, 6));
+        for (const c of [
+            ...["rateprofile 0", "set p_roll = 22", "set motor_poles = 14", "set deadband = 3", "set deadband = 0"],
+            ...[
+                "profile 0",
+                "set p_roll = 45",
+                "profile 1",
+                "profile 1",
+                "profile 2",
+                "profile 2",
+                "profile 3",
+                "profile 3",
+            ],
+        ]) {
+            b.cliFromTab(c);
+        }
+        enregistrer(b);
+        expect(board.writes.map((w) => w.cli ?? "page")).toEqual([
+            "set i_roll = 37",
+            "page",
+            "set deadband = 0",
+            "profile 3",
+        ]);
+        expect(nombre()).toEqual(["profile 0 i_roll : 80 → 37", "profile : 0 → 3", "yaw_deadband : 0 → 6"]);
+        const d = describePrepared(board);
+        expect(d.lignes).toHaveLength(3);
+        expect(d.remises).toEqual(["deadband = 0"]);
+    });
+
     // au hasard, toujours le même tirage : la liste vide veut dire rien à envoyer, et ce qui part donne ce que l'écran montre
     it("au hasard : nombre 0 si et seulement si rien n'est gardé ; rejoué sur la récolte, même résultat", () => {
         let graine = 20261231;
@@ -378,7 +411,13 @@ describe("nombre de changements préparés : des réglages, le même partout", (
             graine = (graine * 1103515245 + 12345) % 2147483648;
             return Math.floor((graine / 2147483648) * n);
         };
-        const vue = (rec) => [ouvrir(rec).cli("dump all"), rec.msp[PID], rec.msp[`${C.MSP_FEATURE_CONFIG}:`]];
+        const vue = (rec) => [
+            ouvrir(rec).cli("dump all"),
+            rec.msp[PID],
+            rec.msp[`${C.MSP_FEATURE_CONFIG}:`],
+            rec.msp[`${C.MSP_RC_DEADBAND}:`],
+        ];
+        const DEADBAND = `${C.MSP_RC_DEADBAND}:`;
         const FEATURE = `${C.MSP_FEATURE_CONFIG}:`;
         const gestes = [
             (b) => b.cliFromTab(`set p_roll = ${45 + hasard(2)}`),
@@ -386,6 +425,9 @@ describe("nombre de changements préparés : des réglages, le même partout", (
             (b) => b.cliFromTab(`set motor_poles = 0${14 - hasard(2)}`),
             (b) => b.cliFromTab(`set osd_rssi_alarm = ${20 + hasard(2)}`),
             (b) => b.cliFromTab(`profile ${hasard(2)}`),
+            (b) => b.cliFromTab(`rateprofile ${hasard(2)}`),
+            (b) => b.cliFromTab(`set deadband = ${hasard(2)}`),
+            (b) => page(b, "MSP_SET_RC_DEADBAND", DEADBAND, { [hasard(2)]: hasard(3) }),
             (b) => b.cliFromTab(`feature ${hasard(2) ? "" : "-"}GPS`),
             (b) => page(b, "MSP_SET_PID", PID, { [hasard(3)]: 30 + hasard(3) }),
             (b) =>
@@ -394,22 +436,51 @@ describe("nombre de changements préparés : des réglages, le même partout", (
                 }),
         ];
         let vides = 0;
-        for (let essai = 0; essai < 25; essai++) {
+        for (let essai = 0; essai < 40; essai++) {
             board = recolte();
             const b = ouvrir(board);
-            for (let i = 0, n = 1 + hasard(7); i < n; i++) {
+            for (let i = 0, n = 1 + hasard(10); i < n; i++) {
                 gestes[hasard(gestes.length)](b);
             }
             enregistrer(b);
             expect(nombre().length === 0, JSON.stringify(board.writes)).toBe(board.writes.length === 0);
             vides += board.writes.length ? 0 : 1;
-            const reelle = ouvrir(recolte());
-            board.writes.forEach((w) =>
-                w.cli === undefined
-                    ? reelle.msp({ version: 2, code: w.code, payload: fromHex(w.payload) })
-                    : reelle.cli(w.cli),
-            );
-            expect(vue(reelle.rec), JSON.stringify(board.writes)).toEqual(vue(board));
+            const rejouer = (writes) => {
+                const reelle = ouvrir(recolte());
+                for (const w of writes) {
+                    if (w.cli === undefined) {
+                        reelle.msp({ type: "msp", version: 2, code: w.code, payload: fromHex(w.payload) });
+                    } else {
+                        reelle.cli(w.cli);
+                    }
+                }
+                return vue(reelle.rec);
+            };
+            const dit = JSON.stringify(board.writes);
+            expect(rejouer(board.writes), dit).toEqual(vue(board));
+            // chaque commande envoyée vise un réglage de la liste, ou est une remise dite dans la question, et nécessaire
+            const { lignes, remises } = describePrepared(board);
+            const commandes = board.writes.filter((w) => /^set |^feature /.test(w.cli ?? ""));
+            const nom = (c) => c.match(/^(?:set|feature) -?(\w+)/)[1];
+            for (const w of commandes) {
+                const remise = remises.some((x) => x.startsWith(nom(w.cli)) || x === w.cli);
+                expect(remise || lignes.some((l) => l.includes(nom(w.cli))), `${w.cli} dans ${dit}`).toBe(true);
+                if (remise && !lignes.some((l) => l.includes(nom(w.cli)))) {
+                    expect(rejouer(board.writes.filter((x) => x !== w)), `${w.cli} inutile dans ${dit}`).not.toEqual(
+                        vue(board),
+                    );
+                }
+            }
+            // une seule commande par réglage et par profil
+            const parProfil = new Set();
+            let profil = "";
+            for (const { cli } of board.writes) {
+                profil = /^profile/.test(cli ?? "") ? cli : profil;
+                if (/^set /.test(cli ?? "")) {
+                    expect(parProfil.has(`${profil} ${nom(cli)}`), `deux fois ${cli} dans ${dit}`).toBe(false);
+                    parProfil.add(`${profil} ${nom(cli)}`);
+                }
+            }
         }
         expect(vides).toBeGreaterThan(0);
     });

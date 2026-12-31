@@ -248,6 +248,9 @@ function sendQuestion(tabLines = []) {
     if (d.reste) {
         text += `\n${msg("tfOfflineSendMore", [d.reste])}`;
     }
+    if (d.remises.length) {
+        text += `\n\n${msg("tfOfflineSendBack")}\n${d.remises.join("\n")}`;
+    }
     if (tabLines.length) {
         text += `\n\n${msg("tfOfflineSendTabChanges")}\n${tabLines.join("\n")}`;
     }
