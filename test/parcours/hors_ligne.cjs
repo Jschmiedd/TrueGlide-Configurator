@@ -269,7 +269,7 @@ async function modifierEtEnregistrer(p, nom, notes) {
         await attendre(500);
     }
     const boutons = contenu.getByRole("button", {
-        name: /^(Enregistrer|Sauvegarder|Save|Appliquer)(?! sous| to File)/i,
+        name: /^(Enregistrer|Sauvegarder|Save|Appliquer|Apply)(?! sous| to File)/i,
     });
     for (let i = 0; i < (await boutons.count()); i++) {
         const b = boutons.nth(i);
@@ -578,6 +578,43 @@ const SCENARIOS = {
             question: /à corriger ne partiront PAS|to fix will NOT be sent/,
         };
     },
+    // API 1.49 (UART6 libre, UART4 pris par le MSP de la carte) : le port se choisit dans l'onglet de la fonction (l'onglet Ports est en lecture seule)
+    port: async (p) => {
+        await onglet(p, "gps");
+        await attendre(1800);
+        const contenu = p.locator("#content, main").first();
+        await contenu.getByRole("switch").first().click({ timeout: 5000 });
+        await attendre(500);
+        const listes = contenu.getByRole("combobox");
+        let port = null;
+        for (let i = 0; i < (await listes.count()) && !port; i++) {
+            if (!(await listes.nth(i).isVisible()) || !(await listes.nth(i).isEnabled())) {
+                continue;
+            }
+            await listes.nth(i).click({ timeout: 5000 });
+            await attendre(400);
+            const choix = p.getByRole("option", { name: /^UART ?6/ });
+            if (await choix.count()) {
+                port = (await choix.first().innerText()).trim();
+                await choix.first().click({ timeout: 5000 });
+            } else {
+                await p.keyboard.press("Escape");
+            }
+            await attendre(400);
+        }
+        await contenu
+            .getByRole("button", { name: /^(Enregistrer|Sauvegarder|Save)/i })
+            .first()
+            .click({ timeout: 5000 });
+        await attendre(1000);
+        await fenetres(p, true, []);
+        await attendre(4500);
+        await revenir(p);
+        return {
+            defauts: port ? [] : ["aucune liste de ports dans l'onglet GPS"],
+            attendues: [" | set gps_uart = UART6", " | feature GPS"],
+        };
+    },
 };
 
 // Connexion automatique éteinte : un réglage envoyé, puis ce que le pilote rebranche. « reste » : changements encore
@@ -722,7 +759,8 @@ async function reconnexion(p, nom, origine, reelle) {
     dire(`${defauts.length ? "DÉFAUT" : "ok"} ${nom} :`, defauts, { premier, second, message, questions });
     return { nom, ouvert: true, defauts };
 }
-const CHOISIS = option("--scenarios", Object.keys(SCENARIOS).join(","))
+const PROPOSES = Object.keys(SCENARIOS).filter((n) => n !== "port" || API === "1.49.0");
+const CHOISIS = option("--scenarios", PROPOSES.join(","))
     .split(",")
     .filter((x) => x !== "aucun");
 
