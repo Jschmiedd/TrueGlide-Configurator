@@ -10110,6 +10110,15 @@
     "tfOfflineBackupFailed": {
         "message": "Sending stopped before any write: the board backup (diff all) could not be read ($1)."
     },
+    "tfVerifyPendingOther": {
+        "message": "The board connected now is not the one of this send: it was not read back. Plug in the board of this send, click \"Connect\", then open the Dashboard: it will be read back there, setting by setting. Backup: $1."
+    },
+    "tfOfflineSendKeptPending": {
+        "message": "$1 change(s) stay prepared until this read-back: they leave the list if everything is in place. Do not send again before."
+    },
+    "tfOfflineClickConnect": {
+        "message": "\"Auto-Connect\" is off: when the board has restarted, click \"Connect\"."
+    },
     "tfOfflineSendKept": {
         "message": "$1 change(s) stay prepared: the read-back did not confirm them. Check the board before sending again."
     },
@@ -10363,7 +10372,7 @@
         "message": "tab setting: compare with the backup"
     },
     "tfVerifyPending": {
-        "message": "Click \"Connect\": it will be read back setting by setting at connection (Dashboard). Backup: $1."
+        "message": "Click \"Connect\", then open the Dashboard: the board will be read back there, setting by setting. Backup: $1."
     },
     "tfVerifyNotRead": {
         "message": "The board could not be read back setting by setting ($1 setting(s) not read back): check with diff all. Backup: $2."
