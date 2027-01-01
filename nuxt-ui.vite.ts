@@ -2,10 +2,17 @@
  * Options for `@nuxt/ui/vite` (see vite.config.ts plugins).
  * light/dark mode is handled elsewhere in the app itself; Nuxt UI would otherwise override it.
  */
+import { resolve } from "node:path";
 import type { NuxtUIOptions } from "@nuxt/ui/vite";
+
+// TrueGlide : la case de nombre de tout le logiciel (virgule et point, saisie refusée dite)
+const NUMBER_INPUT = resolve(import.meta.dirname, "src/components/trueglide/NumberInput.ts");
 
 export default {
     colorMode: false,
+    components: {
+        resolvers: [(name: string) => (name === "UInputNumber" ? { name: "default", from: NUMBER_INPUT } : undefined)],
+    },
     ui: {
         button: {
             slots: {

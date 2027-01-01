@@ -39,7 +39,9 @@ const ONGLETS = option("--onglets", TOUS)
     .split(",")
     .filter((x) => x !== "aucun");
 const NOM = option("--nom", "");
-const fr = JSON.parse(fs.readFileSync(path.join(RACINE, `locales/${LANGUE}/messages.json`), "utf8"));
+const textes = (l) => JSON.parse(fs.readFileSync(path.join(RACINE, `locales/${l}/messages.json`), "utf8"));
+// textes du logiciel : l'anglais pour ceux qu'une langue n'a pas
+const fr = { ...textes("en"), ...textes(LANGUE) };
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 const rapport = { racine: RACINE, api: API, cartes: {} };
 const dire = (...a) => console.log(...a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))));
@@ -84,7 +86,7 @@ const MOTS =
     /\b(aucune?|avec|cette|changements?|dans|erreur|fichier|hors|ligne|les|des|pas|pour|relecture|onglet|profil|sans|sur|une|valeur|carte)\b/i;
 const francais = new Map();
 function relever(texte, ou) {
-    for (const t of LANGUE === "fr" ? [] : String(texte).split("\n")) {
+    for (const t of LANGUE !== "en" ? [] : String(texte).split("\n")) {
         if (ACCENTS.test(t) || MOTS.test(t)) {
             francais.set(t.trim().slice(0, 200), ou);
         }
@@ -195,7 +197,7 @@ async function fenetres(p, oui, notes) {
 
 // page entière (menu, onglet, barre du haut) lue avant d'en changer
 const relevePage = async (p) =>
-    LANGUE !== "fr" && relever(await p.evaluate(() => document.body.innerText).catch(() => ""), "page");
+    LANGUE === "en" && relever(await p.evaluate(() => document.body.innerText).catch(() => ""), "page");
 
 async function onglet(p, nom) {
     await relevePage(p);
@@ -873,7 +875,109 @@ async function reconnexion(p, nom, origine, reelle) {
     dire(`${defauts.length ? "DÉFAUT" : "ok"} ${nom} :`, defauts, { premier, second, message, questions });
     return { nom, ouvert: true, defauts };
 }
-const PROPOSES = Object.keys(SCENARIOS).filter((n) => n !== "port" || API === "1.49.0");
+// toutes les cases de nombre de tous les onglets, tapées au clavier avec « , » puis « . », puis hors limites ; rien
+// n'est enregistré. Long : demandé par --scenarios nombres (carte hors ligne) ou nombresbranchee (carte branchée)
+async function cases(p) {
+    const defauts = [];
+    let n = 0;
+    for (const nom of TOUS.split(",")) {
+        await onglet(p, nom);
+        await attendre(1800);
+        await fenetres(p, false, []);
+        const liste = p.locator("#content, main").first().getByRole("spinbutton");
+        const total = await liste.count();
+        for (let i = 0; i < total; i++) {
+            const c = liste.nth(i);
+            if (!(await c.isVisible().catch(() => false)) || !(await c.isEnabled().catch(() => false))) {
+                continue;
+            }
+            const lire = async () => {
+                const [v, min, max] = await Promise.all(
+                    ["valuenow", "valuemin", "valuemax"].map((k) => c.getAttribute(`aria-${k}`)),
+                );
+                return {
+                    v: v === null ? null : Number(v),
+                    min: Number(min ?? -Infinity),
+                    max: Number(max ?? Infinity),
+                };
+            };
+            const frapper = async (texte) => {
+                // pas un clic : le message d'avant peut être au-dessus de la case
+                await c.focus({ timeout: 3000 });
+                await p.keyboard.press("ControlOrMeta+A");
+                await p.keyboard.type(texte);
+                await p.keyboard.press("Tab");
+                await attendre(120);
+                return (await lire()).v;
+            };
+            const dit = (t) =>
+                p.evaluate(
+                    (t) => document.querySelector('ol[data-slot="viewport"]')?.innerText.includes(t) ?? false,
+                    t,
+                );
+            const { v, min, max } = await lire();
+            const but = [0.5, -0.5, 0.1, -0.1, 0.01]
+                .map((x) => Number(((v ?? min) + x).toFixed(2)))
+                .find((x) => x >= min && x <= max && x % 1);
+            if (v === null || but === undefined) {
+                continue;
+            }
+            n++;
+            try {
+                await c.focus({ timeout: 3000 });
+                await p.keyboard.press("Tab");
+                await attendre(60);
+                if ((await lire()).v !== v) {
+                    defauts.push(`${nom} ${i} : rien de tapé, ${v} devenu ${(await lire()).v}`);
+                }
+                const lus = [];
+                for (const sep of [",", "."]) {
+                    const texte = String(but).replace(".", sep);
+                    const lu = await frapper(texte);
+                    const dite =
+                        lu === but ||
+                        lu === v ||
+                        (await dit(texte)) ||
+                        (await dit(texte.replace(/[,.]/, sep === "," ? "." : ",")));
+                    lus.push(lu);
+                    if (!dite || Math.abs(lu - but) > 100) {
+                        defauts.push(
+                            `${nom} ${i} : « ${texte} » tapé, ${lu} pris (avant ${v}, limites ${min} à ${max})`,
+                        );
+                    }
+                }
+                if (lus[0] !== lus[1]) {
+                    defauts.push(`${nom} ${i} : « , » donne ${lus[0]}, « . » donne ${lus[1]}`);
+                }
+                if (Number.isFinite(max)) {
+                    const trop = String(Math.trunc(max) + 1000);
+                    const avant = (await lire()).v;
+                    const lu = await frapper(trop);
+                    if (lu !== avant || !(await dit(trop))) {
+                        defauts.push(`${nom} ${i} : ${trop} tapé (maximum ${max}), ${lu} pris, avant ${avant}`);
+                    }
+                }
+                await frapper(String(v));
+            } catch (e) {
+                defauts.push(`${nom} ${i} : ${String(e).slice(0, 120)}`);
+            }
+        }
+    }
+    dire(`cases de nombre essayées : ${n}`);
+    return { defauts: n ? defauts : ["aucune case essayée"] };
+}
+SCENARIOS.nombres = cases;
+SCENARIOS.nombresbranchee = async (p) => {
+    await debrancher(p);
+    await brancher(p, "reelle");
+    await fenetres(p, false, []);
+    const r = await cases(p);
+    await debrancher(p);
+    await brancher(p, "offline");
+    return r;
+};
+const A_LA_DEMANDE = ["nombres", "nombresbranchee"];
+const PROPOSES = Object.keys(SCENARIOS).filter((n) => !A_LA_DEMANDE.includes(n) && (n !== "port" || API === "1.49.0"));
 const CHOISIS = option("--scenarios", PROPOSES.join(","))
     .split(",")
     .filter((x) => x !== "aucun");
@@ -1213,7 +1317,7 @@ async function parcours(p, carte, dossier) {
             const defauts = tous.filter(([, o]) => o.defauts?.length || !o.ouvert).length + new Set(erreurs).size;
             total += defauts + (rapport.cartes[carte].recolte ? 0 : 1);
             dire("erreurs de page", [...new Set(erreurs)]);
-            if (LANGUE !== "fr") {
+            if (LANGUE === "en") {
                 dire(`textes français à l'écran : ${francais.size}`);
                 francais.forEach((ou, t) => dire(`DÉFAUT français (${ou}) : ${t}`));
                 total += francais.size;

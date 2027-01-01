@@ -10883,6 +10883,21 @@
     "tfHlPair": {
         "message": "$1 $2"
     },
+    "tfNumberNotRead": {
+        "message": "« $1 » n'est pas un nombre : la valeur reste $2."
+    },
+    "tfNumberOutOfLimits": {
+        "message": "$1 est hors limites ($3 à $4) : la valeur reste $2."
+    },
+    "tfNumberTooBig": {
+        "message": "$1 est trop grand ($4 au plus) : la valeur reste $2."
+    },
+    "tfNumberTooSmall": {
+        "message": "$1 est trop petit ($3 au moins) : la valeur reste $2."
+    },
+    "tfNumberRounded": {
+        "message": "$1 est arrondi à $2 : cette case ne prend pas cette valeur exacte."
+    },
     "tfOfflineSendConfirm": {
         "message": "Envoyer $1 changement(s) préparé(s) hors ligne à la carte, puis enregistrer ?\n\nHélices retirées. À la première commande refusée, rien n'est enregistré. La carte redémarre à la fin."
     },

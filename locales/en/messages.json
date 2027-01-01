@@ -10914,6 +10914,21 @@
     "tfHlPair": {
         "message": "$1 $2"
     },
+    "tfNumberNotRead": {
+        "message": "\"$1\" is not a number: the value stays $2."
+    },
+    "tfNumberOutOfLimits": {
+        "message": "$1 is out of limits ($3 to $4): the value stays $2."
+    },
+    "tfNumberTooBig": {
+        "message": "$1 is too big ($4 at most): the value stays $2."
+    },
+    "tfNumberTooSmall": {
+        "message": "$1 is too small ($3 at least): the value stays $2."
+    },
+    "tfNumberRounded": {
+        "message": "$1 is rounded to $2: this field does not take this exact value."
+    },
     "tfOfflineSendConfirm": {
         "message": "Send $1 change(s) prepared offline to the board, then save?\n\nProps off. At the first refused command nothing is saved. The board reboots at the end."
     },

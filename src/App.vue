@@ -1,5 +1,10 @@
 <template>
-    <UApp :locale="uiLocale" :tooltip="{ delayDuration: 100 }" portal="#main-wrapper">
+    <UApp
+        :locale="uiLocale"
+        :tooltip="{ delayDuration: 100 }"
+        :toaster="{ position: 'bottom-center' }"
+        portal="#main-wrapper"
+    >
         <div class="app-wrapper">
             <div id="background" v-if="isMobileSidebarOpen" aria-hidden="true" @click="isRevealed = false"></div>
             <div id="side_menu_swipe"></div>
