@@ -10092,7 +10092,7 @@
         "message": "Changements faits dans les onglets, champ par champ (avant, lu sur la vraie carte → après) :"
     },
     "tfOfflineSendNoReread": {
-        "message": "Rien n'a été envoyé : $1 touche aux moteurs, au failsafe, aux ports, au récepteur… et la vraie carte n'a pas pu le relire. Vérifier la liaison, puis envoyer à nouveau."
+        "message": "Rien n'a été envoyé : après l'envoi, la vraie carte ne pourrait pas être relue pour vérifier $1 (pas de relecture connue pour ce changement, ou lecture impossible). Faites ce changement carte branchée ; si c'est la liaison, vérifiez-la puis envoyez à nouveau."
     },
     "tfOfflineSendNoRereadProfile": {
         "message": "Rien n'a été envoyé : $1 appartient à un profil, et cet envoi change aussi le profil actif : il ne pourrait pas être relu. Envoyez ce profil à part : sélectionnez-le sur la vraie carte, récoltez, préparez, envoyez."
@@ -10171,6 +10171,102 @@
     },
     "tfEscPassthroughReboot": {
         "message": "La carte est passée par l'onglet ESC : elle redémarre maintenant (rien n'est enregistré), puis elle est relue."
+    },
+    "tfInterruptedSendReboot": {
+        "message": "Un envoi hors ligne a été coupé avant sa fin : la carte redémarre maintenant (rien n'est enregistré), puis elle est relue."
+    },
+    "tfOfflineSendStorageError": {
+        "message": "Attention : la carte hors ligne n'a pas pu être mise à jour dans ce navigateur ($1). Ses changements préparés y sont encore : ne les renvoyez pas. Refaites une récolte de cette carte."
+    },
+    "tfOfflineSendChangedElsewhere": {
+        "message": "Rien n'a été envoyé : la carte hors ligne a changé depuis les questions (autre onglet du navigateur ?). Vérifiez les changements, puis envoyez à nouveau."
+    },
+    "tfCliSaveRefused": {
+        "message": "Enregistrement refusé par la carte : $1. Rien n'est enregistré."
+    },
+    "tfToFixTitle": {
+        "message": "À corriger ($1)"
+    },
+    "tfToFixHelp": {
+        "message": "Réglages demandés que la carte n'a pas gardés. Corrigez-les hors ligne ou, si vous préférez, sur la vraie carte. Une ligne corrigée disparaît d'elle-même."
+    },
+    "tfToFixRemove": {
+        "message": "Retirer"
+    },
+    "tfToFixRemoveHelp": {
+        "message": "Retire seulement cette ligne de la liste : le réglage n'est pas changé."
+    },
+    "tfToFixSendConfirm": {
+        "message": "$1 réglage(s) à corriger ne partiront PAS avec cet envoi :\n$2\n\nRevenir en arrière pour les corriger, ou envoyer le reste et les corriger ensuite sur la carte ?"
+    },
+    "tfToFixSendRadio": {
+        "message": "ATTENTION : un de ces réglages touche le récepteur. La radio peut ne plus marcher après l'envoi."
+    },
+    "tfToFixSendAnyway": {
+        "message": "Envoyer le reste"
+    },
+    "tfToFixGoBack": {
+        "message": "Revenir"
+    },
+    "tfToFixAfterSend": {
+        "message": "À corriger : la carte n'a pas gardé :\n$1"
+    },
+    "tfToFixAside": {
+        "message": "Ce réglage est dans la liste « À corriger » ; les autres changements restent préparés."
+    },
+    "tfPreparedOld": {
+        "message": "Préparés par une version d'avant : ils ne se retirent pas un par un. Envoyez-les tous, ou refaites la récolte (elle les efface)."
+    },
+    "tfPreparedPartial": {
+        "message": "Les lignes sans bouton ne se retirent pas une par une."
+    },
+    "tfPreparedRemoveAll": {
+        "message": "Tout retirer"
+    },
+    "tfPreparedNotRemoved": {
+        "message": "Ce changement n'a pas pu être retiré : rien n'a été changé."
+    },
+    "tfPreparedTitle": {
+        "message": "Changements préparés ($1)"
+    },
+    "tfTableReport": {
+        "message": "CLI et onglets : $1 réglages confirmés par votre carte, $2 peu prouvés (valeur 0), $3 pas reliés : tapés au CLI, ils sont gardés, mais l'onglet montre l'ancienne valeur."
+    },
+    "tfTableNotMeasured": {
+        "message": "Version $1 : pas mesurée sur un firmware, contrôlée seulement sur cette récolte."
+    },
+    "tfTableMissing": {
+        "message": "CLI et onglets pas reliés sur cette carte (récolte sans contrôle) : refaites une récolte."
+    },
+    "tfOfflineNothingSent": {
+        "message": "Rien n'a été envoyé."
+    },
+    "tfOfflineSaveLost": {
+        "message": "La page a été fermée pendant votre dernier enregistrement : il est perdu. Ouvrez la carte hors ligne, vérifiez vos derniers réglages, puis enregistrez de nouveau."
+    },
+    "tfOfflineSendListStale": {
+        "message": "Rien n'a été envoyé : la liste des derniers réglages de la carte simulée n'a pas pu être préparée. Ouvrez la carte hors ligne, enregistrez de nouveau, puis envoyez."
+    },
+    "tfOfflineSendTwoSources": {
+        "message": "Rien n'a été envoyé : cette carte hors ligne garde des changements faits de deux façons (carte simulée et carte récoltée), et une partie seulement partirait. Supprimez cette carte hors ligne, refaites une récolte, puis préparez de nouveau les changements."
+    },
+    "tfOfflineRereadLost": {
+        "message": "Le dernier envoi hors ligne n'a pas pu être contrôlé, et aucun contrôle n'est plus prévu. La carte a peut-être déjà ces réglages. Vos changements préparés sont gardés : vérifiez-les, puis envoyez à nouveau ; chaque réglage sera alors relu."
+    },
+    "tfOfflinePreparedOnly": {
+        "message": "Préparé sur la carte hors ligne : rien n'a été envoyé à la vraie carte. Pour envoyer : branchez la vraie carte, Tableau de bord, « Régler hors ligne »."
+    },
+    "tfOfflinePrepareConfirmList": {
+        "message": "Préparer ces $1 commande(s) sur la carte hors ligne ?\n\n$2\n\nRien n'est envoyé à la vraie carte maintenant : vous les enverrez plus tard, depuis le Tableau de bord."
+    },
+    "tfUnreadWriteRefused": {
+        "message": "Rien n'a été enregistré : la carte n'a pas répondu à la lecture de ces réglages ($1). Rouvrez l'onglet, puis recommencez."
+    },
+    "tfOfflineActionRefused": {
+        "message": "Carte hors ligne : $1 non exécuté (cela n'agit que sur une vraie carte). Rien n'a été changé."
+    },
+    "tfOfflineMotorsDialogRefused": {
+        "message": "Carte hors ligne : les moteurs ne tournent pas, cet outil n'est donc pas disponible (l'ordre ou le sens cliqué serait au hasard). Utilisez-le carte branchée."
     },
     "tfOfflineSendBadValue": {
         "message": "Envoi refusé : « $1 » a une valeur que la carte n'accepte pas (hors de sa plage ou de sa liste), ou il lui manque « = ». Rien n'a été envoyé. Corriger la valeur hors ligne, puis envoyer à nouveau."
@@ -10295,6 +10391,9 @@
     "tfOfflineSendMore": {
         "message": "… et $1 autre(s)."
     },
+    "tfOfflineSendBack": {
+        "message": "Envoyé aussi, pas compté : valeur d'avant remise, car la page d'un onglet la change ou peut la changer :"
+    },
     "tfOfflineSendProfilePid": {
         "message": "profil PID actif après l'envoi : $1 (avant : $2)"
     },
@@ -10344,7 +10443,7 @@
         "message": "Fichier carte non ouvert :"
     },
     "tfOfflinePortsRefused": {
-        "message": "Ports refusés par le firmware ($1) : la vraie carte changerait elle-même ses ports au redémarrage, et pourrait perdre le récepteur. Corriger dans l'onglet Ports : rien ne sera envoyé avant."
+        "message": "Ports refusés par le firmware ($1) : la vraie carte changerait elle-même ses ports au redémarrage, et pourrait perdre le récepteur. Corriger les ports d'abord (onglet Ports ; à partir de 2026.12, dans l'onglet de chaque fonction : Récepteur, GPS…) : rien ne sera envoyé avant."
     },
     "tfOfflineKept": {
         "message": "Cartes hors ligne gardées dans ce navigateur : $1 sur $2 (environ $3 Mo utilisés)."

@@ -10123,7 +10123,7 @@
         "message": "Changes made in tabs, field by field (before, read on the real board → after):"
     },
     "tfOfflineSendNoReread": {
-        "message": "Nothing was sent: $1 changes the motors, failsafe, ports, receiver… and the real board could not be read back for it. Check the connection and send again."
+        "message": "Nothing was sent: after sending, the real board could not be read back to check $1 (no known read-back for this change, or the read failed). Make this change with the board connected; if it is a connection problem, check it and send again."
     },
     "tfOfflineSendNoRereadProfile": {
         "message": "Nothing was sent: $1 belongs to a profile, and this send also changes the active profile, so it could not be read back. Send this profile on its own: select it on the real board, harvest, prepare, send."
@@ -10202,6 +10202,102 @@
     },
     "tfEscPassthroughReboot": {
         "message": "The board went through the ESC tab: it restarts now (nothing saved), then it is read again."
+    },
+    "tfInterruptedSendReboot": {
+        "message": "An offline send was cut off before its end: the board restarts now (nothing saved), then it is read again."
+    },
+    "tfOfflineSendStorageError": {
+        "message": "Warning: the offline board could not be updated in this browser ($1). Its prepared changes are still there: do not send them again. Harvest this board again."
+    },
+    "tfOfflineSendChangedElsewhere": {
+        "message": "Nothing was sent: the offline board changed since the questions (another browser tab?). Check the changes and send again."
+    },
+    "tfCliSaveRefused": {
+        "message": "Save refused by the board: $1. Nothing was saved."
+    },
+    "tfToFixTitle": {
+        "message": "To fix ($1)"
+    },
+    "tfToFixHelp": {
+        "message": "Requested settings that the board did not keep. Fix them offline or, if you prefer, on the real board. A fixed line goes away by itself."
+    },
+    "tfToFixRemove": {
+        "message": "Remove"
+    },
+    "tfToFixRemoveHelp": {
+        "message": "Only removes this line from the list: the setting is not changed."
+    },
+    "tfToFixSendConfirm": {
+        "message": "$1 setting(s) to fix will NOT be sent this time:\n$2\n\nGo back and fix them, or send the rest and fix them on the board afterwards?"
+    },
+    "tfToFixSendRadio": {
+        "message": "WARNING: one of these settings concerns the receiver. The radio may stop working after sending."
+    },
+    "tfToFixSendAnyway": {
+        "message": "Send the rest"
+    },
+    "tfToFixGoBack": {
+        "message": "Go back"
+    },
+    "tfToFixAfterSend": {
+        "message": "To fix: the board did not keep:\n$1"
+    },
+    "tfToFixAside": {
+        "message": "This setting is now in the \"To fix\" list; the other changes stay prepared."
+    },
+    "tfPreparedOld": {
+        "message": "Prepared by an earlier version: they cannot be removed one by one. Send them all, or harvest again (this clears them)."
+    },
+    "tfPreparedPartial": {
+        "message": "Lines without a button cannot be removed one by one."
+    },
+    "tfPreparedRemoveAll": {
+        "message": "Remove all"
+    },
+    "tfPreparedNotRemoved": {
+        "message": "This change could not be removed: nothing was changed."
+    },
+    "tfPreparedTitle": {
+        "message": "Prepared changes ($1)"
+    },
+    "tfTableReport": {
+        "message": "CLI and tabs: $1 settings confirmed by your board, $2 weakly proven (value 0), $3 not linked: typed in the CLI, they are kept, but the tab shows the old value."
+    },
+    "tfTableNotMeasured": {
+        "message": "Version $1: not measured on a firmware, only checked against this harvest."
+    },
+    "tfTableMissing": {
+        "message": "CLI and tabs are not linked on this board (harvest not checked): harvest again."
+    },
+    "tfOfflineNothingSent": {
+        "message": "Nothing was sent."
+    },
+    "tfOfflineSaveLost": {
+        "message": "The page was closed during your last save: it is lost. Open the offline board, check your last settings, then save again."
+    },
+    "tfOfflineSendListStale": {
+        "message": "Nothing was sent: the list of the latest simulated board changes could not be prepared. Open the offline board, save again, then send."
+    },
+    "tfOfflineSendTwoSources": {
+        "message": "Nothing was sent: this offline board holds changes made in two ways (simulated board and harvested board), and only part of them would be sent. Remove this offline board, harvest again, then prepare the changes again."
+    },
+    "tfOfflineRereadLost": {
+        "message": "The last offline send could not be checked, and no check is planned any more. The board may already have these settings. Your prepared changes are kept: check them, then send again; each setting is then read back."
+    },
+    "tfOfflinePreparedOnly": {
+        "message": "Prepared on the offline board: nothing was sent to the real board. To send: connect the real board, Dashboard, « Set up offline »."
+    },
+    "tfOfflinePrepareConfirmList": {
+        "message": "Prepare these $1 command(s) on the offline board?\n\n$2\n\nNothing is sent to the real board now: you send them later, from the Dashboard."
+    },
+    "tfUnreadWriteRefused": {
+        "message": "Nothing was saved: the board did not answer when these settings were read ($1). Open the tab again, then retry."
+    },
+    "tfOfflineActionRefused": {
+        "message": "Offline board: $1 not done (it only acts on a real board). Nothing was changed."
+    },
+    "tfOfflineMotorsDialogRefused": {
+        "message": "Offline board: motors do not spin, so this tool is not available (the order or direction clicked would be random). Use it with the real board connected."
     },
     "tfOfflineSendBadValue": {
         "message": "Send refused: « $1 » has a value the board does not accept (outside its range or list), or it lacks « = ». Nothing was sent. Fix the value offline, then send again."
@@ -10326,6 +10422,9 @@
     "tfOfflineSendMore": {
         "message": "… and $1 more."
     },
+    "tfOfflineSendBack": {
+        "message": "Also sent, not counted: previous value put back, because a tab page changes it or may change it:"
+    },
     "tfOfflineSendProfilePid": {
         "message": "active PID profile after sending: $1 (before: $2)"
     },
@@ -10375,7 +10474,7 @@
         "message": "Board file not opened:"
     },
     "tfOfflinePortsRefused": {
-        "message": "Ports refused by the firmware ($1): the real board would change its ports by itself at reboot, and could lose the receiver. Fix them in the Ports tab: nothing is sent until then."
+        "message": "Ports refused by the firmware ($1): the real board would change its ports by itself on restart, and could lose the receiver. Fix the ports first (Ports tab; from Betaflight 2026.12, in the tab of each function: Receiver, GPS…): nothing will be sent before."
     },
     "tfOfflineKept": {
         "message": "Offline boards kept in this browser: $1 of $2 (about $3 MB used)."
