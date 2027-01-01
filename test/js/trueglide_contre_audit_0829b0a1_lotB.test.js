@@ -196,7 +196,25 @@ describe("E7 et E8 : contrôles de l'envoi", () => {
         const board = recording({ writes: [{ cli: "set i_roll = 90" }] });
         board.cli["diff all"] = ["profile 0", "set p_roll = 50", "profile 1", "set p_roll = 50"];
         const { r, sent } = await sendWith(board, ["profile 0", "profile 1", "set p_roll = 50"]);
-        expect(r).toMatchObject({ ok: false, reason: "changee", count: 1 });
+        expect(r).toMatchObject({ ok: false, reason: "changee", count: 1, mesures: false });
+        expect(sent).toEqual([]);
+    });
+
+    // essai sur une vraie carte du 01/01/2027 : accéléromètre étalonné après la récolte
+    it.each([
+        ["étalonnage seul", ["set acc_calibration = 5,6,7,1", "set p_roll = 50"], true],
+        [
+            "étalonnages et statistiques",
+            ["set mag_calibration = 1,2,3", "set stats_total_flights = 4", "set p_roll = 50"],
+            true,
+        ],
+        ["étalonnage et un réglage", ["set acc_calibration = 5,6,7,1", "set p_roll = 51"], false],
+        ["durée d'étalonnage du gyro (un réglage)", ["set gyro_calib_duration = 200", "set p_roll = 50"], false],
+    ])("carte changée depuis la récolte, %s : question posée, rien n'est envoyé", async (_, lignes, mesures) => {
+        const board = recording({ writes: [{ cli: "set i_roll = 90" }] });
+        board.cli["diff all"] = ["set acc_calibration = 1,2,3,1", "set p_roll = 50"];
+        const { r, sent } = await sendWith(board, lignes);
+        expect(r).toMatchObject({ ok: false, reason: "changee", mesures });
         expect(sent).toEqual([]);
     });
 });

@@ -33,6 +33,7 @@ import { actualiserListe } from "./simulation.js";
 import { boardChanged } from "./harvest_state.js";
 import { cliRefused, listingRefused } from "../studio_tab.js";
 import { apiTooNew } from "../api_guard";
+import { MEASURED_ONLY } from "../cli_safety.js";
 import { getDebugModes } from "../../utils/debugModes";
 import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
 import { forbiddenWrite } from "./safety.js";
@@ -523,6 +524,10 @@ async function sendPreparedSteps({
             reason: reference ? "changee" : "inconnue",
             count: changes ? changes.missing.length + changes.added.length : 0,
             lignes: changes ? [...changes.added, ...changes.missing].slice(0, 10) : [],
+            // « section | set nom = valeur » : seulement des valeurs mesurées, que l'envoi ne remplace pas
+            mesures:
+                Boolean(changes) &&
+                [...changes.added, ...changes.missing].every((l) => MEASURED_ONLY.test(l.split(" | ")[1])),
             file: backup.file,
             backup,
         };

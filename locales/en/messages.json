@@ -10101,6 +10101,9 @@
     "tfOfflineBoardChanged": {
         "message": "The real board has changed since the harvest ($1 diff all line(s) differ), for example:\n$2\n\nSending will replace these settings with the ones prepared offline. Advice: Cancel, then harvest the board again.\n\nBoard backup saved on the computer: $3\n\nSend anyway?"
     },
+    "tfOfflineBoardMeasured": {
+        "message": "The real board has changed since the harvest ($1 diff all line(s) differ):\n$2\n\nThese are only values measured by the board (calibration, flight statistics). Sending does not replace them: the board keeps its own.\n\nBoard backup saved on the computer: $3\n\nSend?"
+    },
     "tfOfflineBoardUnknown": {
         "message": "This board was changed by a previous sending that could not be read back: it is impossible to know whether it changed since. Advice: Cancel, then harvest the board again.\n\nBoard backup saved on the computer: $1\n\nSend anyway?"
     },

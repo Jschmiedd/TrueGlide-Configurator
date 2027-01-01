@@ -364,7 +364,11 @@ async function sendSteps() {
     if (!r.ok && (r.reason === "changee" || r.reason === "inconnue")) {
         const question =
             r.reason === "changee"
-                ? msg("tfOfflineBoardChanged", [r.count, r.lignes.join("\n"), r.file])
+                ? msg(r.mesures ? "tfOfflineBoardMeasured" : "tfOfflineBoardChanged", [
+                      r.count,
+                      r.lignes.join("\n"),
+                      r.file,
+                  ])
                 : msg("tfOfflineBoardUnknown", [r.file]);
         if (await askConfirm(question)) {
             Object.assign(options, { force: true, backup: r.backup });
