@@ -10101,6 +10101,12 @@
     "tfOfflineBoardChanged": {
         "message": "The real board has changed since the harvest ($1 diff all line(s) differ), for example:\n$2\n\nSending will replace these settings with the ones prepared offline. Advice: Cancel, then harvest the board again.\n\nBoard backup saved on the computer: $3\n\nSend anyway?"
     },
+    "tfOfflineBoardMeasured": {
+        "message": "The real board has changed since the harvest ($1 diff all line(s) differ):\n$2\n\nThese are only values measured by the board (calibration, flight statistics). Sending does not replace them: the board keeps its own.\n\nBoard backup saved on the computer: $3\n\nSend?"
+    },
+    "tfOfflineBoardMeasuredToo": {
+        "message": "And $1 value(s) measured by the board (calibration, flight statistics): sending does not replace them."
+    },
     "tfOfflineBoardUnknown": {
         "message": "This board was changed by a previous sending that could not be read back: it is impossible to know whether it changed since. Advice: Cancel, then harvest the board again.\n\nBoard backup saved on the computer: $1\n\nSend anyway?"
     },
@@ -10910,6 +10916,24 @@
     },
     "tfHlPair": {
         "message": "$1 $2"
+    },
+    "tfNumberAmbiguous": {
+        "message": "\"$1\" can be read two ways: the value stays $2. For $3, type $3."
+    },
+    "tfNumberNotRead": {
+        "message": "\"$1\" is not a number: the value stays $2."
+    },
+    "tfNumberOutOfLimits": {
+        "message": "$1 is out of limits ($3 to $4): the value stays $2."
+    },
+    "tfNumberTooBig": {
+        "message": "$1 is too big ($4 at most): the value stays $2."
+    },
+    "tfNumberTooSmall": {
+        "message": "$1 is too small ($3 at least): the value stays $2."
+    },
+    "tfNumberRounded": {
+        "message": "$1 is rounded to $2: this field does not take this exact value."
     },
     "tfOfflineSendConfirm": {
         "message": "Send $1 change(s) prepared offline to the board, then save?\n\nProps off. At the first refused command nothing is saved. The board reboots at the end."

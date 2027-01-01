@@ -10070,6 +10070,12 @@
     "tfOfflineBoardChanged": {
         "message": "La vraie carte a changé depuis la récolte ($1 ligne(s) du diff all différentes), par exemple :\n$2\n\nL'envoi remplacera ces réglages par ceux préparés hors ligne. Conseil : Annuler, puis récolter la carte à nouveau.\n\nSauvegarde de la carte enregistrée sur l'ordinateur : $3\n\nEnvoyer quand même ?"
     },
+    "tfOfflineBoardMeasured": {
+        "message": "La vraie carte a changé depuis la récolte ($1 ligne(s) du diff all différentes) :\n$2\n\nCe sont seulement des valeurs mesurées par la carte (étalonnage, statistiques de vol). L'envoi ne les remplace pas : la carte garde les siennes.\n\nSauvegarde de la carte enregistrée sur l'ordinateur : $3\n\nEnvoyer ?"
+    },
+    "tfOfflineBoardMeasuredToo": {
+        "message": "Et $1 valeur(s) mesurée(s) par la carte (étalonnage, statistiques de vol) : l'envoi ne les remplace pas."
+    },
     "tfOfflineBoardUnknown": {
         "message": "Cette carte a été modifiée par un envoi précédent qui n'a pas pu être relu : impossible de savoir si elle a changé depuis. Conseil : Annuler, puis récolter la carte à nouveau.\n\nSauvegarde de la carte enregistrée sur l'ordinateur : $1\n\nEnvoyer quand même ?"
     },
@@ -10879,6 +10885,24 @@
     },
     "tfHlPair": {
         "message": "$1 $2"
+    },
+    "tfNumberAmbiguous": {
+        "message": "« $1 » peut se lire de deux façons : la valeur reste $2. Pour $3, écrire $3."
+    },
+    "tfNumberNotRead": {
+        "message": "« $1 » n'est pas un nombre : la valeur reste $2."
+    },
+    "tfNumberOutOfLimits": {
+        "message": "$1 est hors limites ($3 à $4) : la valeur reste $2."
+    },
+    "tfNumberTooBig": {
+        "message": "$1 est trop grand ($4 au plus) : la valeur reste $2."
+    },
+    "tfNumberTooSmall": {
+        "message": "$1 est trop petit ($3 au moins) : la valeur reste $2."
+    },
+    "tfNumberRounded": {
+        "message": "$1 est arrondi à $2 : cette case ne prend pas cette valeur exacte."
     },
     "tfOfflineSendConfirm": {
         "message": "Envoyer $1 changement(s) préparé(s) hors ligne à la carte, puis enregistrer ?\n\nHélices retirées. À la première commande refusée, rien n'est enregistré. La carte redémarre à la fin."
