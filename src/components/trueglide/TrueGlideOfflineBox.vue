@@ -134,8 +134,8 @@ onMounted(async () => {
         return;
     }
     const uid = boardIdentity(fcStore.config).uid;
-    const r = await runPendingVerification(uid);
-    if (!r) {
+    const reread = await runPendingVerification(uid);
+    if (!reread) {
         // (contre-audit de 0829b0a1, E6) carte hors ligne qui attend une relecture plus prévue : attente levée, dit
         const { releaseLostReread } = await import("@/js/trueglide/offline/send.js");
         const lost = releaseLostReread(uid);
@@ -152,15 +152,18 @@ onMounted(async () => {
         return;
     }
     // TrueGlide (29/12/2026, défaut 2) : relu et tout en place : les changements gardés en attente sont effacés
-    const { settlePendingSendDetails } = await import("@/js/trueglide/offline/send.js");
+    const { cutFunctionsAfterReread, settlePendingSendDetails } = await import("@/js/trueglide/offline/send.js");
+    const r = await cutFunctionsAfterReread(uid, reread);
     const settle = settlePendingSendDetails(uid, r);
     // TrueGlide (22/11/2026) : chaque message dit déjà « après l'enregistrement » : pas de préfixe (texte en double)
     // TrueGlide (audit du lot 4 de b6528127, P2) : changements gardés en attente pas effacés (mémoire du navigateur
     // pleine…) : dit dans le bandeau et dans la fenêtre
-    const text = settle.storageError
-        ? `${verificationMessage(r, r.file, msg)} ${msg("tfOfflineSendStorageError", [settle.storageError])}`
-        : verificationMessage(r, r.file, msg);
-    state.sentOk = r.verified && !r.lost && !r.mismatches?.length && !settle.storageError;
+    const text = [
+        verificationMessage(r, r.file, msg),
+        ...(r.toFix?.length ? [msg("tfToFixAfterSend", [r.toFix.join("\n")])] : []),
+        ...(settle.storageError ? [msg("tfOfflineSendStorageError", [settle.storageError])] : []),
+    ].join(" ");
+    state.sentOk = r.verified && !r.lost && !r.mismatches?.length && !r.toFix?.length && !settle.storageError;
     state.sent = text;
     state.sentReread = true;
     state.version++;

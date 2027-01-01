@@ -150,9 +150,9 @@ async function fenetres(p, oui, notes) {
         for (let k = 0; k < n; k++) {
             textes.push((await boutons.nth(k).innerText()).trim());
         }
-        const non = /annuler|non|cancel|fermer|close|revenir/i;
+        const non = /annuler|^non|^no$|cancel|fermer|close|revenir|go back/i;
         // la sauvegarde n'est pas remise : c'est l'envoi qu'on juge
-        const accord = oui && !/^Confirmation Remettre la sauvegarde/.test(notes.at(-1));
+        const accord = oui && !/^Confirmation (Remettre la sauvegarde|Put back the backup)/.test(notes.at(-1));
         let k = textes.findIndex((t) => t && (accord ? !non.test(t) : non.test(t)));
         k = k < 0 ? textes.findIndex((t) => t) : k;
         if (k < 0) {
@@ -256,7 +256,9 @@ async function modifierEtEnregistrer(p, nom, notes) {
             .catch(() => {});
         await attendre(500);
     }
-    const boutons = contenu.getByRole("button", { name: /^(Enregistrer|Sauvegarder|Save|Appliquer)(?! sous)/i });
+    const boutons = contenu.getByRole("button", {
+        name: /^(Enregistrer|Sauvegarder|Save|Appliquer)(?! sous| to File)/i,
+    });
     for (let i = 0; i < (await boutons.count()); i++) {
         const b = boutons.nth(i);
         if ((await b.isVisible()) && (await b.isEnabled())) {
@@ -375,7 +377,9 @@ async function envoyer(p, origine, nom, champ, avantEnvoi = null) {
     }
     if (!AUTO) {
         await relire(p);
+        r.relecture = await messageEnvoi(p);
     }
+    r.attente = (await etat(p)).attente.length;
     await fenetres(p, false, []);
     const apres = parProfil(await dumpReel(p));
     r.changees = [
@@ -389,7 +393,11 @@ async function envoyer(p, origine, nom, champ, avantEnvoi = null) {
         await onglet(p, nom);
         await attendre(2500);
         await fenetres(p, false, []);
-        r.relu = await valeurChamp(p, champ);
+        // l'onglet montre 0 tant que la carte n'a pas répondu
+        await jusqua(async () => {
+            r.relu = await valeurChamp(p, champ);
+            return r.relu === champ.apres;
+        }, 10000);
     }
     return r;
 }
@@ -552,7 +560,7 @@ const SCENARIOS = {
         return {
             defauts: /zz_nexiste_pas/.test(vue) ? [] : ["le réglage refusé n'est pas dans « À corriger »"],
             attendues: [" | set motor_kv = 1800"],
-            question: /à corriger ne partiront PAS/,
+            question: /à corriger ne partiront PAS|to fix will NOT be sent/,
         };
     },
 };
@@ -727,6 +735,9 @@ async function scenario(p, nom, origine, reelle) {
         o.envoi = await envoyer(p, reelle, null, null, fait.avantEnvoi);
         o.defauts.push(...o.envoi.defauts);
         const { changees = [], questions } = o.envoi;
+        if (o.envoi.attente) {
+            o.defauts.push("la relecture de l'envoi est encore attendue");
+        }
         o.defauts.push(
             ...fait.attendues.filter((l) => !changees.includes(l)).map((l) => `pas sur la vraie carte : ${l}`),
             ...(fait.absentes ?? [])
@@ -741,7 +752,7 @@ async function scenario(p, nom, origine, reelle) {
         gardes: e.gardes,
         commandes: e.commandes,
         aCorriger: e.aCorriger,
-        envoi: o.envoi?.resultat,
+        envoi: o.envoi?.relecture ?? o.envoi?.resultat,
         changees: o.envoi?.changees?.filter((l) => !l.startsWith("(avant)")),
     });
     return o;
@@ -771,7 +782,7 @@ function juger(o) {
         if (![...e.aCorriger, ...(o.envoi?.aCorriger ?? [])].some((l) => /GPS|FEATURE_CONFIG/.test(l))) {
             d.push("fonction GPS coupée par la carte, sans le dire");
         }
-        if (o.envoi && (o.envoi.restent || !o.envoi.changees)) {
+        if (o.envoi && (o.envoi.restent || !o.envoi.changees || o.envoi.attente)) {
             d.push(`envoi pas fait : ${o.envoi.resultat}`);
         }
         return d;
@@ -790,6 +801,9 @@ function juger(o) {
             /dshot_bidir|motor_pwm_protocol/.test([...e.gardes, ...(e.commandes ?? [])].join())
         ) {
             return d;
+        }
+        if (v.attente) {
+            d.push("la relecture de l'envoi est encore attendue");
         }
         if (v.restent || !v.changees) {
             d.push(`envoi pas fait : ${v.resultat}`);
@@ -940,7 +954,13 @@ async function parcours(p, carte, dossier) {
             `${o.defauts.length ? "DÉFAUT" : o.pasEssaye ? "pas essayé" : "ok"} ${nom} :`,
             o.defauts.length ? o.defauts : (o.pasEssaye ?? ""),
             { champ: o.champ, bouton: o.bouton, gardes: e.gardes, commandes: e.commandes },
-            o.envoi ? { envoi: o.envoi.resultat, changees: o.envoi.changees?.slice(0, 12), relu: o.envoi.relu } : "",
+            o.envoi
+                ? {
+                      envoi: o.envoi.relecture ?? o.envoi.resultat,
+                      changees: o.envoi.changees?.slice(0, 12),
+                      relu: o.envoi.relu,
+                  }
+                : "",
         );
     }
     if (FABRIQUEE) {

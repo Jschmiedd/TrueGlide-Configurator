@@ -465,7 +465,9 @@ export function riskyChanges(commands, backupLines, startProfile = null, dump = 
 }
 
 // Réglages envoyés relus après l'enregistrement : chaque « set x = v » hors changement de profil est relu par
-// « get x » ; les autres lignes sont cherchées dans le « diff all » relu. { checked, mismatches, unchecked }.
+// « get x » ; les autres lignes sont cherchées dans le « diff all » relu, puis dans le « dump all » (valeurs d'usine).
+// { checked, mismatches, unchecked, unanswered } ; unanswered : parmi les non relues, celles où la carte n'a pas répondu
+// (une nouvelle relecture peut les contrôler ; les autres, jamais).
 export async function verifySent(commands, afterDiff, getFn = (c) => send(c, { timeoutMs: 5000 }), afterDump = null) {
     // TrueGlide (22/11/2026) : chaque ligne du diff all est rattachée à son profil (comme withContext de delta.js), pour
     // retrouver un « set » de profil dans la section de ce même profil ; trouvé dans un autre profil = non relu.
@@ -501,6 +503,7 @@ export async function verifySent(commands, afterDiff, getFn = (c) => send(c, { t
     }
     // « dump all » relu (s'il y en a un) : « profil\nnom » -> valeur
     const dumped = new Map();
+    const dumpedLines = new Set();
     {
         let section = "";
         for (const l of settingLines(afterDump ?? [])) {
@@ -508,13 +511,19 @@ export async function verifySent(commands, afterDiff, getFn = (c) => send(c, { t
                 section = l.toLowerCase().replace(/\s+/g, " ");
                 continue;
             }
+            dumpedLines.add(l.toLowerCase());
             const m = l.match(/^set\s+(\w+)\s*=\s*(.*)$/i);
             if (m) {
                 dumped.set(`${section}\n${m[1].toLowerCase()}`, m[2].trim());
             }
         }
     }
-    const result = { checked: 0, mismatches: [], unchecked: 0, profiles: 0, replaced: 0 };
+    // « dump all » liste « feature -X » pour toutes les fonctions, même allumées : X est éteinte si « feature X » n'y est pas
+    const inDump = (line) => {
+        const off = line.match(/^(feature|beeper|beacon)\s+-(.+)$/);
+        return dumpedLines.has(line) && !(off && dumpedLines.has(`${off[1]} ${off[2]}`));
+    };
+    const result = { checked: 0, mismatches: [], unchecked: 0, unanswered: 0, profiles: 0, replaced: 0 };
     let inProfile = false;
     let profile = "";
     for (const [i, c] of list.entries()) {
@@ -542,6 +551,7 @@ export async function verifySent(commands, afterDiff, getFn = (c) => send(c, { t
             }
             if (reply === null) {
                 result.unchecked++;
+                result.unanswered++;
                 continue;
             }
             const line = (reply ?? []).map(String).find((l) => l.toLowerCase().startsWith(`${set[1].toLowerCase()} =`));
@@ -560,10 +570,18 @@ export async function verifySent(commands, afterDiff, getFn = (c) => send(c, { t
             if (got.toLowerCase() !== set[2].trim().toLowerCase()) {
                 result.mismatches.push(`${set[1]} (${profile}) : envoyé ${set[2].trim()}, relu ${got}`);
             }
-        } else if (!set && after.has(c.toLowerCase())) {
+        } else if (set && dumped.has(`\n${set[1].toLowerCase()}`)) {
+            // TrueGlide (01/01/2027) : réglage général envoyé après un « profile N » : il n'est dans aucun profil
+            const got = dumped.get(`\n${set[1].toLowerCase()}`);
+            result.checked++;
+            if (got.toLowerCase() !== set[2].trim().toLowerCase()) {
+                result.mismatches.push(`${set[1]} : envoyé ${set[2].trim()}, relu ${got}`);
+            }
+        } else if (!set && (after.has(c.toLowerCase()) || inDump(c.toLowerCase()))) {
             result.checked++;
         } else {
             result.unchecked++;
+            result.unanswered += dumpedLines.size ? 0 : 1;
         }
     }
     return result;
@@ -680,7 +698,12 @@ export async function saveAndVerify(
     let check = { checked: 0, mismatches: [], unchecked: 0, profiles: 0, replaced: 0 };
     if (!lost && commands.length) {
         try {
-            check = await verifySent(commands, after, undefined, await profileDump(commands, (c, o) => send(c, o)));
+            check = await verifySent(
+                commands,
+                after,
+                undefined,
+                await profileDump(commands, after, (c, o) => send(c, o)),
+            );
         } catch {
             check = { checked: 0, mismatches: [], unchecked: commands.length, profiles: 0, replaced: 0 };
         }
@@ -814,13 +837,14 @@ export function verificationMessage(saved, file, msg) {
         : msg("tfVerifyAllOk", [saved.checked, profiles]);
 }
 
-// « dump all » relu seulement si l'envoi change un profil (sinon null) ; illisible : null (« non relu »).
-async function profileDump(commands, sendFn) {
-    if (
-        !(commands ?? []).some((c) =>
-            /^(profile|rateprofile|battery_profile|osd_profile)\s+\d+$/i.test(String(c).trim()),
-        )
-    ) {
+// « dump all » relu seulement si l'envoi change un profil ou a une ligne absente du « diff all » relu (revenue à sa
+// valeur d'usine) ; sinon null ; illisible : null (« non relu »).
+async function profileDump(commands, after, sendFn) {
+    const lines = new Set(settingLines(after).map((l) => l.toLowerCase()));
+    const needed = (c) =>
+        /^(profile|rateprofile|battery_profile|osd_profile)\s+\d+$/i.test(c) ||
+        (!/^set\s/i.test(c) && !lines.has(c.toLowerCase()));
+    if (!(commands ?? []).some((c) => needed(String(c).trim()))) {
         return null;
     }
     try {
@@ -910,8 +934,13 @@ export async function runPendingVerification(
     let check;
     try {
         check = lost
-            ? { checked: 0, mismatches: [], unchecked: 0, profiles: 0, replaced: 0 }
-            : await verifySent(p.commands, after, (c) => sendFn(c), await profileDump(p.commands, (c) => sendFn(c)));
+            ? { checked: 0, mismatches: [], unchecked: 0, unanswered: 0, profiles: 0, replaced: 0 }
+            : await verifySent(
+                  p.commands,
+                  after,
+                  (c) => sendFn(c),
+                  await profileDump(p.commands, after, (c) => sendFn(c)),
+              );
         // écritures d'onglet : relues par MSP, comparées octet par octet
         const tabExpected = p.tabExpected ?? {};
         if (!lost && Object.keys(tabExpected).length) {
@@ -924,13 +953,25 @@ export async function runPendingVerification(
                 checked: check.checked + t.checked,
                 mismatches: [...check.mismatches, ...t.mismatches],
                 unchecked: check.unchecked + t.unchecked,
+                unanswered: check.unanswered + t.unchecked,
             };
         }
     } catch {
         return { verified: false, lost: false, file: p.file };
     }
-    if (lost || check.unchecked === 0) {
+    // TrueGlide (01/01/2027) : attendue encore seulement si la carte n'a pas répondu ; une ligne que la carte ne montre
+    // jamais telle quelle resterait sinon attendue sans fin (dite « non relue » à l'écran, comme après un envoi relu tout
+    // de suite)
+    if (lost || check.unanswered === 0) {
         dropPending(uid, store);
     }
-    return { verified: true, lost, ...check, file: p.file };
+    return {
+        verified: true,
+        lost,
+        ...check,
+        file: p.file,
+        after,
+        commands: p.commands,
+        tabExpected: p.tabExpected ?? {},
+    };
 }

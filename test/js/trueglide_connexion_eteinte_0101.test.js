@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import { createPinia, setActivePinia } from "pinia";
+import MSPCodes from "../../src/js/msp/MSPCodes";
 import { useFlightControllerStore } from "../../src/stores/fc";
 
 vi.setConfig({ testTimeout: 30000 });
@@ -150,5 +151,88 @@ describe("sauvegardes gardées dans le navigateur : la dernière de chaque carte
                 storage,
             ),
         ).toEqual(["c:5", "b:4", "a:1"]);
+    });
+});
+
+// la relecture faite à la reconnexion doit finir comme celle faite tout de suite après l'envoi
+describe("relecture faite plus tard", () => {
+    const base = Array.from({ length: 12 }, (_, i) => `set r${i} = ${i}`);
+    const K = `${MSPCodes.MSP_FEATURE_CONFIG}:`;
+    const later = async (commands, { diff = base, dump = base, tabExpected = {}, read = async () => null } = {}) => {
+        const { hasPendingVerification, runPendingVerification, savePendingVerification } =
+            await import("../../src/js/trueglide/write_guard.js");
+        savePendingVerification({ uid: UID, commands, backupLines: base, file: "f.txt", tabExpected });
+        const sendFn = async (c) => {
+            if (c === "dump all" && !dump) {
+                throw new Error("muet");
+            }
+            return { "diff all": diff, "dump all": dump }[c] ?? [];
+        };
+        const r = await runPendingVerification(UID, { sendFn, readFn: read });
+        return { r, waiting: hasPendingVerification(UID) };
+    };
+    beforeEach(() => {
+        setActivePinia(createPinia());
+        localStorage.clear();
+    });
+
+    it("réglage général envoyé après « profile 0 » : relu ; valeur différente : écart", async () => {
+        const commands = ["profile 0", "set p_roll = 45", "set crsf_tlm_esc_temp = ON"];
+        const dump = (v) => [`set crsf_tlm_esc_temp = ${v}`, ...base, "profile 0", "set p_roll = 45"];
+        const ok = await later(commands, { dump: dump("ON") });
+        expect(ok).toMatchObject({ r: { checked: 2, unchecked: 0, mismatches: [] }, waiting: false });
+        const off = await later(commands, { dump: dump("OFF") });
+        expect(off.r.mismatches).toEqual(["crsf_tlm_esc_temp : envoyé ON, relu OFF"]);
+    });
+
+    it("ligne revenue à sa valeur d'usine (absente du diff all) : relue dans le dump all", async () => {
+        const aux = "aux 0 0 0 900 900 0 0";
+        expect(await later([aux], { dump: [...base, aux] })).toMatchObject({ r: { checked: 1 }, waiting: false });
+    });
+
+    it("« feature -GPS » : pas confirmée tant que « feature GPS » est dans le dump", async () => {
+        const on = await later(["feature -GPS"], { dump: [...base, "feature -GPS", "feature GPS"] });
+        expect(on.r).toMatchObject({ checked: 0, unchecked: 1 });
+        const off = await later(["feature -GPS"], { dump: [...base, "feature -GPS"] });
+        expect(off.r).toMatchObject({ checked: 1, unchecked: 0 });
+    });
+
+    it("ligne que la carte ne montre jamais : dite non relue, mais plus attendue ; carte muette : encore attendue", async () => {
+        expect(await later(["vtxtable autre forme"])).toMatchObject({ r: { unchecked: 1 }, waiting: false });
+        expect(await later(["vtxtable autre forme"], { dump: null })).toMatchObject({
+            r: { unchecked: 1, unanswered: 1 },
+            waiting: true,
+        });
+    });
+
+    const waitingCard = async (writes) => {
+        const store = await import("../../src/js/trueglide/offline/store.js");
+        const { FORMAT } = await import("../../src/js/trueglide/offline/board.js");
+        const rec = { format: FORMAT, id: "x", rev: 0, carte: { uid: UID }, writes, enAttenteRelecture: true, msp: {} };
+        localStorage.setItem("trueglide-cartes-hors-ligne", JSON.stringify({ active: 0, slots: [rec] }));
+        return store;
+    };
+
+    it("fonction GPS coupée par la carte : « À corriger » avec la raison, le reste est confirmé", async () => {
+        const store = await waitingCard([{ code: MSPCodes.MSP_SET_FEATURE_CONFIG, payload: "88000000" }]);
+        const read = async () => "08000000";
+        const { r } = await later([], { tabExpected: { [K]: "88000000" }, read });
+        expect(r.mismatches).toHaveLength(1);
+        const send = await import("../../src/js/trueglide/offline/send.js");
+        const done = await send.cutFunctionsAfterReread(UID, r, read);
+        expect(done.mismatches).toEqual([]);
+        expect(done.toFix.join()).toMatch(/GPS[\s\S]*port série/);
+        expect(send.settlePendingSendDetails(UID, done)).toEqual({ settled: true, storageError: null });
+        const rec = store.loadBoard();
+        expect(rec.writes).toEqual([]);
+        expect(rec.aCorriger).toMatchObject([{ reglage: "fonction GPS" }]);
+    });
+
+    it("relue et en place : la carte relue sert de référence au prochain envoi", async () => {
+        const store = await waitingCard([{ cli: "vtxtable autre forme" }]);
+        const { r } = await later(["vtxtable autre forme"]);
+        const send = await import("../../src/js/trueglide/offline/send.js");
+        expect(send.settlePendingSendDetails(UID, r).settled).toBe(true);
+        expect(store.loadBoard()).toMatchObject({ writes: [], enAttenteRelecture: false, reference: base });
     });
 });

@@ -134,7 +134,7 @@ describe("contre-audit (constat 6) : relecture réglage par réglage", () => {
             ["feature GPS"],
             get({ p_roll: "50" }),
         );
-        expect(r).toEqual({ checked: 1, mismatches: [], unchecked: 2, profiles: 1, replaced: 0 });
+        expect(r).toEqual({ checked: 1, mismatches: [], unchecked: 2, unanswered: 2, profiles: 1, replaced: 0 });
     });
     it("retrouve un « set » de profil dans la section de ce profil, pas dans un autre (22/11/2026)", async () => {
         const diff = ["# diff all", "profile 0", "set p_roll = 45", "profile 3", "", "# profile 3", "set p_roll = 52"];
@@ -145,6 +145,7 @@ describe("contre-audit (constat 6) : relecture réglage par réglage", () => {
             checked: 1,
             mismatches: [],
             unchecked: 0,
+            unanswered: 0,
             profiles: 1,
             replaced: 0,
         });
@@ -152,6 +153,7 @@ describe("contre-audit (constat 6) : relecture réglage par réglage", () => {
             checked: 0,
             mismatches: [],
             unchecked: 1,
+            unanswered: 1,
             profiles: 1,
             replaced: 0,
         });
@@ -253,11 +255,11 @@ describe("relecture : CLI muet juste après le redémarrage", () => {
             return ["craft_name = Drone B"];
         };
         const r = await verifySent(["set craft_name = Drone B"], [], getFn);
-        expect(r).toEqual({ checked: 1, mismatches: [], unchecked: 0, profiles: 0, replaced: 0 });
+        expect(r).toEqual({ checked: 1, mismatches: [], unchecked: 0, unanswered: 0, profiles: 0, replaced: 0 });
         const r2 = await verifySent(["set craft_name = Drone B"], [], async () => {
             throw new Error("muet");
         });
-        expect(r2).toEqual({ checked: 0, mismatches: [], unchecked: 1, profiles: 0, replaced: 0 });
+        expect(r2).toEqual({ checked: 0, mismatches: [], unchecked: 1, unanswered: 1, profiles: 0, replaced: 0 });
         expect(verificationMessage({ verified: true, ...r2 }, "f.txt", msg)).toBe("tfVerifyNotRead(1|f.txt)");
     }, 10000);
 });
@@ -395,7 +397,7 @@ describe("relecture : les choix de profil sont comptés (86 = 72 + 6 + 8)", () =
     it("72 contrôlées, 6 non relues, 8 choix de profil : la somme fait les 86 lignes", async () => {
         expect(commands).toHaveLength(86);
         const r = await verifySent(commands, after, getFn);
-        expect(r).toEqual({ checked: 72, mismatches: [], unchecked: 6, profiles: 8, replaced: 0 });
+        expect(r).toEqual({ checked: 72, mismatches: [], unchecked: 6, unanswered: 6, profiles: 8, replaced: 0 });
         expect(r.checked + r.unchecked + r.profiles).toBe(commands.length);
     });
     for (const [lang, expected] of [

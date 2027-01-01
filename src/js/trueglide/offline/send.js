@@ -212,7 +212,7 @@ export function settlePendingSendDetails(uid, result) {
     }
     // TrueGlide (contre-audit de 0829b0a1, E6) : relecture incomplète : refaite à la connexion suivante
     // (runPendingVerification), toujours attendue
-    if (!result.lost && (!result.verified || result.unchecked)) {
+    if (!result.lost && (!result.verified || (result.unanswered ?? result.unchecked))) {
         return { settled: false, storageError: null };
     }
     // relecture complète mais pas tout en place : les changements restent préparés (pour un nouvel envoi) et la
@@ -224,6 +224,8 @@ export function settlePendingSendDetails(uid, result) {
     nouveauDepart(rec);
     rec.notReread = [];
     rec.enAttenteRelecture = false;
+    // référence du prochain envoi, comme après un envoi relu tout de suite
+    rec.reference = result.after ? settingLines(result.after) : null;
     if (commandesSimulees(rec).length) {
         followSentProfiles(rec);
         simulatedSent(rec.simulee);
@@ -324,6 +326,18 @@ async function functionsCutBySave(rec, saved, expected, commands, read) {
     ajouterACorriger(rec, lignes);
     const mismatches = saved.mismatches.filter((m) => !(seules && m.startsWith("MSP_FEATURE_CONFIG")));
     return { ...saved, mismatches, toFix: lignesLisibles(lignes) };
+}
+
+// TrueGlide (01/01/2027) : même contrôle pour une relecture faite plus tard (connexion automatique éteinte). r : résultat
+// de runPendingVerification ; rendu avec toFix, ou tel quel.
+export async function cutFunctionsAfterReread(uid, r, read = mspReader(MSP)) {
+    const rec = r?.verified && !r.lost ? waitingBoard(uid).rec : null;
+    if (!rec) {
+        return r;
+    }
+    const checked = await functionsCutBySave(rec, r, r.tabExpected ?? {}, r.commands ?? [], read);
+    // « À corriger » pas enregistrable : l'écart reste signalé et les changements restent préparés
+    return checked.toFix && keepBoard(rec) === null ? checked : r;
 }
 
 // Rend { ok } ou { ok: false, reason, index, write, reply }.
