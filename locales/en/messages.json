@@ -10332,6 +10332,15 @@
     "tfRiskyConfirm": {
         "message": "WARNING: these changes affect the motors, mixer, failsafe, arming or board orientation. Check each line (new, then before):\n\n$1\n\nProps off. Continue?"
     },
+    "tfRiskyConfirmOwn": {
+        "message": "$1\n\nCheck each line (new, then before):\n\n$2\n\nProps off. Continue?"
+    },
+    "tfRiskyTouchesGyro": {
+        "message": "WARNING: gyro_to_use selects the gyro the board flies with. A missing, faulty or wrongly oriented gyro can cause loss of control at take-off."
+    },
+    "tfRiskyTouchesDebug": {
+        "message": "debug_mode selects the tuning data the board computes and writes in the flight log. It sets neither the motors nor the PIDs."
+    },
     "tfRiskyBefore": {
         "message": "before: $1"
     },

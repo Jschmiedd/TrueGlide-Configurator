@@ -8,6 +8,7 @@
 //  - après « save » : attente de la reconnexion, puis nouveau « diff all » ; une configuration perdue (coupure
 //    pendant l'enregistrement, carte revenue aux réglages d'usine) est signalée avec le fichier de sauvegarde.
 
+import semver from "semver";
 import { timeStamp } from "./horodatage.js";
 import {
     send,
@@ -798,11 +799,62 @@ export function tabWriteBefore(name, backupLines, profile = null) {
     return lines.length > TAB_BEFORE_MAX_LINES ? `${shown} ; …` : shown;
 }
 
+// TrueGlide (01/01/2027) : réglages qui ont leur propre phrase dans la question, parce que « touchent les moteurs… » est
+// faux pour eux : le mode debug et le choix du gyroscope.
+const OWN_TEXT = { gyro_to_use: "tfRiskyTouchesGyro", debug_mode: "tfRiskyTouchesDebug" };
+const GYRO_TO_USE = ["FIRST", "SECOND", "BOTH"];
+// Écritures d'onglet qui portent ces réglages : place dans la lecture de chaque octet écrit, et octets de la lecture qui
+// sont ces réglages. null : autre format, pas comparé. gyro_to_use n'existe plus à partir de l'API 1.47.
+const OWN_TEXT_WRITES = {
+    MSP_SET_ADVANCED_CONFIG: (payload, old) => ({
+        places: [...payload.keys()],
+        settings: old ? { 10: "gyro_to_use", 18: "debug_mode" } : { 18: "debug_mode" },
+    }),
+    // la lecture a un octet en plus (gyroscopes détectés) avant gyro_to_use
+    MSP_SET_SENSOR_ALIGNMENT: (payload, old) =>
+        old && payload.length === 6 ? { places: [0, 1, 2, 4, 5, 6], settings: { 4: "gyro_to_use" } } : null,
+};
+
+// Écriture d'onglet qui change seulement ces réglages, comparée à la lecture de la vraie carte (current, octets) : les
+// mêmes lignes que par le CLI, [{ command, before }]. null : autre chose change, rien ne change, ou comparaison
+// impossible : la question reste alors celle de l'écriture entière.
+export function tabWriteOwnText(name, payload, current, apiVersion, debugModes) {
+    const format = OWN_TEXT_WRITES[name]?.(payload, semver.lt(apiVersion ?? "0.0.0", "1.47.0"));
+    if (!format || !current || format.places.some((i) => current[i] === undefined)) {
+        return null;
+    }
+    const out = [];
+    for (const [i, place] of format.places.entries()) {
+        if (payload[i] === current[place]) {
+            continue;
+        }
+        const setting = format.settings[place];
+        if (!setting) {
+            return null;
+        }
+        const values = setting === "debug_mode" ? debugModes : GYRO_TO_USE;
+        const line = (v) => `set ${setting} = ${values[v] ?? v}`;
+        out.push({ command: line(payload[i]), before: line(current[place]) });
+    }
+    return out.length ? out : null;
+}
+
 // Texte de la confirmation des changements à risque (msg : (clé, [args]) -> texte).
 export function riskyQuestion(risky, msg) {
     // before : ligne de la sauvegarde ; null : valeur par défaut ; "onglet" : réglage d'onglet (MSP), voir la sauvegarde
     const label = (b) => (b === null ? msg("tfRiskyDefault") : b === "onglet" ? msg("tfRiskyTabSetting") : b);
     const lines = risky.map((r) => `• ${r.command}\n   ${msg("tfRiskyBefore", [label(r.before)])}`).join("\n");
+    const names = new Set(
+        risky.map((r) =>
+            String(r.command)
+                .match(/^set\s+(\w+)\s*=/i)?.[1]
+                .toLowerCase(),
+        ),
+    );
+    if (names.size && [...names].every((n) => n in OWN_TEXT)) {
+        const touches = Object.keys(OWN_TEXT).filter((n) => names.has(n));
+        return msg("tfRiskyConfirmOwn", [touches.map((n) => msg(OWN_TEXT[n])).join("\n"), lines]);
+    }
     return msg("tfRiskyConfirm", [lines]);
 }
 

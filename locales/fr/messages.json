@@ -10301,6 +10301,15 @@
     "tfRiskyConfirm": {
         "message": "ATTENTION : ces changements touchent les moteurs, le mélangeur, le failsafe, l'armement ou l'orientation de la carte. Vérifiez chaque ligne (après, puis avant) :\n\n$1\n\nHélices retirées. Continuer ?"
     },
+    "tfRiskyConfirmOwn": {
+        "message": "$1\n\nVérifiez chaque ligne (après, puis avant) :\n\n$2\n\nHélices retirées. Continuer ?"
+    },
+    "tfRiskyTouchesGyro": {
+        "message": "ATTENTION : gyro_to_use choisit le gyroscope que la carte utilise pour voler. Un gyroscope absent, en panne ou mal orienté peut faire perdre le contrôle dès le décollage."
+    },
+    "tfRiskyTouchesDebug": {
+        "message": "debug_mode (mode debug) choisit les données de mise au point que la carte calcule et note dans le journal de vol. Il ne règle ni les moteurs ni les PID."
+    },
     "tfRiskyBefore": {
         "message": "avant : $1"
     },

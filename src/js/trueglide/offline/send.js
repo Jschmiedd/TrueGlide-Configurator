@@ -20,6 +20,7 @@ import {
     saveAndVerify,
     settingLines,
     tabWriteBefore,
+    tabWriteOwnText,
     TAB_WRITE_SETTINGS,
 } from "../write_guard.js";
 import { dumpApresEnvoi, dumpDelta } from "./delta.js";
@@ -31,6 +32,7 @@ import { actualiserListe } from "./simulation.js";
 import { boardChanged } from "./harvest_state.js";
 import { cliRefused, listingRefused } from "../studio_tab.js";
 import { apiTooNew } from "../api_guard";
+import { getDebugModes } from "../../utils/debugModes";
 import { API_VERSION_MAX_SUPPORTED } from "../../data_storage";
 import { forbiddenWrite } from "./safety.js";
 import { finalProfiles, harvestedProfiles, unknownSettingWrite } from "./profiles.js";
@@ -340,6 +342,25 @@ export async function cutFunctionsAfterReread(uid, r, read = mspReader(MSP)) {
     return checked.toFix && keepBoard(rec) === null ? checked : r;
 }
 
+// TrueGlide (01/01/2027) : écritures d'onglet qui changent seulement le mode debug ou le choix du gyroscope, lues sur la
+// vraie carte : écriture -> lignes « réglage, valeur d'avant » (Map). Lecture impossible : écriture absente de la Map.
+async function ownTextLines(writes) {
+    const out = new Map();
+    const api = useFlightControllerStore().config?.apiVersion;
+    const read = mspReader(MSP);
+    for (const name of ["MSP_SET_ADVANCED_CONFIG", "MSP_SET_SENSOR_ALIGNMENT"]) {
+        const own = writes.filter((w) => w.cli === undefined && Number(w.code) === MSPCodes[name]);
+        const current = own.length ? await read(MSPCodes[name.replace("_SET_", "_")], "").catch(() => null) : null;
+        for (const w of current ? own : []) {
+            const lines = tabWriteOwnText(name, fromHex(w.payload ?? ""), fromHex(current), api, getDebugModes(api));
+            if (lines) {
+                out.set(w, lines);
+            }
+        }
+    }
+    return out;
+}
+
 // Rend { ok } ou { ok: false, reason, index, write, reply }.
 // TrueGlide (28/12/2026, audit) : contrôles faits avant toute sauvegarde ou question (firmware, carte, écritures,
 // valeurs, ports). Rend { ok: true, rec, writes } ou le refus { ok: false, reason, … }.
@@ -522,15 +543,18 @@ async function sendPreparedSteps({
     // PID absents de la sauvegarde (valeur par défaut) : valeur du « dump all » récolté sur cette carte, seulement pour
     // ceux qui étaient déjà par défaut à la récolte
     const dump = defaultLines(rec.cli?.["dump all"], rec.cli?.["diff all"]);
+    const ownText = await ownTextLines(writes);
     const risky = [
         ...riskyChanges(cliCommands, backup.lines, startProfile, dump, { sameAsTabs: true }),
         ...writes
-            .filter((w) => w.cli === undefined && riskyCodes.has(Number(w.code)))
+            .filter((w) => w.cli === undefined && riskyCodes.has(Number(w.code)) && !ownText.has(w))
             .map((w) => {
                 const name = Object.keys(MSPCodes).find((k) => MSPCodes[k] === Number(w.code));
                 const profile = profileOf[writes.indexOf(w)];
                 return { command: name ?? `MSP ${w.code}`, before: tabWriteBefore(name, backup.lines, profile) };
             }),
+        // la même page enregistrée deux fois : une seule ligne
+        ...new Map([...ownText.values()].flat().map((r) => [r.command, r])).values(),
         // chaque PID changé depuis l'onglet PID (défaut 10), F et D max compris (audit du 29/12, point 3)
         ...writes.flatMap((w, i) => {
             if (w.cli !== undefined) {
