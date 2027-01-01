@@ -477,6 +477,32 @@ const listeCalculee = (p) =>
         40000,
     );
 
+const debutDe = (cle) => new RegExp(fr[cle].message.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+const QUESTION_MOTEURS = debutDe("tfRiskyConfirm");
+const QUESTION_DEBUG = debutDe("tfRiskyTouchesDebug");
+
+// onglet Journal de vol : une liste changée (choix : texte, ou null : la valeur 1/2), puis « Enregistrer »
+async function journalDeVol(p, titre, choix) {
+    await onglet(p, "onboard_logging");
+    await attendre(1800);
+    await fenetres(p, false, []);
+    const contenu = p.locator("#content, main").first();
+    const ligne = contenu.locator("div", { hasText: titre }).filter({ has: p.locator("button") });
+    await ligne.last().locator("button").last().click({ timeout: 8000 });
+    await attendre(400);
+    await p
+        .getByRole("option", choix ? { name: choix, exact: true } : {})
+        .nth(choix ? 0 : 1)
+        .click({ timeout: 8000 });
+    await attendre(500);
+    await contenu
+        .getByRole("button", { name: /^(Enregistrer|Sauvegarder|Save)(?! sous| to File)/i, disabled: false })
+        .first()
+        .click({ timeout: 8000 });
+    await attendre(4500);
+    await revenir(p);
+}
+
 // Le CLI, les onglets et un preset ensemble, comme sur une carte branchée. attendues : lignes du dump de la vraie carte
 // après l'envoi ; absentes : lignes qui ne doivent pas y être.
 const SCENARIOS = {
@@ -576,6 +602,45 @@ const SCENARIOS = {
             defauts: /zz_nexiste_pas/.test(vue) ? [] : ["le réglage refusé n'est pas dans « À corriger »"],
             attendues: [" | set motor_kv = 1800"],
             question: /à corriger ne partiront PAS|to fix will NOT be sent/,
+        };
+    },
+    // question à risque : ce que le réglage touche vraiment, la même par le CLI et par l'onglet
+    debugcli: async (p) => {
+        await taper(p, ["set debug_mode = CYCLETIME", "save"]);
+        await revenir(p);
+        return {
+            attendues: [" | set debug_mode = CYCLETIME"],
+            question: QUESTION_DEBUG,
+            sansQuestion: QUESTION_MOTEURS,
+        };
+    },
+    debugonglet: async (p) => {
+        await journalDeVol(p, fr.onboardLoggingDebugMode.message, "CYCLETIME");
+        return {
+            attendues: [" | set debug_mode = CYCLETIME"],
+            question: QUESTION_DEBUG,
+            sansQuestion: QUESTION_MOTEURS,
+        };
+    },
+    // la page du protocole moteur part avec celle du journal : sans changement, elle n'est pas gardée
+    frequence: async (p) => {
+        await journalDeVol(p, fr.onboardLoggingRateOfLogging.message, null);
+        const e = await etat(p);
+        const gardees = [...e.gardes, ...(e.commandes ?? [])];
+        return {
+            defauts: gardees.length === 1 ? [] : [`un seul changement attendu : ${gardees.join(" ; ")}`],
+            attendues: [" | set blackbox_sample_rate = 1/2"],
+            sansQuestion: /ATTENTION|WARNING/,
+        };
+    },
+    moteurs: async (p) => {
+        const c = await changerChamp(p, "motors");
+        await jusqua(async () => (await etat(p)).valide, 15000);
+        return {
+            champs: [c],
+            attendues: [` | set motor_idle = ${c.apres.replace(/\D/g, "")}0`],
+            question: QUESTION_MOTEURS,
+            sansQuestion: QUESTION_DEBUG,
         };
     },
     // API 1.49 (UART6 libre, UART4 pris par le MSP de la carte) : le port se choisit dans l'onglet de la fonction (l'onglet Ports est en lecture seule)
@@ -798,7 +863,10 @@ async function scenario(p, nom, origine, reelle) {
                 .map((l) => `envoyé sans avoir été enregistré : ${l}`),
         );
         if (fait.question && !questions.some((q) => fait.question.test(q))) {
-            o.defauts.push("la question « à corriger » n'a pas été posée");
+            o.defauts.push(`question pas posée : ${fait.question}`);
+        }
+        if (fait.sansQuestion && questions.some((q) => fait.sansQuestion.test(q))) {
+            o.defauts.push(`question posée à tort : ${fait.sansQuestion}`);
         }
     }
     dire(`${o.defauts.length ? "DÉFAUT" : "ok"} scénario ${nom} :`, o.defauts, {
