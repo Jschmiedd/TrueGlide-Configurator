@@ -4,6 +4,7 @@
 // numéro unique de la carte). Une seule est « active » : c'est elle que la carte hors ligne ouvre, et que
 // loadBoard() / saveBoard() lisent et écrivent. Le fichier carte s'enregistre aussi sur l'ordinateur.
 
+import { dire } from "./textes.js";
 import { FORMAT, VERSION } from "./board.js";
 import { profilsActifs } from "./delta.js";
 import { estProfil, identites, profilsInutiles } from "./lignes.js";
@@ -44,7 +45,7 @@ function writeAll(state, storage) {
     try {
         storage.setItem(KEY, JSON.stringify(state));
     } catch (e) {
-        throw new Error(`Cartes hors ligne non enregistrées (mémoire du navigateur pleine ?) : ${e?.message ?? e}`);
+        throw new Error(dire("tfHlStoreFull", e?.message ?? e));
     }
     storage.removeItem?.(LEGACY_KEY);
 }
@@ -78,8 +79,7 @@ export function loadBoard(storage = globalThis.localStorage) {
 // dans SA place (pas dans la place active, qu'un autre onglet a pu changer), et seulement si personne ne l'a changée
 // depuis qu'elle a été lue ; sinon rien n'est écrit et l'erreur le dit (avant : la carte d'un autre drone était
 // écrasée, ou les écritures d'un autre onglet perdues).
-export const STALE_BOARD_MESSAGE =
-    "La carte hors ligne a été changée ou retirée dans un autre onglet du navigateur : rien n'est enregistré ici. Déconnectez puis reconnectez la carte hors ligne.";
+export const staleBoardMessage = () => dire("tfHlStale");
 
 function newBoardId() {
     return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -97,7 +97,7 @@ export function loadBoardById(id, storage = globalThis.localStorage) {
 
 /**
  * Garde une carte dans sa place (écritures préparées, carte simulée…). Carte sans place : prend une place comme une
- * récolte. Lève STALE_BOARD_MESSAGE si sa place a été prise ou changée ailleurs depuis sa lecture.
+ * récolte. Lève staleBoardMessage si sa place a été prise ou changée ailleurs depuis sa lecture.
  */
 export function saveBoard(recording, storage = globalThis.localStorage) {
     const state = readAll(storage);
@@ -110,13 +110,13 @@ export function saveBoard(recording, storage = globalThis.localStorage) {
             return;
         }
         if (boardId(state.slots[state.active])) {
-            throw new Error(STALE_BOARD_MESSAGE);
+            throw new Error(staleBoardMessage());
         }
         index = state.active;
         recording.id = newBoardId();
     }
     if (index < 0 || (state.slots[index]?.rev ?? 0) !== (recording.rev ?? 0)) {
-        throw new Error(STALE_BOARD_MESSAGE);
+        throw new Error(staleBoardMessage());
     }
     const next = { ...recording, rev: (recording.rev ?? 0) + 1 };
     state.slots[index] = next;
@@ -176,9 +176,7 @@ export function addBoard(recording, storage = globalThis.localStorage) {
     const state = readAll(storage);
     const index = placeFor(recording?.carte?.uid, storage);
     if (index < 0) {
-        throw new Error(
-            `${MAX_BOARDS} cartes hors ligne sont déjà gardées : en supprimer une (Tableau de bord) avant d'en ajouter une autre.`,
-        );
+        throw new Error(dire("tfHlStoreCount", MAX_BOARDS));
     }
     // nouvelle carte (récolte, fichier) : nouvel identifiant ; un onglet qui avait l'ancienne ne peut plus l'écrire
     const next = { ...recording, id: newBoardId(), rev: 0 };
@@ -253,19 +251,19 @@ function craftNameFromRecording(rec) {
 export const MAX_BOARD_FILE_CHARS = 8 * 1024 * 1024;
 export function parseBoardFile(text, MSPCodes = null) {
     if (typeof text !== "string" || text.length > MAX_BOARD_FILE_CHARS) {
-        throw new Error("Fichier carte trop gros ou vide : refusé.");
+        throw new Error(dire("tfHlFileSize"));
     }
     let o;
     try {
         o = JSON.parse(text);
     } catch {
-        throw new Error("Fichier carte illisible (JSON abîmé).");
+        throw new Error(dire("tfHlFileBroken"));
     }
     if (o?.format !== FORMAT) {
-        throw new Error("Ce fichier n'est pas un fichier carte TrueGlide.");
+        throw new Error(dire("tfHlFileOther"));
     }
     if (o.version !== VERSION) {
-        throw new Error(`Version du fichier carte non prise en charge : ${o.version}.`);
+        throw new Error(dire("tfHlFileVersion", o.version));
     }
     const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
     // TrueGlide (22/11/2026) : unsupported et cli sont lus par la carte hors ligne : absents = vides, autre type = refus
@@ -277,7 +275,7 @@ export function parseBoardFile(text, MSPCodes = null) {
         (o.simulee !== undefined && o.simulee !== null && !isObject(o.simulee)) ||
         (o.simulee?.commandes !== undefined && !Array.isArray(o.simulee.commandes))
     ) {
-        throw new Error("Fichier carte incomplet (récolte absente) : refusé.");
+        throw new Error(dire("tfHlFileIncomplete"));
     }
     // (contre-audit de 0829b0a1, E6) la relecture d'un envoi n'est prévue que dans le navigateur qui l'a fait : l'attente
     // n'est pas reprise du fichier ; les changements préparés, eux, restent
@@ -290,9 +288,7 @@ export function parseBoardFile(text, MSPCodes = null) {
         const writes = [...o.writes, ...(o.simulee?.commandes ?? []).map((cli) => ({ cli }))];
         const bad = forbiddenWrite(writes, MSPCodes);
         if (bad) {
-            throw new Error(
-                `Ce fichier contient une commande qui n'est pas un réglage (${bad.cli ?? `MSP ${bad.code}`}) : refusé.`,
-            );
+            throw new Error(dire("tfHlFileCommand", bad.cli ?? `MSP ${bad.code}`));
         }
     }
     return o;

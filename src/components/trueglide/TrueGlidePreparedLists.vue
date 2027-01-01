@@ -60,6 +60,7 @@
 import { computed } from "vue";
 import { i18n } from "@/js/localization";
 import { gui_log } from "@/js/gui_log";
+import { dire } from "@/js/trueglide/offline/textes.js";
 import MSPCodes from "@/js/msp/MSPCodes";
 import { lignesLisibles, listeACorriger, retirerACorriger } from "@/js/trueglide/offline/a_corriger.js";
 import { ancienneVersion, writeCodes } from "@/js/trueglide/offline/board.js";
@@ -99,7 +100,7 @@ function keep(change) {
     try {
         saveBoard(rec);
     } catch (e) {
-        gui_log(`Carte hors ligne : ${e?.message ?? e}`);
+        gui_log(dire("tfHlLog", e?.message ?? e));
     }
     boardChanged();
 }

@@ -3,6 +3,7 @@
 // TrueGlide : liste « À corriger » d'une carte hors ligne : les réglages demandés que la carte n'a pas gardés. Elle est
 // rangée dans la carte hors ligne (rec.aCorriger), donc aussi dans son fichier et après un rechargement de la page.
 
+import { dire, origineDe, redire } from "./textes.js";
 import { nomsDesFonctions } from "./familles.js";
 import { fromHex } from "./frames.js";
 import { cleCommande, nomAffiche } from "./lignes.js";
@@ -35,7 +36,18 @@ export function commandeACorriger(commande, contexte, suite = {}) {
 /** « LECTURE : champ avant → après » (describeTabChanges), en morceaux ; le texte entier est dans champ s'il est autre. */
 export function champLu(texte) {
     const m = texte.match(/^(\S+) : (.*?) (\S+) → (.*)$/);
-    return { champ: m?.[2] ?? texte, reglage: m ? `${m[1]} ${m[2]}` : texte, avant: m?.[3], valeur: m?.[4] ?? "" };
+    return {
+        champ: m?.[2] ?? texte,
+        reglage: m ? dire("tfHlPair", m[1], m[2]) : texte,
+        avant: m?.[3],
+        valeur: m?.[4] ?? "",
+    };
+}
+
+/** Le champ dans une clé : le même dans toutes les langues (« octet 3 »). */
+export function cleChamp(champ) {
+    const o = origineDe(champ);
+    return o?.cle === "tfHlByte" ? `octet ${o.args[0]}` : champ;
 }
 
 export const estRadio = (l) => RADIO.test(`${l.cle} ${l.reglage}`);
@@ -44,9 +56,16 @@ export function listeACorriger(rec) {
     return Array.isArray(rec?.aCorriger) ? rec.aCorriger : [];
 }
 
+// D'où viennent les textes d'une ligne, gardé avec elle : elle est redite dans la langue du logiciel, même si la carte a été
+// préparée dans une autre
+function avecOrigines(l) {
+    const textes = ["onglet", "reglage", "raison"].map((k) => [k, origineDe(l[k])]).filter(([, o]) => o);
+    return textes.length ? { ...l, origines: Object.fromEntries(textes) } : l;
+}
+
 export function ajouterACorriger(rec, lignes) {
     const cles = new Set(lignes.map((l) => l.cle));
-    rec.aCorriger = [...listeACorriger(rec).filter((l) => !cles.has(l.cle)), ...lignes];
+    rec.aCorriger = [...listeACorriger(rec).filter((l) => !cles.has(l.cle)), ...lignes.map(avecOrigines)];
 }
 
 /** Retire les lignes dont la clé remplit la condition ; rend leur nombre. */
@@ -61,8 +80,10 @@ export function retirerACorriger(rec, condition) {
     return avant.length - reste.length;
 }
 
-const texte = (l) =>
-    [l.onglet, `${l.reglage}${l.valeur ? ` = ${l.valeur}` : ""}`, l.raison].filter(Boolean).join(" : ");
+function texte(l) {
+    const [onglet, reglage, raison] = ["onglet", "reglage", "raison"].map((k) => redire(l.origines?.[k], l[k]));
+    return [onglet, `${reglage}${l.valeur ? ` = ${l.valeur}` : ""}`, raison].filter(Boolean).join(" : ");
+}
 export const lignesLisibles = (lignes) => lignes.map((l) => `• ${texte(l)}`);
 
 // Ce qu'un « Enregistrer » d'onglet a demandé : lectures attendues après ses écritures { clé: hex }, d'après les
@@ -82,12 +103,17 @@ export function lecturesAttendues(ecritures, msp, names) {
 }
 
 // raison connue (src/main/config/config.c, validateAndFixConfig) ; les autres : la carte ne la dit pas
-const RAISONS = { GPS: "aucun port série n'est réglé pour elle (onglet Ports)" };
+const RAISONS = { GPS: "tfHlGpsNoPort" };
 const fonctionsDe = (b) => nomsDesFonctions((b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)) >>> 0);
 const ligneFonction = (cle, nom, valeur, raison) =>
-    ligneACorriger({ cle: `msp:${cle}:${nom}`, reglage: `fonction ${nom}`, valeur, raison });
+    ligneACorriger({ cle: `msp:${cle}:${nom}`, reglage: dire("tfHlFeature", nom), valeur, raison });
 const fonctionCoupee = (cle, nom) =>
-    ligneFonction(cle, nom, "ON", `la carte l'a coupée en enregistrant${RAISONS[nom] ? ` : ${RAISONS[nom]}` : ""}`);
+    ligneFonction(
+        cle,
+        nom,
+        "ON",
+        RAISONS[nom] ? dire("tfHlFeatureCutWhy", dire(RAISONS[nom])) : dire("tfHlFeatureCut"),
+    );
 
 function fonctionsPasGardees(cle, voulu, lu) {
     const [demandees, gardees] = [fonctionsDe(voulu), fonctionsDe(lu)];
@@ -95,7 +121,7 @@ function fonctionsPasGardees(cle, voulu, lu) {
         ...demandees.filter((n) => !gardees.includes(n)).map((n) => fonctionCoupee(cle, n)),
         ...gardees
             .filter((n) => !demandees.includes(n))
-            .map((n) => ligneFonction(cle, n, "OFF", "la carte l'a remise en marche en enregistrant")),
+            .map((n) => ligneFonction(cle, n, "OFF", dire("tfHlFeatureBack"))),
     ];
 }
 
@@ -137,10 +163,10 @@ export async function ecartsApresEnregistrement(attendues, lues, names, decode) 
             const { champ, reglage, avant, valeur } = champLu(t);
             lignes.push(
                 ligneACorriger({
-                    cle: `msp:${k}:${champ}`,
+                    cle: `msp:${k}:${cleChamp(champ)}`,
                     reglage,
                     valeur,
-                    raison: `la carte a gardé ${avant ?? "une autre valeur"} en enregistrant`,
+                    raison: dire("tfHlKept", avant ?? dire("tfHlOtherValue")),
                 }),
             );
         }

@@ -8,6 +8,7 @@
 // serialDropConflictingAssignments puis serialResetFeatureAssignments). La carte hors ligne, qui rejoue la récolte, ne
 // le ferait pas d'elle-même. On le signale et on n'envoie pas.
 
+import { dire } from "./textes.js";
 import { fromHex } from "./frames.js";
 
 export const FUNCTION = {
@@ -96,27 +97,27 @@ export function serialPortsProblem(ports, serialrxProvider) {
             mspPorts++;
         }
         if (identifier === SERIAL_PORT_USB_VCP && !(mask & F.MSP)) {
-            return "le port USB doit garder MSP";
+            return dire("tfHlUsbMsp");
         }
         const bits = bitCount(mask);
         if (mask & F.VTX_MSP && bits === 1) {
-            return `${portName(identifier)} : VTX (MSP) doit partager le port avec MSP ou le récepteur`;
+            return dire("tfHlVtxShare", portName(identifier));
         }
         if (bits > 1) {
             if (bits > bitCount(F.MSP | SHARABLE_WITH_MSP)) {
-                return `${portName(identifier)} : trop de fonctions sur le même port`;
+                return dire("tfHlTooMany", portName(identifier));
             }
             const mspShared = mask & F.MSP && mask & SHARABLE_WITH_MSP;
             if (!mspShared && !rxSharesTelemetry(mask, serialrxProvider)) {
-                return `${portName(identifier)} : ces fonctions ne peuvent pas partager le même port`;
+                return dire("tfHlCannotShare", portName(identifier));
             }
         }
     }
     if (mspPorts === 0) {
-        return "aucun port avec MSP";
+        return dire("tfHlNoMsp");
     }
     if (mspPorts > MAX_MSP_PORT_COUNT) {
-        return `MSP sur ${mspPorts} ports (${MAX_MSP_PORT_COUNT} au plus)`;
+        return dire("tfHlMspCount", mspPorts, MAX_MSP_PORT_COUNT);
     }
     return null;
 }
@@ -339,25 +340,25 @@ export function assignedPortsProblem(portIds, settings) {
         const name = cliPortName(id);
         const who = [...new Set(claims.filter((c) => c.mask).map((c) => c.setting))].join(", ");
         if (id === SERIAL_PORT_USB_VCP && !(mask & F.MSP)) {
-            return "le port USB doit garder MSP";
+            return dire("tfHlUsbMsp");
         }
         if (isSoftSerial(id) && mask & (F.MSP | F.RX_SERIAL)) {
-            return `${name} : ni MSP ni récepteur sur un port logiciel (${who})`;
+            return dire("tfHlSoftSerial", name, who);
         }
         const bits = bitCount(mask);
         if (mask & F.VTX_MSP && bits === 1) {
-            return `${name} : VTX (MSP) doit partager le port avec MSP ou le récepteur`;
+            return dire("tfHlVtxShare", name);
         }
         if (bits > 1) {
             const mspShared = mask & F.MSP && (mask & ~(F.MSP | SHARABLE_WITH_MSP)) === 0;
             if (!mspShared && !rxSharesTelemetry149(mask, provider)) {
-                return `${name} : ces fonctions ne peuvent pas partager le même port (${who})`;
+                return dire("tfHlCannotShareWho", name, who);
             }
         }
     }
     // seuls les msp_N_uart comptent (un OSD ou un VTX en MSP ne suffit pas)
     if (!MSP_SLOTS.some((s) => settings[s] !== undefined && settings[s] !== NONE)) {
-        return "aucun port avec MSP (msp_1_uart à msp_3_uart sur NONE)";
+        return dire("tfHlNoMspUart");
     }
     return null;
 }

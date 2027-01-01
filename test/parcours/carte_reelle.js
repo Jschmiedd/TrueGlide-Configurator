@@ -1,6 +1,6 @@
 // TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
-// Parcours : « vraie carte » dans la page. Une liaison WebSocket vers ws://carte-reelle/ parle au firmware compilé pour le
+// Parcours : « vraie carte » dans la page. Une liaison WebSocket vers ws://real-board/ parle au firmware compilé pour le
 // navigateur (simulee/). Comme une carte sous tension : sa mémoire vive reste quand le logiciel se déconnecte ; elle
 // redémarre avec sa mémoire enregistrée, et la liaison tombe.
 (() => {
@@ -100,6 +100,6 @@
         removeEventListener() {}
     }
     window.WebSocket = new Proxy(Vrai, {
-        construct: (T, args) => (String(args[0]).startsWith("ws://carte-reelle") ? new Liaison() : new T(...args)),
+        construct: (T, args) => (String(args[0]).startsWith("ws://real-board") ? new Liaison() : new T(...args)),
     });
 })();

@@ -5,9 +5,10 @@
 //    TrueGlide exact de la carte qui répond, dans un Web Worker (src/js/trueglide/offline/simulation.js) ;
 //  - récolte : sinon, il répond avec ce que la carte a répondu pendant la récolte (src/js/trueglide/offline/board.js).
 
+import { dire } from "../trueglide/offline/textes.js";
 import {
     CLI_READ,
-    MOTOR_ORDER_REASON,
+    motorOrderReason,
     OfflineBoard,
     Recorder,
     enAttenteDeListe,
@@ -26,7 +27,7 @@ import {
     versBase64,
 } from "../trueglide/offline/simulation.js";
 import {
-    STALE_BOARD_MESSAGE,
+    staleBoardMessage,
     boardId,
     listBoards,
     loadBoard,
@@ -36,7 +37,6 @@ import {
 import { boardChanged, offlineState } from "../trueglide/offline/harvest_state.js";
 import { isSettingCommand } from "../trueglide/cli_safety.js";
 import MSPCodes from "../msp/MSPCodes";
-import { i18n } from "../localization";
 import { gui_log } from "../gui_log";
 import {
     ajouterACorriger,
@@ -82,14 +82,16 @@ const CR = 13;
 function refusCli(commande) {
     const c = String(commande).trim();
     if (!/^[\x20-\x7e]*$/.test(c)) {
-        return "###ERROR commande refusée sur la carte simulée (caractère non permis)";
+        return dire("tfHlSimBadChar");
     }
     if (!CLI_REFUSEES.test(c)) {
         return null;
     }
-    const why = ORDRE_MOTEURS.test(c) ? MOTOR_ORDER_REASON : "sans effet hors ligne, jamais envoyée";
-    return `###ERROR ${c} : refusée sur la carte simulée (${why})`;
+    const why = ORDRE_MOTEURS.test(c) ? motorOrderReason() : dire("tfHlNoEffect");
+    return dire("tfHlCliError", c, dire("tfHlSimCli", why));
 }
+
+const journal = (texte) => gui_log(dire("tfHlLog", texte));
 
 class OfflineBoardSerial extends EventTarget {
     constructor() {
@@ -117,7 +119,7 @@ class OfflineBoardSerial extends EventTarget {
         const mine = this.boardId ? loadBoardById(this.boardId) : null;
         const rev = this.board?.rec?.rev ?? this.rev ?? 0;
         if (!mine || (mine.rev ?? 0) !== rev) {
-            gui_log(`Carte hors ligne : ${STALE_BOARD_MESSAGE}`);
+            journal(staleBoardMessage());
             this.disconnect();
         }
     }
@@ -130,7 +132,7 @@ class OfflineBoardSerial extends EventTarget {
             this.rev = rec.rev;
             return true;
         } catch (e) {
-            gui_log(`Carte hors ligne : ${e?.message ?? e}`);
+            journal(e?.message ?? e);
             setTimeout(() => this.disconnect(), 0);
             return false;
         }
@@ -151,22 +153,14 @@ class OfflineBoardSerial extends EventTarget {
         // carte simulée tant que des écritures de la carte récoltée sont préparées (elles ne partiraient jamais), ni
         // pendant qu'un envoi attend sa relecture (un nouveau changement serait effacé par elle). La raison est dite.
         if (simulation && !recording.simulee?.erreur && (recording.writes?.length || recording.enAttenteRelecture)) {
-            gui_log(
-                `Carte hors ligne : ${
-                    recording.enAttenteRelecture
-                        ? "un envoi attend d'être relu sur la vraie carte : la carte simulée n'est pas ouverte (branchez la vraie carte d'abord)."
-                        : "des changements sont déjà préparés sur la carte récoltée : la carte simulée n'est pas ouverte (envoyez-les d'abord, ou supprimez cette carte hors ligne et refaites une récolte)."
-                }`,
-            );
+            journal(dire(recording.enAttenteRelecture ? "tfHlSimWaitReread" : "tfHlSimWaitSend"));
             simulation = null;
         }
         // (contre-audit de 0829b0a1, E10) un envoi fait depuis la carte récoltée (aussi par une version d'avant : envoyé,
         // sans mémoire simulée) : la carte simulée partirait des anciennes valeurs
         const depassee = recording.recolteDepassee || (recording.envoye && !recording.simulee?.eeprom);
         if (simulation && !recording.simulee?.erreur && depassee) {
-            gui_log(
-                "Carte hors ligne : un envoi a eu lieu depuis cette récolte : la carte simulée montrerait les anciennes valeurs, elle n'est pas ouverte. Refaites une récolte de la vraie carte.",
-            );
+            journal(dire("tfHlSimOutdated"));
             simulation = null;
         }
         if (simulation && !recording.simulee?.erreur) {
@@ -175,13 +169,13 @@ class OfflineBoardSerial extends EventTarget {
                 return true;
             } catch (e) {
                 // la carte simulée n'est pas utilisable : la carte hors ligne rejoue la récolte, comme avant
-                console.warn(`${this.logHead} carte simulée inutilisable :`, e);
+                console.warn(`${this.logHead} simulated board cannot be used:`, e);
                 this.carte?.arreter();
                 this.carte = null;
                 if (recording.simulee?.commandes?.length || enAttenteDeListe(recording)) {
                     // (contre-audit de 0829b0a1, E7) ses changements préparés restent, à envoyer ; rien d'autre n'est
                     // préparé avant (board.js)
-                    gui_log("Carte hors ligne : carte simulée inutilisable, ses changements préparés sont gardés.");
+                    journal(dire("tfHlSimUnusable"));
                 } else {
                     recording.simulee = { erreur: String(e?.message ?? e) };
                     if (!this.garder(recording)) {
@@ -211,7 +205,7 @@ class OfflineBoardSerial extends EventTarget {
                 const { eeprom, base } = await preparer(recording, simulation);
                 recording.simulee = { eeprom: versBase64(eeprom), base, commandes: [], date: new Date().toISOString() };
                 if (!this.garder(recording)) {
-                    throw new Error(STALE_BOARD_MESSAGE);
+                    throw new Error(staleBoardMessage());
                 }
                 boardChanged();
             } finally {
@@ -219,7 +213,7 @@ class OfflineBoardSerial extends EventTarget {
             }
         }
         if (recording.simulee.enregistrementEnCours) {
-            gui_log(`Carte hors ligne : ${i18n.getMessage("tfOfflineSaveLost")}`);
+            journal(dire("tfOfflineSaveLost"));
         }
         const uid = uidNombres(recording.carte?.uid);
         this.carte = new CarteSimulee(simulation);
@@ -274,7 +268,7 @@ class OfflineBoardSerial extends EventTarget {
             // TrueGlide (01/01/2027) : ordinateur très chargé : le firmware simulé peut mettre plus d'une seconde. Sa mémoire
             // lue avant serait l'ancienne. Sans réponse : rien n'est gardé, l'envoi s'arrête et le dit (noterEnregistrement)
             if (!(await ecrite)) {
-                console.warn(`${this.logHead} enregistrement sans réponse de la carte simulée`);
+                console.warn(`${this.logHead} save not answered by the simulated board`);
                 return;
             }
             if (this.relectureEnAttente !== lire) {
@@ -331,7 +325,7 @@ class OfflineBoardSerial extends EventTarget {
         // TrueGlide (contre-audit de b6528127, D2) : la carte ouverte (son identifiant), pas la carte active
         const rec = loadBoardById(this.boardId);
         if (!rec?.simulee || (rec.rev ?? 0) !== (this.rev ?? 0)) {
-            gui_log(`Carte hors ligne : ${STALE_BOARD_MESSAGE}`);
+            journal(staleBoardMessage());
             return;
         }
         rec.simulee.eeprom = versBase64(eeprom);
@@ -366,10 +360,8 @@ class OfflineBoardSerial extends EventTarget {
         } catch (e) {
             // (contre-audit de 4ba9f86f, G12) dit à l'écran : les réglages sont gardés sur la carte simulée, mais la liste à
             // envoyer est celle d'avant
-            console.warn(`${this.logHead} commandes non recalculées :`, e);
-            gui_log(
-                `Carte hors ligne : vos derniers réglages sont enregistrés sur la carte simulée, mais la liste à envoyer n'a pas pu être mise à jour (${e?.message ?? e}). Enregistrez de nouveau avant d'envoyer.`,
-            );
+            console.warn(`${this.logHead} commands not recalculated:`, e);
+            journal(dire("tfHlSimListOld", e?.message ?? e));
         }
     }
 
@@ -377,9 +369,7 @@ class OfflineBoardSerial extends EventTarget {
     oublier() {
         const n = this.board?.forget() ?? 0;
         if (n) {
-            gui_log(
-                `Carte hors ligne : ${n} changement(s) sans enregistrement : oublié(s), comme sur une vraie carte.`,
-            );
+            journal(dire("tfHlUnsaved", n));
         }
     }
 
@@ -392,7 +382,7 @@ class OfflineBoardSerial extends EventTarget {
         clearTimeout(enAttente.timer);
         // le firmware simulé finit d'écrire sa mémoire (comme l'attente d'une seconde ci-dessus)
         await new Promise((resolve) => setTimeout(resolve, 1000));
-        await enAttente().catch((e) => console.warn(`${this.logHead} mémoire non relue :`, e));
+        await enAttente().catch((e) => console.warn(`${this.logHead} memory not read back:`, e));
     }
 
     // Réponses du firmware aux commandes d'un onglet ou d'un preset : un réglage refusé ira dans « À corriger »
@@ -442,7 +432,7 @@ class OfflineBoardSerial extends EventTarget {
         return {
             ecarts,
             message: ecarts.length
-                ? `Carte hors ligne : ${ecarts.length} réglage(s) pas gardé(s) par la carte, à corriger :\n${lignesLisibles(ecarts).join("\n")}`
+                ? dire("tfHlLog", dire("tfHlNotKept", ecarts.length, lignesLisibles(ecarts).join("\n")))
                 : null,
         };
     }
@@ -492,9 +482,9 @@ class OfflineBoardSerial extends EventTarget {
             // TrueGlide (audit du 29/12, point 9) : écriture refusée dès la préparation : la raison est dite
             for (const e of events) {
                 if (e && typeof e === "object" && e.refus) {
-                    gui_log(`Carte hors ligne : ${e.refus}`);
+                    journal(e.refus);
                 } else if (e?.note) {
-                    gui_log(`Carte hors ligne : ${e.note}`);
+                    journal(e.note);
                 }
             }
             if (events.includes("reboot")) {
@@ -513,11 +503,11 @@ class OfflineBoardSerial extends EventTarget {
         this.cliBrut = false;
         const perdus = this.nonEnregistres;
         this.nonEnregistres = 0;
-        reponses.push(Uint8Array.from("exit\r\nLeaving CLI mode (carte simulée)\r\n", (c) => c.charCodeAt(0) & 0xff));
+        reponses.push(
+            Uint8Array.from(`exit\r\nLeaving CLI mode (${dire("tfHlSimBoard")})\r\n`, (c) => c.charCodeAt(0) & 0xff),
+        );
         if (perdus) {
-            gui_log(
-                `Carte hors ligne : ${perdus} commande(s) tapée(s) dans le CLI sans « save » : oubliées, comme sur une vraie carte.`,
-            );
+            journal(dire("tfHlTypedLost", perdus));
         }
         const carte = this.carte;
         this.enRelance = [];
@@ -538,7 +528,7 @@ class OfflineBoardSerial extends EventTarget {
             .catch((e) => {
                 this.enRelance = null;
                 this.muette = false;
-                gui_log(`Carte hors ligne : la carte simulée n'a pas redémarré (${e?.message ?? e}).`);
+                journal(dire("tfHlSimNoReboot", e?.message ?? e));
                 this.disconnect();
             });
     }
@@ -646,7 +636,7 @@ class OfflineBoardSerial extends EventTarget {
             return null;
         }
         if (m.code === MSPCodes.MSP2_SET_MOTOR_OUTPUT_REORDERING) {
-            gui_log(`Carte hors ligne : ${MOTOR_ORDER_REASON}`);
+            journal(motorOrderReason());
         }
         return encodeResponse(m.version, m.code, new Uint8Array(0), REFUSEES.has(m.code));
     }
@@ -664,7 +654,7 @@ class OfflineBoardSerial extends EventTarget {
             const commentaire = texte.startsWith("#");
             const ligne = commentaire ? texte.replaceAll("?", "") : texte;
             const refus = ligne.includes("?")
-                ? `###ERROR ${ligne} : refusée sur la carte simulée (« ? » n'est pas permis dans le CLI)`
+                ? dire("tfHlCliError", ligne, dire("tfHlSimCli", dire("tfHlNoQuestionMark")))
                 : refusCli(ligne);
             this.ligneBrute = [];
             if (refus) {
@@ -692,11 +682,11 @@ class OfflineBoardSerial extends EventTarget {
     }
 
     getConnectedDevice() {
-        return this.connectionId ? { path: OFFLINE_PATH, displayName: "Carte hors ligne" } : null;
+        return this.connectionId ? { path: OFFLINE_PATH, displayName: dire("tfHlPort") } : null;
     }
 
     async getDevices() {
-        return listBoards().length ? [{ path: OFFLINE_PATH, displayName: "Carte hors ligne" }] : [];
+        return listBoards().length ? [{ path: OFFLINE_PATH, displayName: dire("tfHlPort") }] : [];
     }
 }
 

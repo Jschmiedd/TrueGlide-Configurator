@@ -6,6 +6,7 @@
 // REFUSER ou AVERTIR, jamais à permettre une écriture : tout le site partage ce stockage, et il se change à la main.
 // Le numéro unique reste dans le navigateur : jamais dans un message copiable ni un fichier.
 
+import { dire } from "./textes.js";
 import { fromHex } from "./frames.js";
 
 const ESC_KEY = "trueglide-esc-drones";
@@ -187,45 +188,37 @@ export function escCoherenceProblems(fc, escDrone) {
         ...new Set(escs.filter((e) => !firmwareOf(e)).map((e) => String(e.settings?.NAME || e.firmwareName))),
     ];
     if (unknown.length) {
-        problems.push(`firmware d'ESC inconnu (${unknown.join(", ")}) : accord avec la carte non vérifiable`);
+        problems.push(dire("tfHlEscUnknown", unknown.join(", ")));
     }
     if (fc.yawReversed !== null && fc.yawReversedBefore !== null && fc.yawReversed !== fc.yawReversedBefore) {
-        problems.push(
-            "yaw_motors_reversed change : le sens des ESC doit changer avec lui, et il ne s'écrit jamais hors ligne (au banc, hélices retirées, ESC branchés)",
-        );
+        problems.push(dire("tfHlEscYaw"));
     }
     const bidir = escs.filter(escIsBidirectional).length;
     if (fc.feature3d && bidir !== escs.length) {
-        problems.push(
-            `mode 3D de la carte, mais ${escs.length - bidir} ESC sur ${escs.length} pas en mode bidirectionnel`,
-        );
+        problems.push(dire("tfHlEsc3dBoard", escs.length - bidir, escs.length));
     }
     if (!fc.feature3d && bidir > 0) {
-        problems.push(`${bidir} ESC en mode bidirectionnel (3D), mais la carte n'est pas en mode 3D`);
+        problems.push(dire("tfHlEsc3dEsc", bidir));
     }
     const protocol = String(fc.protocol ?? "").toUpperCase();
     const dshot = protocol.startsWith("DSHOT");
     if (fc.dshotBidir) {
         const old = escs.filter((e) => firmwareOf(e)?.bidir === false);
         if (old.length) {
-            problems.push(
-                `DShot bidirectionnel activé, mais ${old.length} ESC en ${old[0].firmwareName} ne le gèrent pas (passer en Bluejay)`,
-            );
+            problems.push(dire("tfHlEscNoBidir", old.length, old[0].firmwareName));
         }
         if (!dshot) {
-            problems.push(
-                `DShot bidirectionnel activé avec le protocole ${protocol || "?"} : il faut un protocole DSHOT`,
-            );
+            problems.push(dire("tfHlEscNeedDshot", protocol || "?"));
         }
     }
     if (protocol && !dshot && escs.some((e) => firmwareOf(e)?.dshotOnly === true)) {
-        problems.push(`protocole moteur ${protocol} : les ESC Bluejay n'acceptent que le DShot`);
+        problems.push(dire("tfHlEscBluejay", protocol));
     }
     const motors = mixerMotorCount(fc.mixer);
     if (motors === null) {
-        problems.push(`mélangeur ${fc.mixer ?? "?"} : nombre de moteurs non vérifiable`);
+        problems.push(dire("tfHlEscMixer", fc.mixer ?? "?"));
     } else if (motors !== escs.length) {
-        problems.push(`mélangeur ${fc.mixer} : ${motors} moteurs, mais ${escs.length} ESC lus`);
+        problems.push(dire("tfHlEscCount", fc.mixer, motors, escs.length));
     }
     return problems;
 }

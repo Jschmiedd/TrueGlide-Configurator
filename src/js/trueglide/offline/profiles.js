@@ -4,12 +4,13 @@
 // valeurs de chaque profil : le CLI hors ligne peut donc changer de profil (« profile N », « rateprofile N »), régler
 // ce profil. TrueGlide (08/12/2026, essai SEQURE H743 V1) : à l'envoi, comme dans le CLI de la vraie carte, le dernier
 // profil choisi de chaque sorte reste actif (un diff all collé finit par ses profils actifs : ils sont gardés).
+import { dire } from "./textes.js";
 
 // TrueGlide (02/12/2026) : profils batterie aussi (firmware TRUEGLIDE ; Betaflight n'en a pas)
 const SWITCH = /^(profile|rateprofile|battery_profile)\s+(\d+)$/i;
 // autre profil du dump all (OSD) : il ferme la section précédente, ses réglages ne sont d'aucun profil géré ici
 const OTHER_PROFILE = /^(osd_profile)\s+\d+$/i;
-const KIND_LABEL = { profile: "profil PID", rateprofile: "profil de rates", battery_profile: "profil batterie" };
+const KIND_LABEL = { profile: "tfHlKindPid", rateprofile: "tfHlKindRates", battery_profile: "tfHlKindBattery" };
 // sans dump all récolté : 4 profils, comme le firmware (PID_PROFILE_COUNT, CONTROL_RATE_PROFILE_COUNT)
 export const PROFILE_COUNT = 4;
 
@@ -117,23 +118,20 @@ export function profileSwitch(rec, command) {
     if (!active || !Number.isInteger(active[kind])) {
         return {
             ok: false,
-            reply: [`# ${command} : impossible hors ligne (profils actifs absents de la récolte : refaire la récolte)`],
+            reply: [dire("tfHlCliNote", command, dire("tfHlProfilesMissing"))],
         };
     }
     const count = profileCount(rec, kind);
     if (count === 0) {
-        return { ok: false, reply: [`# ${command} : ce firmware n'a pas de profils batterie`] };
+        return { ok: false, reply: [dire("tfHlCliNote", command, dire("tfHlNoBatteryProfiles"))] };
     }
     if (n >= count) {
-        return { ok: false, reply: [`# ${command} : profil inexistant (0 à ${count - 1})`] };
+        return { ok: false, reply: [dire("tfHlCliNote", command, dire("tfHlNoSuchProfile", count - 1))] };
     }
     return {
         ok: true,
         kind,
-        reply: [
-            `# ${kind} ${n}`,
-            `# (carte hors ligne : les réglages suivants vont dans le ${KIND_LABEL[kind]} ${n} ; à l'envoi, le dernier profil choisi reste actif, comme sur la carte)`,
-        ],
+        reply: [`# ${kind} ${n}`, dire("tfHlProfileNext", dire(KIND_LABEL[kind]), n)],
     };
 }
 
@@ -181,7 +179,7 @@ export function profileGet(rec, command) {
     if (value === undefined) {
         return null;
     }
-    return [`${name} = ${value}`, `# (${KIND_LABEL[kind]} ${current[kind]}, d'après la récolte)`];
+    return [`${name} = ${value}`, dire("tfHlProfileFrom", dire(KIND_LABEL[kind]), current[kind])];
 }
 
 // Profils actifs de la vraie carte après l'envoi de ces écritures : la dernière sélection de chaque sorte, comme le CLI

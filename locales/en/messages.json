@@ -9724,7 +9724,7 @@
         "message": "File refused"
     },
     "tfApiTooNew": {
-        "message": "Warning: this board uses MSP API $1 (firmware newer than Betaflight 2026.12), newer than this app knows ($2). Some pages may show wrong values (for example every port « Disabled »). To protect the board, nothing is written: read only, CLI included (only reads such as get, diff or dump are sent). Flashing another firmware is still possible."
+        "message": "Warning: this board uses MSP API $1 (firmware newer than Betaflight 2026.12), newer than this app knows ($2). Some pages may show wrong values (for example every port \"Disabled\"). To protect the board, nothing is written: read only, CLI included (only reads such as get, diff or dump are sent). Flashing another firmware is still possible."
     },
     "tfFlasherFlashNotDone": {
         "message": "Flash not done: it stopped on an error. The board may not be programmed: do not fly it. Flash again."
@@ -9772,7 +9772,7 @@
         "message": "CLI command refused: only plain ASCII characters are sent to the board (another character could hide a second command)."
     },
     "tfCliReadOnlyTooNew": {
-        "message": "« $1 »: not sent. This board's firmware is newer than this app: read only (CLI included)."
+        "message": "\"$1\": not sent. This board's firmware is newer than this app: read only (CLI included)."
     },
     "tfConfirmTitle": {
         "message": "Confirm"
@@ -10156,13 +10156,13 @@
         "message": "Backup $1 put back, read back: the same, line by line."
     },
     "tfOfflineRestoreRefused": {
-        "message": "Restore stopped at « $1 »: $2. Nothing is saved: the board restarts. Do not fly before checking it (backup: $3)."
+        "message": "Restore stopped at \"$1\": $2. Nothing is saved: the board restarts. Do not fly before checking it (backup: $3)."
     },
     "tfOfflineRestoreMismatch": {
         "message": "Backup put back and saved, but the reading differs ($1 lines):\n$2\nDo not fly (backup: $3)."
     },
     "tfOfflineRestoreSaveFailed": {
-        "message": "Restore: the board refused « save » ($1). Nothing of the restore is saved: the board restarts with its settings from before the restore. Do not fly before checking it (backup: $2)."
+        "message": "Restore: the board refused \"save\" ($1). Nothing of the restore is saved: the board restarts with its settings from before the restore. Do not fly before checking it (backup: $2)."
     },
     "tfOfflineRestoreUnread": {
         "message": "Backup put back and saved, but not read back. Do not fly before reading it back (backup: $1)."
@@ -10174,7 +10174,7 @@
         "message": "Save uncertain ($1): the board may have saved, or not. Do not fly. Connect the board again to read it back."
     },
     "tfOfflineRestoreCut": {
-        "message": "Link lost during the restore, at « $1 » ($2). The board may be at its factory settings in memory (nothing is saved). Unplug the battery and the USB before connecting it again, then check it. Do not fly before (backup: $3)."
+        "message": "Link lost during the restore, at \"$1\" ($2). The board may be at its factory settings in memory (nothing is saved). Unplug the battery and the USB before connecting it again, then check it. Do not fly before (backup: $3)."
     },
     "tfOfflineRestoreSaveUncertain": {
         "message": "Restore: save uncertain ($1). The board restarts; it may have saved the restore, or not. Do not fly: connect it again to read it back (backup: $2)."
@@ -10294,7 +10294,7 @@
         "message": "The last offline send could not be checked, and no check is planned any more. The board may already have these settings. Your prepared changes are kept: check them, then send again; each setting is then read back."
     },
     "tfOfflinePreparedOnly": {
-        "message": "Prepared on the offline board: nothing was sent to the real board. To send: connect the real board, Dashboard, « Set up offline »."
+        "message": "Prepared on the offline board: nothing was sent to the real board. To send: connect the real board, Dashboard, \"Set up offline\"."
     },
     "tfOfflinePrepareConfirmList": {
         "message": "Prepare these $1 command(s) on the offline board?\n\n$2\n\nNothing is sent to the real board now: you send them later, from the Dashboard."
@@ -10309,13 +10309,13 @@
         "message": "Offline board: motors do not spin, so this tool is not available (the order or direction clicked would be random). Use it with the real board connected."
     },
     "tfOfflineSendBadValue": {
-        "message": "Send refused: « $1 » has a value the board does not accept (outside its range or list), or it lacks « = ». Nothing was sent. Fix the value offline, then send again."
+        "message": "Send refused: \"$1\" has a value the board does not accept (outside its range or list), or it lacks \"=\". Nothing was sent. Fix the value offline, then send again."
     },
     "tfOfflineSendSaveFailed": {
         "message": "Nothing was saved: the save was not confirmed ($1). The board restarted without saving: it kept its previous settings. The prepared changes are kept."
     },
     "tfOfflineSendNoRead": {
-        "message": "Send refused: « $1 » is a tab write the board can not read back. Nothing was sent."
+        "message": "Send refused: \"$1\" is a tab write the board can not read back. Nothing was sent."
     },
     "tfOfflineSendCut": {
         "message": "USB link cut during sending: nothing was saved in the board memory. If the battery stayed connected, the changes already sent stay active until the next restart: unplug the battery and USB before flying, then check with diff all. Backup: $1."
@@ -10463,6 +10463,453 @@
     },
     "tfMotorsBenchLimitOffConfirm": {
         "message": "Lift the bench limit?\n\nThe sliders will go up to 100 % throttle. Props off, quad held or fixed."
+    },
+    "tfHlGpsNoPort": {
+        "message": "no serial port is set for it (Ports tab)"
+    },
+    "tfHlFeatureCut": {
+        "message": "the board turned it off when saving"
+    },
+    "tfHlFeatureCutWhy": {
+        "message": "the board turned it off when saving: $1"
+    },
+    "tfHlFeatureBack": {
+        "message": "the board turned it back on when saving"
+    },
+    "tfHlFeature": {
+        "message": "feature $1"
+    },
+    "tfHlOtherValue": {
+        "message": "another value"
+    },
+    "tfHlKept": {
+        "message": "the board kept $1 when saving"
+    },
+    "tfHlMotorOrder": {
+        "message": "motor order: never prepared offline (the motors do not spin, the order would be random). Do it with the board connected."
+    },
+    "tfHlSliders": {
+        "message": "simplified tuning sliders changed: the board would recalculate the PIDs, and this harvest does not allow it here. Put the sliders back, and change the PIDs one by one."
+    },
+    "tfHlPendingReread": {
+        "message": "sent changes are waiting to be read back on the real board: connect it first (they are read back when it connects), then prepare other changes."
+    },
+    "tfHlSimulatedFirst": {
+        "message": "changes are already prepared on the simulated board: send them first."
+    },
+    "tfHlOldPreparation": {
+        "message": "the real board refused a change prepared by an earlier version, and the tabs still show its value: harvest the board again."
+    },
+    "tfHlNoReset": {
+        "message": "reset to factory settings: not possible offline (nothing is done)."
+    },
+    "tfHlNoBind": {
+        "message": "receiver binding: not possible offline (nothing is done)."
+    },
+    "tfHlNoFont": {
+        "message": "OSD font upload: not possible offline (nothing is sent)."
+    },
+    "tfHlCliOpen": {
+        "message": "offline board: the settings typed are kept for sending"
+    },
+    "tfHlBoard": {
+        "message": "offline board"
+    },
+    "tfHlSaveRefused": {
+        "message": "save refused: nothing was kept, $1 write(s) refused (see above)."
+    },
+    "tfHlTabCannotShow": {
+        "message": "the tab cannot show $1: the value typed in the CLI is the one that will be sent."
+    },
+    "tfHlToFixRestKept": {
+        "message": "The rest is kept, $1 to fix:\n$2"
+    },
+    "tfHlToFix": {
+        "message": "$1 to fix:\n$2"
+    },
+    "tfHlProfileRefused": {
+        "message": "profile change refused: $1"
+    },
+    "tfHlTuningNotHarvested": {
+        "message": "simplified tuning not harvested: harvest the board again."
+    },
+    "tfHlTuningRefused": {
+        "message": "simplified tuning refused: $1"
+    },
+    "tfHlProfileCopy": {
+        "message": "profile copy not possible with this harvest."
+    },
+    "tfHlWriteRefused": {
+        "message": "$1 refused: $2"
+    },
+    "tfHlOutOfLimits": {
+        "message": "$1 refused: value outside the limits of this board."
+    },
+    "tfHlProfileActiveOnly": {
+        "message": "profile change refused offline: the harvest only knows the active profiles (change profile with the board connected)."
+    },
+    "tfHlProfileReset": {
+        "message": "profile reset: refused offline (the factory values of this board are not known here)."
+    },
+    "tfHlNoSuchFunction": {
+        "message": "$1 refused: the harvested board does not have this function (its reading was refused during the harvest). The rest of the save is not affected."
+    },
+    "tfHlRefusedOffline": {
+        "message": "$1 refused offline."
+    },
+    "tfHlCliError": {
+        "message": "###ERROR $1: $2"
+    },
+    "tfHlCliNote": {
+        "message": "# $1: $2"
+    },
+    "tfHlCliOffline": {
+        "message": "refused offline: $1"
+    },
+    "tfHlNoPidCalc": {
+        "message": "this harvest does not allow the PIDs to be calculated (change them one by one)"
+    },
+    "tfHlProfileNow": {
+        "message": "# (offline board: active after sending; at harvest: $1)"
+    },
+    "tfHlUnknown": {
+        "message": "unknown"
+    },
+    "tfHlNoReply": {
+        "message": "no harvested reply (offline board)"
+    },
+    "tfHlCliSaving": {
+        "message": "# saving: kept offline, nothing is sent to the real board (Dashboard to send)"
+    },
+    "tfHlCliImpossible": {
+        "message": "not possible offline"
+    },
+    "tfHlCliSettingsOnly": {
+        "message": "refused offline (only settings are kept for sending)"
+    },
+    "tfHlCliNoCheck": {
+        "message": "refused offline: the send could not check that the board took it (nothing is kept for sending)"
+    },
+    "tfHlCliNoDump": {
+        "message": "incomplete harvest (no dump all), refused: harvest the board again"
+    },
+    "tfHlCliUnknown": {
+        "message": "setting unknown to this board, refused (nothing is kept for sending)"
+    },
+    "tfHlCliNoEqual": {
+        "message": "\"=\" is missing (set name = value), refused (nothing is kept for sending)"
+    },
+    "tfHlCliBadValue": {
+        "message": "$1, refused (nothing is kept for sending)"
+    },
+    "tfHlCliBadCount": {
+        "message": "wrong number of values, refused (nothing is kept for sending)"
+    },
+    "tfHlCliLikeBoard": {
+        "message": "refused as by the board (unknown name, value out of limits or wrong number of values)"
+    },
+    "tfHlForgotten": {
+        "message": "$1 command(s) without \"save\": forgotten, as on a real board."
+    },
+    "tfHlValueMissing": {
+        "message": "missing value"
+    },
+    "tfHlValueNotAllowed": {
+        "message": "value not allowed (allowed: $1)"
+    },
+    "tfHlValueOutOfRange": {
+        "message": "value out of range ($1 to $2)"
+    },
+    "tfHlEscUnknown": {
+        "message": "unknown ESC firmware ($1): cannot check that it matches the board"
+    },
+    "tfHlEscYaw": {
+        "message": "yaw_motors_reversed changes: the ESC direction must change with it, and it is never written offline (on the bench, props off, ESCs connected)"
+    },
+    "tfHlEsc3dBoard": {
+        "message": "3D mode on the board, but $1 ESC(s) out of $2 not in bidirectional mode"
+    },
+    "tfHlEsc3dEsc": {
+        "message": "$1 ESC(s) in bidirectional mode (3D), but the board is not in 3D mode"
+    },
+    "tfHlEscNoBidir": {
+        "message": "bidirectional DShot on, but $1 ESC(s) with $2 do not support it (switch to Bluejay)"
+    },
+    "tfHlEscNeedDshot": {
+        "message": "bidirectional DShot on with protocol $1: a DSHOT protocol is needed"
+    },
+    "tfHlEscBluejay": {
+        "message": "motor protocol $1: Bluejay ESCs only accept DShot"
+    },
+    "tfHlEscMixer": {
+        "message": "mixer $1: number of motors cannot be checked"
+    },
+    "tfHlEscCount": {
+        "message": "mixer $1: $2 motors, but $3 ESC(s) read"
+    },
+    "tfHlReadRefused": {
+        "message": "\"$1\" refused by the board: $2"
+    },
+    "tfHlReadIncomplete": {
+        "message": "\"$1\": empty or incomplete reply from the board"
+    },
+    "tfHlTabNotOpen": {
+        "message": "the $1 tab did not open"
+    },
+    "tfHlTabBusy": {
+        "message": "the $1 tab did not finish answering"
+    },
+    "tfHlNoBoard": {
+        "message": "No connected board to harvest."
+    },
+    "tfHlFirmwareOld": {
+        "message": "Firmware too old for the offline board ($1 $2): Betaflight $3 or later is needed, or TRUEGLIDE."
+    },
+    "tfHlFirmwareNew": {
+        "message": "Firmware newer than this software (API $1): no offline board. Update TrueGlide Configurator."
+    },
+    "tfHlHarvestNoAnswer": {
+        "message": "Harvest stopped, nothing is kept: $1 tab, reading(s) without an answer from the board: $2."
+    },
+    "tfHlHarvestStopped": {
+        "message": "Harvest stopped, nothing is kept: $1."
+    },
+    "tfHlHarvestMissing": {
+        "message": "Harvest stopped, nothing is kept: missing reading(s) from the board: $1."
+    },
+    "tfHlKindPid": {
+        "message": "PID profile"
+    },
+    "tfHlKindRates": {
+        "message": "rate profile"
+    },
+    "tfHlKindBattery": {
+        "message": "battery profile"
+    },
+    "tfHlProfilesMissing": {
+        "message": "not possible offline (active profiles missing from the harvest: harvest the board again)"
+    },
+    "tfHlNoBatteryProfiles": {
+        "message": "this firmware has no battery profiles"
+    },
+    "tfHlNoSuchProfile": {
+        "message": "no such profile (0 to $1)"
+    },
+    "tfHlProfileNext": {
+        "message": "# (offline board: the next settings go into $1 $2; when sending, the last profile selected stays active, as on the board)"
+    },
+    "tfHlProfileFrom": {
+        "message": "# ($1 $2, from the harvest)"
+    },
+    "tfHlBackupUnreadable": {
+        "message": "backup cannot be read"
+    },
+    "tfHlMeasuredUnreadable": {
+        "message": "measured value cannot be read"
+    },
+    "tfHlNotASetting": {
+        "message": "line is not in the list of settings"
+    },
+    "tfHlBackupEmpty": {
+        "message": "no setting in the backup"
+    },
+    "tfHlNoCheckedBackup": {
+        "message": "no checked backup for this send"
+    },
+    "tfHlOtherBoard": {
+        "message": "this is not the same board any more"
+    },
+    "tfHlNoConfirm": {
+        "message": "no confirmation from the board"
+    },
+    "tfHlReasonLine": {
+        "message": "$1: \"$2\""
+    },
+    "tfHlRealRefused": {
+        "message": "refused by the real board ($1)"
+    },
+    "tfHlNoReread": {
+        "message": "cannot be read back"
+    },
+    "tfHlUsbMsp": {
+        "message": "the USB port must keep MSP"
+    },
+    "tfHlVtxShare": {
+        "message": "$1: VTX (MSP) must share the port with MSP or the receiver"
+    },
+    "tfHlTooMany": {
+        "message": "$1: too many functions on the same port"
+    },
+    "tfHlCannotShare": {
+        "message": "$1: these functions cannot share the same port"
+    },
+    "tfHlCannotShareWho": {
+        "message": "$1: these functions cannot share the same port ($2)"
+    },
+    "tfHlNoMsp": {
+        "message": "no port with MSP"
+    },
+    "tfHlNoMspUart": {
+        "message": "no port with MSP (msp_1_uart to msp_3_uart on NONE)"
+    },
+    "tfHlMspCount": {
+        "message": "MSP on $1 ports ($2 at most)"
+    },
+    "tfHlSoftSerial": {
+        "message": "$1: neither MSP nor receiver on a software port ($2)"
+    },
+    "tfHlSimNoAnswer": {
+        "message": "the simulated board does not answer"
+    },
+    "tfHlSimNoDump": {
+        "message": "harvest without \"diff all\" or \"dump all\""
+    },
+    "tfHlSimRefused": {
+        "message": "command refused by the simulated board: $1 ($2)"
+    },
+    "tfHlSimDiffers": {
+        "message": "the simulated board differs from the real board ($1: $2)"
+    },
+    "tfHlStoreFull": {
+        "message": "Offline boards not saved (browser memory full?): $1"
+    },
+    "tfHlStale": {
+        "message": "The offline board was changed or removed in another browser tab: nothing is saved here. Disconnect, then connect the offline board again."
+    },
+    "tfHlStoreCount": {
+        "message": "$1 offline boards are already kept: delete one (Dashboard) before adding another."
+    },
+    "tfHlFileSize": {
+        "message": "Board file too big or empty: refused."
+    },
+    "tfHlFileBroken": {
+        "message": "Board file cannot be read (damaged JSON)."
+    },
+    "tfHlFileOther": {
+        "message": "This file is not a TrueGlide board file."
+    },
+    "tfHlFileVersion": {
+        "message": "Board file version not supported: $1."
+    },
+    "tfHlFileIncomplete": {
+        "message": "Incomplete board file (no harvest): refused."
+    },
+    "tfHlFileCommand": {
+        "message": "This file contains a command that is not a setting ($1): refused."
+    },
+    "tfHlLog": {
+        "message": "Offline board: $1"
+    },
+    "tfHlSimBadChar": {
+        "message": "###ERROR command refused on the simulated board (character not allowed)"
+    },
+    "tfHlNoEffect": {
+        "message": "no effect offline, never sent"
+    },
+    "tfHlSimCli": {
+        "message": "refused on the simulated board ($1)"
+    },
+    "tfHlSimWaitReread": {
+        "message": "sent changes are waiting to be read back on the real board: the simulated board is not opened (connect the real board first)."
+    },
+    "tfHlSimWaitSend": {
+        "message": "changes are already prepared on the harvested board: the simulated board is not opened (send them first, or delete this offline board and harvest again)."
+    },
+    "tfHlSimOutdated": {
+        "message": "changes were sent since this harvest: the simulated board would show the old values, it is not opened. Harvest the real board again."
+    },
+    "tfHlSimUnusable": {
+        "message": "simulated board cannot be used, its prepared changes are kept."
+    },
+    "tfHlSimListOld": {
+        "message": "your last settings are saved on the simulated board, but the list to send could not be updated ($1). Save again before sending."
+    },
+    "tfHlUnsaved": {
+        "message": "$1 change(s) not saved: forgotten, as on a real board."
+    },
+    "tfHlNotKept": {
+        "message": "$1 setting(s) not kept by the board, to fix:\n$2"
+    },
+    "tfHlSimBoard": {
+        "message": "simulated board"
+    },
+    "tfHlTypedLost": {
+        "message": "$1 command(s) typed in the CLI without \"save\": forgotten, as on a real board."
+    },
+    "tfHlSimNoReboot": {
+        "message": "the simulated board did not reboot ($1)."
+    },
+    "tfHlNoQuestionMark": {
+        "message": "\"?\" is not allowed in the CLI"
+    },
+    "tfHlPort": {
+        "message": "Offline board"
+    },
+    "tfHlNoSetTo": {
+        "message": "no confirmation \"$1 set to ...\" from the board"
+    },
+    "tfHlNoEcho": {
+        "message": "no confirmation \"$1 $2\" from the board"
+    },
+    "tfHlNoFeature": {
+        "message": "no confirmation from the board for \"$1\" (function missing in this firmware?)"
+    },
+    "tfHlNotTaken": {
+        "message": "the board did not take \"$1\" as sent (line erased or changed)"
+    },
+    "tfHlNoMap": {
+        "message": "no confirmation \"map $1\" from the board"
+    },
+    "tfHlNoListing": {
+        "message": "no reading back of \"$1\" on the board"
+    },
+    "tfHlNotInPlace": {
+        "message": "\"$1\" not in place after reading back"
+    },
+    "tfHlNoKnownCheck": {
+        "message": "\"$1\": no known check of the board's reply, refused"
+    },
+    "tfHlListingFailed": {
+        "message": "\"$1\" cannot be read back ($2)"
+    },
+    "tfHlOldFirmware": {
+        "message": "firmware too old ($1 or later is needed, or TRUEGLIDE)"
+    },
+    "tfHlDiffUnreadable": {
+        "message": "diff all cannot be read"
+    },
+    "tfHlDefaultRead": {
+        "message": "$1 (default value, read on the board)"
+    },
+    "tfHlDefault": {
+        "message": "$1 (default value)"
+    },
+    "tfHlPidTab": {
+        "message": "set $1 = $2 (PID tab)"
+    },
+    "tfHlSentRead": {
+        "message": "$1: sent $2, read back $3"
+    },
+    "tfHlNoReboot": {
+        "message": "the board did not reboot after \"save\": save not confirmed, unplug, plug in again and check"
+    },
+    "tfHlBackupName": {
+        "message": "backup_before_sending"
+    },
+    "tfHlBackupBoard": {
+        "message": "board"
+    },
+    "tfHlByte": {
+        "message": "byte $1"
+    },
+    "tfHlByteSentRead": {
+        "message": "$1: byte $2 sent $3, read back $4"
+    },
+    "tfHlMore": {
+        "message": "… $1 more"
+    },
+    "tfHlPair": {
+        "message": "$1 $2"
     },
     "tfOfflineSendConfirm": {
         "message": "Send $1 change(s) prepared offline to the board, then save?\n\nProps off. At the first refused command nothing is saved. The board reboots at the end."

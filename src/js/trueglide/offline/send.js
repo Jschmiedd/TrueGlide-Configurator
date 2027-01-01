@@ -4,6 +4,7 @@
 // même firmware. Les écritures partent dans l'ordre où elles ont été faites ; à la première refusée, rien n'est
 // enregistré (la carte redémarre sans sauvegarder) ; sinon « save ».
 
+import { dire } from "./textes.js";
 import MSP from "../../msp";
 import { i18n } from "../../localization";
 import MSPCodes from "../../msp/MSPCodes";
@@ -44,6 +45,7 @@ import { nouveauDepart } from "./accord.js";
 import {
     ajouterACorriger,
     champLu,
+    cleChamp,
     commandeACorriger,
     fonctionsCoupees,
     ligneACorriger,
@@ -280,7 +282,7 @@ async function setAside(rec, n, w, refus) {
     if (!mise) {
         return { aside: false, storageError: null };
     }
-    const raison = `refusé par la vraie carte (${refus})`;
+    const raison = dire("tfHlRealRefused", refus);
     ajouterACorriger(
         rec,
         w.cli === undefined ? pageACorriger(w, mise, raison) : [commandeACorriger(w.cli, mise.contexte, { raison })],
@@ -297,9 +299,9 @@ function pageACorriger(w, { profils, perdus = [], champs = [] }, raison) {
             const { champ, reglage, valeur } = champLu(texte);
             const profil = contexte ? ` (${contexte})` : "";
             return ligneACorriger({
-                cle: `${cle}:${champ}${profil}`,
+                cle: `${cle}:${cleChamp(champ)}${profil}`,
                 page: cle,
-                reglage: `${reglage}${profil}`,
+                reglage: contexte ? dire("tfHlPair", reglage, `(${contexte})`) : reglage,
                 valeur,
                 raison,
             });

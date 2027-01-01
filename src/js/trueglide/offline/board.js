@@ -5,6 +5,7 @@
 // carte branchée. Les écritures sont gardées dans l'ordre, pour être envoyées plus tard à la vraie carte.
 // Format du fichier carte : « trueglide-carte » (propre à TrueGlide).
 
+import { dire } from "./textes.js";
 import { isSettingCommand } from "../cli_safety.js";
 import { hasSendCheck } from "../studio_tab.js";
 import { FrameReader, encodeCli, encodeResponse, fromHex, hex, parametreRepete } from "./frames.js";
@@ -169,8 +170,7 @@ export const LIVE_CODE_NAMES = [
 export const OFFLINE_REFUSED_NAMES = ["MSP_SELECT_SETTING", "MSP_COPY_PROFILE", "MSP_SET_RESET_CURR_PID"];
 // TrueGlide (contre-audit de b6528127, D8) : l'ordre des moteurs se trouve en faisant tourner chaque moteur : jamais
 // préparé hors ligne (l'ordre cliqué serait au hasard), ni par l'assistant ni par le CLI
-export const MOTOR_ORDER_REASON =
-    "ordre des moteurs : jamais préparé hors ligne (les moteurs ne tournent pas, l'ordre serait au hasard). Faites-le carte branchée.";
+export const motorOrderReason = () => dire("tfHlMotorOrder");
 // Écritures dont la carte refuse un rang ou une valeur hors limites (writes.js les refuse comme elle)
 const CHECKED_WRITES = [
     "MSP_SET_OSD_CONFIG",
@@ -185,14 +185,13 @@ const CHECKED_WRITES = [
 // TrueGlide (contre-audit de b6528127, D19) : actions refusées hors ligne qui ne sont pas des écritures de réglage :
 // la raison est dite (avant : refus sans message).
 const OFFLINE_ACTIONS = {
-    MSP_RESET_CONF: "remise aux réglages d'usine : impossible hors ligne (rien n'est fait).",
-    MSP2_BETAFLIGHT_BIND: "appairage du récepteur : impossible hors ligne (rien n'est fait).",
-    MSP_OSD_CHAR_WRITE: "envoi de la police OSD : impossible hors ligne (rien n'est envoyé).",
+    MSP_RESET_CONF: "tfHlNoReset",
+    MSP2_BETAFLIGHT_BIND: "tfHlNoBind",
+    MSP_OSD_CHAR_WRITE: "tfHlNoFont",
 };
 // MSP_SET_SIMPLIFIED_TUNING : la carte recalcule les PID et les filtres ; la carte hors ligne aussi (curseurs.js), si la
 // récolte a confirmé tous les réglages en jeu. Sinon : curseurs inchangés = accepté, rien n'est gardé ; changés = refusé.
-export const SIMPLIFIED_REFUSAL =
-    "curseurs du réglage simplifié changés : la carte recalculerait les PID, et cette récolte ne permet pas de le faire ici. Remettez les curseurs, et changez les PID un par un.";
+const simplifiedRefusal = () => dire("tfHlSliders");
 // octets des curseurs dans MSP_SET_SIMPLIFIED_TUNING / MSP_SIMPLIFIED_TUNING (src/js/msp/MSPHelper.ts) : PID 0-8,
 // filtre D 17-18, filtre gyro 35-36 ; le reste : fréquences des filtres et octets réservés
 const SLIDER_BYTES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 17, 18, 35, 36];
@@ -282,27 +281,28 @@ function firmwareValue(rec, name, value) {
 
 // TrueGlide (contre-audit de 0829b0a1, E6) : un envoi attend sa relecture (« save » pas confirmé) : rien de nouveau
 // n'est préparé avant elle (la relecture réussie efface les changements préparés : un nouveau serait perdu)
-export const PENDING_REREAD_REFUSAL =
-    "un envoi attend d'être relu sur la vraie carte : branchez-la d'abord (elle est relue à la connexion), puis préparez d'autres changements.";
+const pendingRereadRefusal = () => dire("tfHlPendingReread");
 // (E7) changements déjà préparés sur la carte simulée, qui n'a pas pu s'ouvrir cette fois : l'envoi ne prend qu'eux
-export const SIMULATED_FIRST_REFUSAL = "des changements sont déjà préparés sur la carte simulée : envoyez-les d'abord.";
+const simulatedFirstRefusal = () => dire("tfHlSimulatedFirst");
 // carte préparée par une version d'avant, puis écriture refusée par la vraie carte : ses lectures d'origine ne sont pas gardées
-export const OLD_PREPARATION_REFUSAL =
-    "la vraie carte a refusé un changement préparé par une version d'avant, et les onglets montrent encore sa valeur : refaites la récolte.";
+const oldPreparationRefusal = () => dire("tfHlOldPreparation");
 /** Changements préparés par une version d'avant : les lectures de la récolte ont été changées sans être gardées. */
 export const ancienneVersion = (rec) => Boolean(rec?.writes?.length && !rec.mspAvant);
 
 /** Carte simulée enregistrée dont la liste à envoyer n'est pas faite, ou dont l'enregistrement a été coupé. */
 export const enAttenteDeListe = (rec) => Boolean(rec?.simulee?.listePerimee || rec?.simulee?.enregistrementEnCours);
 
+// refus du CLI : « ###ERROR », comme le firmware, dans toutes les langues
+const erreurCli = (commande, raison) => dire("tfHlCliError", commande, raison);
+
 function preparationBlocked(rec) {
     if (rec.enAttenteRelecture) {
-        return PENDING_REREAD_REFUSAL;
+        return pendingRereadRefusal();
     }
     if (rec.recolteARefaire) {
-        return OLD_PREPARATION_REFUSAL;
+        return oldPreparationRefusal();
     }
-    return rec.simulee?.commandes?.length || enAttenteDeListe(rec) ? SIMULATED_FIRST_REFUSAL : null;
+    return rec.simulee?.commandes?.length || enAttenteDeListe(rec) ? simulatedFirstRefusal() : null;
 }
 // ce que « save » garde et que « exit » remet
 const TRACKED = [
@@ -384,7 +384,7 @@ export class OfflineBoard {
             this.rawCli = true;
             this.rawLine = [];
             this.rawAfterCr = false;
-            return "\r\nEntering CLI Mode (carte hors ligne : les réglages tapés sont gardés pour l'envoi), type 'exit' to return\r\n\r\n# ";
+            return `\r\nEntering CLI Mode (${dire("tfHlCliOpen")}), type 'exit' to return\r\n\r\n# `;
         }
         // fin de ligne : CR ou LF, comme le firmware (« exit » + CR en quittant l'onglet CLI ; avant : CR ignoré, la carte
         // restait dans le CLI, ne répondait plus aux onglets et la liaison tombait) ; LF juste après CR : même fin de ligne
@@ -414,7 +414,7 @@ export class OfflineBoard {
             if (!/noreboot/i.test(line)) {
                 this.exitCli();
             }
-            return `${line}\r\nLeaving CLI mode (carte hors ligne)\r\n`;
+            return `${line}\r\nLeaving CLI mode (${dire("tfHlBoard")})\r\n`;
         }
         const reply = line ? this.cli(line) : [];
         const lines = reply[0] === line || reply[0] === `# ${line}` ? reply.slice(1) : reply;
@@ -452,7 +452,7 @@ export class OfflineBoard {
         if (action) {
             return {
                 reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                event: { refus: OFFLINE_ACTIONS[action] },
+                event: { refus: dire(OFFLINE_ACTIONS[action]) },
             };
         }
         if (m.code === eepromWrite) {
@@ -462,7 +462,7 @@ export class OfflineBoard {
                 return {
                     reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
                     event: {
-                        refus: `enregistrement refusé : rien n'a été gardé, ${n} écriture(s) refusée(s) (voir plus haut).`,
+                        refus: dire("tfHlSaveRefused", n),
                     },
                 };
             }
@@ -543,9 +543,7 @@ export class OfflineBoard {
             const lectures = (w) => readKeysOf(Number(w.code), fromHex(w.payload ?? ""), names, this.rec.msp);
             const cachees = rejouerApresOnglets(this.rec, names, lectures);
             if (cachees.length) {
-                notes.push(
-                    `l'onglet ne sait pas montrer ${cachees.join(" ; ")} : c'est la valeur tapée au CLI qui sera envoyée.`,
-                );
+                notes.push(dire("tfHlTabCannotShow", cachees.join(" ; ")));
             }
         }
         if (names) {
@@ -559,7 +557,11 @@ export class OfflineBoard {
             }
             ajouterACorriger(this.rec, refusees);
             notes.push(
-                `${this.changedSinceSave() ? "Le reste est gardé, " : ""}${refusees.length} à corriger :\n${lignesLisibles(refusees).join("\n")}`,
+                dire(
+                    this.changedSinceSave() ? "tfHlToFixRestKept" : "tfHlToFix",
+                    refusees.length,
+                    lignesLisibles(refusees).join("\n"),
+                ),
             );
         }
         this.keepState();
@@ -590,7 +592,7 @@ export class OfflineBoard {
             if (preparationBlocked(this.rec)) {
                 return {
                     reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                    event: { refus: `changement de profil refusé : ${preparationBlocked(this.rec)}` },
+                    event: { refus: dire("tfHlProfileRefused", preparationBlocked(this.rec)) },
                 };
             }
             const sel = selectProfile(this.rec, m.payload?.[0] ?? 0);
@@ -634,14 +636,14 @@ export class OfflineBoard {
             if (typeof harvested !== "string") {
                 return {
                     reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                    event: { refus: "réglage simplifié non récolté : récoltez de nouveau la carte." },
+                    event: { refus: dire("tfHlTuningNotHarvested") },
                 };
             }
             const blocked = preparationBlocked(this.rec);
             if (blocked) {
                 return {
                     reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                    event: { refus: `réglage simplifié refusé : ${blocked}` },
+                    event: { refus: dire("tfHlTuningRefused", blocked) },
                 };
             }
             const etat = () => JSON.stringify([this.rec.msp, this.rec.profils, this.rec.lignes]);
@@ -671,7 +673,7 @@ export class OfflineBoard {
                 }
                 return {
                     reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                    event: { refus: SIMPLIFIED_REFUSAL },
+                    event: { refus: simplifiedRefusal() },
                 };
             }
             if (etat() !== etatAvant) {
@@ -689,7 +691,7 @@ export class OfflineBoard {
             const refusee = !commandes || commandes.some((c) => /^###ERROR/.test(this.cli(c)[0]));
             return {
                 reply: encodeResponse(m.version, m.code, new Uint8Array(0), refusee),
-                event: refusee ? { refus: "copie de profil impossible avec cette récolte." } : null,
+                event: refusee ? { refus: dire("tfHlProfileCopy") } : null,
             };
         }
         if (this.codes.refused?.has(m.code)) {
@@ -698,7 +700,7 @@ export class OfflineBoard {
         if (m.code === names.MSP2_SET_MOTOR_OUTPUT_REORDERING) {
             return {
                 reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                event: { refus: MOTOR_ORDER_REASON },
+                event: { refus: motorOrderReason() },
             };
         }
         // écriture d'une fonction que la carte récoltée n'a pas (lecture refusée à la récolte) : refusée comme par la
@@ -713,7 +715,7 @@ export class OfflineBoard {
             return {
                 reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
                 event: {
-                    refus: `${this.refusalReason(m.code).replace(/ refusé hors ligne\.$/, "")} refusé : ${preparationBlocked(this.rec)}`,
+                    refus: dire("tfHlWriteRefused", this.refusedWrite(m.code), preparationBlocked(this.rec)),
                 },
             };
         }
@@ -731,7 +733,7 @@ export class OfflineBoard {
             if (!applied && CHECKED_WRITES.some((n) => names[n] === m.code)) {
                 return {
                     reply: encodeResponse(m.version, m.code, new Uint8Array(0), true),
-                    event: { refus: `${this.nameOf(m.code)} refusé : valeur hors des limites de cette carte.` },
+                    event: { refus: dire("tfHlOutOfLimits", this.nameOf(m.code)) },
                 };
             }
             this.rec.writes.push(write);
@@ -776,15 +778,21 @@ export class OfflineBoard {
         const names = this.codes.names ?? {};
         const name = this.nameOf(code);
         if (code === names.MSP_SELECT_SETTING) {
-            return "changement de profil refusé hors ligne : la récolte ne connaît que les profils actifs (changez de profil carte branchée).";
+            return dire("tfHlProfileActiveOnly");
         }
         if (code === names.MSP_SET_RESET_CURR_PID) {
-            return "remise à zéro d'un profil : refusée hors ligne (les valeurs d'usine de cette carte ne sont pas connues ici).";
+            return dire("tfHlProfileReset");
         }
         if (this.readRefused(code)) {
-            return `${name} refusé : la carte récoltée n'a pas cette fonction (sa lecture a été refusée à la récolte). Le reste de l'« Enregistrer » n'est pas touché.`;
+            return dire("tfHlNoSuchFunction", name);
         }
-        return `${name} refusé hors ligne.`;
+        return dire("tfHlRefusedOffline", name);
+    }
+
+    // ce qui est refusé, quand une autre raison que « refusé hors ligne » suit : le nom seul, sinon la raison entière
+    refusedWrite(code) {
+        const reason = this.refusalReason(code);
+        return reason === dire("tfHlRefusedOffline", this.nameOf(code)) ? this.nameOf(code) : reason;
     }
 
     // « set <mode> = OFF » gardé pour l'envoi (contrôles habituels du CLI hors ligne) ; true si gardé ou déjà gardé
@@ -846,7 +854,7 @@ export class OfflineBoard {
         // changement de profil : gardé pour l'envoi, les « set » suivants vont dans ce profil
         const sw = profileSwitch(this.rec, c);
         if (sw && preparationBlocked(this.rec)) {
-            return [`###ERROR ${c} : refusée hors ligne : ${preparationBlocked(this.rec)}`];
+            return [erreurCli(c, dire("tfHlCliOffline", preparationBlocked(this.rec)))];
         }
         if (sw) {
             if (sw.ok) {
@@ -866,19 +874,19 @@ export class OfflineBoard {
             if (Number.isInteger(now)) {
                 return [
                     `# ${kind} ${now}`,
-                    `# (carte hors ligne : actif après l'envoi ; à la récolte : ${Number.isInteger(before) ? before : "inconnu"})`,
+                    dire("tfHlProfileNow", Number.isInteger(before) ? before : dire("tfHlUnknown")),
                 ];
             }
         }
         // une seule ligne (09/12/2026) : une réponse de deux lignes dont la première tombait encore dans l'autocomplétion
         // laissait une ligne grise seule après « Done! »
         if (CLI_READ.test(c)) {
-            return [`# ${c} : pas de réponse récoltée (carte hors ligne)`];
+            return [dire("tfHlCliNote", c, dire("tfHlNoReply"))];
         }
         if (/^save(\s+noreboot)?$/i.test(c)) {
             const note = this.save();
             this.cliEvents.push(note ? { save: true, note } : "save");
-            return ["# saving : gardé hors ligne, rien n'est envoyé à la vraie carte (Tableau de bord pour l'envoi)"];
+            return [dire("tfHlCliSaving")];
         }
         if (/^exit(\s+noreboot)?$/i.test(c)) {
             if (!/noreboot/i.test(c)) {
@@ -887,7 +895,7 @@ export class OfflineBoard {
             return ["# leaving CLI mode"];
         }
         if (/^(defaults|bl|dfu|reboot|flash_erase)\b/i.test(c)) {
-            return [`###ERROR ${c} : impossible hors ligne`];
+            return [erreurCli(c, dire("tfHlCliImpossible"))];
         }
         // TrueGlide (28/12/2026) : « set nom » sans « = » est une lecture sur la vraie carte : réponse de « get nom »,
         // rien n'est gardé pour l'envoi (avant : la ligne était gardée comme changement préparé)
@@ -901,28 +909,26 @@ export class OfflineBoard {
         }
         // seulement des réglages : jamais une commande qui agit tout de suite sur la carte (moteurs, passerelle…)
         if (!isSettingCommand(c)) {
-            return [`###ERROR ${c} : refusée hors ligne (seuls les réglages sont gardés pour l'envoi)`];
+            return [erreurCli(c, dire("tfHlCliSettingsOnly"))];
         }
         if (setsMotorOrder(c)) {
-            return [`###ERROR ${c} : refusée hors ligne : ${MOTOR_ORDER_REASON}`];
+            return [erreurCli(c, dire("tfHlCliOffline", motorOrderReason()))];
         }
         if (!hasSendCheck(c)) {
-            return [
-                `###ERROR ${c} : refusée hors ligne : l'envoi ne pourrait pas vérifier que la carte l'a prise (rien n'est gardé pour l'envoi)`,
-            ];
+            return [erreurCli(c, dire("tfHlCliNoCheck"))];
         }
         // nom de réglage inconnu de la carte récoltée (faute de frappe) : refusé, rien n'est gardé pour l'envoi
         const name = setName(c);
         const known = knownSettings(this.rec);
         if (name !== null && !known.size) {
-            return [`###ERROR ${c} : récolte incomplète (pas de dump all), refusé : refaire la récolte`];
+            return [erreurCli(c, dire("tfHlCliNoDump"))];
         }
         if (name !== null && !known.has(name)) {
-            return [`###ERROR ${c} : réglage inconnu de cette carte, refusé (rien n'est gardé pour l'envoi)`];
+            return [erreurCli(c, dire("tfHlCliUnknown"))];
         }
         // « set nom valeur » sans « = » : la vraie carte le refuserait (nom invalide) ; rien n'est gardé
         if (/^set\s/i.test(c) && !/^set\s+\w+\s*=/i.test(c)) {
-            return [`###ERROR ${c} : il manque « = » (set nom = valeur), refusé (rien n'est gardé pour l'envoi)`];
+            return [erreurCli(c, dire("tfHlCliNoEqual"))];
         }
         const set = c.match(/^set\s+(\w+)\s*=/i);
         // TrueGlide (15/12/2026, essai TG-2612-L4) : « set nom = » sans valeur, ou valeur hors de la liste ou de la plage
@@ -930,15 +936,15 @@ export class OfflineBoard {
         // n'est gardé pour l'envoi (avant : la ligne vide était gardée comme changement préparé)
         const bad = set ? invalidSetValue(this.rec, c) : null;
         if (bad) {
-            return [`###ERROR ${c} : ${bad}, refusé (rien n'est gardé pour l'envoi)`];
+            return [erreurCli(c, dire("tfHlCliBadValue", bad))];
         }
         if (preparationBlocked(this.rec)) {
-            return [`###ERROR ${c} : refusée hors ligne : ${preparationBlocked(this.rec)}`];
+            return [erreurCli(c, dire("tfHlCliOffline", preparationBlocked(this.rec)))];
         }
         const names = this.codes.names;
         const value = set ? firmwareValue(this.rec, name, c.replace(/^[^=]*=/, "").trim()) : null;
         if (set && suiteFausse(name, value)) {
-            return [`###ERROR ${c} : nombre de valeurs faux, refusé (rien n'est gardé pour l'envoi)`];
+            return [erreurCli(c, dire("tfHlCliBadCount"))];
         }
         // déjà la valeur en place (« 014 » pour 14) : pas gardé. Un onglet a pu changer un réglage qu'on ne relit pas : gardé
         const connue = accorde(this.rec, name) || this.rec.writes.every((w) => w.cli !== undefined);
@@ -949,9 +955,7 @@ export class OfflineBoard {
         if (set) {
             apresSet(this.rec, names, name, value);
         } else if (!apresCommande(this.rec, names, c)) {
-            return [
-                `###ERROR ${c} : refusée comme par la carte (nom inconnu, valeur hors limites ou nombre de valeurs faux)`,
-            ];
+            return [erreurCli(c, dire("tfHlCliLikeBoard"))];
         }
         this.rec.writes.push({ cli: c });
         return [firmwareReply(c, this.rec)];
@@ -962,7 +966,7 @@ export class OfflineBoard {
         const n = this.forget();
         if (n) {
             this.cliEvents.push({
-                note: `${n} commande(s) sans « save » : oubliée(s), comme sur une vraie carte.`,
+                note: dire("tfHlForgotten", n),
             });
         }
     }
@@ -972,7 +976,7 @@ export class OfflineBoard {
         const commandes = preparationBlocked(this.rec) ? null : commandesCurseurs(this.rec, action);
         const reply = commandes
             ? commandes.map((x) => this.cli(x)[0]).find((x) => /^###ERROR/.test(x))
-            : `###ERROR ${c} : refusée hors ligne : ${preparationBlocked(this.rec) ?? "cette récolte ne permet pas de calculer les PID (changez-les un par un)"}`;
+            : erreurCli(c, dire("tfHlCliOffline", preparationBlocked(this.rec) ?? dire("tfHlNoPidCalc")));
         return [reply ?? (action === "apply" ? "Applied simplified tuning." : "Disabled simplified tuning.")];
     }
 }
@@ -1029,7 +1033,7 @@ export function invalidSetValue(rec, command) {
     const name = m[1].toLowerCase();
     const value = m[2].trim();
     if (!value) {
-        return "valeur manquante";
+        return dire("tfHlValueMissing");
     }
     for (const lines of Object.values(rec?.cli ?? {})) {
         for (let i = 0; i < lines.length; i++) {
@@ -1041,15 +1045,13 @@ export function invalidSetValue(rec, command) {
                 const values = String(lines[j]).match(/^Allowed values:\s*(.*)$/i);
                 if (values) {
                     const list = values[1].split(",").map((v) => v.trim().toLowerCase());
-                    return list.includes(value.toLowerCase())
-                        ? null
-                        : `valeur non permise (permises : ${values[1].trim()})`;
+                    return list.includes(value.toLowerCase()) ? null : dire("tfHlValueNotAllowed", values[1].trim());
                 }
                 const range = String(lines[j]).match(/^Allowed range:\s*(-?\d+)\s*-\s*(-?\d+)/i);
                 if (range) {
                     const n = Number(value);
                     const ok = /^-?\d+$/.test(value) && n >= Number(range[1]) && n <= Number(range[2]);
-                    return ok ? null : `valeur hors plage (${range[1]} à ${range[2]})`;
+                    return ok ? null : dire("tfHlValueOutOfRange", range[1], range[2]);
                 }
             }
         }

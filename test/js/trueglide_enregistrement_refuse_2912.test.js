@@ -20,7 +20,6 @@ vi.mock("../../src/js/msp", () => ({
         }),
     },
 }));
-vi.mock("../../src/js/localization", () => ({ i18n: { getMessage: (k) => k } }));
 vi.mock("../../src/js/serial_backend", () => ({ reinitializeConnection: (...a) => fake.reboot(...a) }));
 vi.mock("../../src/js/tab_adapters", () => ({ tabSwitchCleanup: (cb) => cb() }));
 vi.mock("../../src/js/gui_log", () => ({ gui_log: (...a) => fake.log(...a) }));

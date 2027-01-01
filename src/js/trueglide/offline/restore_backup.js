@@ -13,6 +13,7 @@
 // d) arrêt à la première ligne refusée : la carte redémarre sans enregistrer ;
 // e) après « save », « diff all » relu et comparé ligne par ligne : un écart, « Ne volez pas » ;
 // f) « defaults nosave » n'est envoyé que par ce chemin (refusé partout ailleurs : cli_safety.js).
+import { dire } from "./textes.js";
 import { isSettingCommand } from "../cli_safety.js";
 import { isPrintableCli } from "../api_guard";
 import { cliRefused, isUsableDiff, listingRefused } from "../studio_tab.js";
@@ -34,7 +35,7 @@ const NUMBERS = /^-?\d+(\s*,\s*-?\d+)*$/;
  */
 export function restoreLines(backupLines) {
     if (!isUsableDiff(backupLines)) {
-        return { ok: false, line: "", reason: "sauvegarde illisible" };
+        return { ok: false, line: "", reason: dire("tfHlBackupUnreadable") };
     }
     const lines = [];
     for (const raw of backupLines) {
@@ -45,18 +46,18 @@ export function restoreLines(backupLines) {
         const measured = line.match(MEASURED);
         if (measured) {
             if (!NUMBERS.test(measured[2].trim())) {
-                return { ok: false, line, reason: "valeur mesurée illisible" };
+                return { ok: false, line, reason: dire("tfHlMeasuredUnreadable") };
             }
             lines.push(line);
             continue;
         }
         if (!isPrintableCli(line) || !isSettingCommand(line)) {
-            return { ok: false, line, reason: "ligne hors de la liste des réglages" };
+            return { ok: false, line, reason: dire("tfHlNotASetting") };
         }
         lines.push(line);
     }
     if (!lines.length) {
-        return { ok: false, line: "", reason: "aucun réglage dans la sauvegarde" };
+        return { ok: false, line: "", reason: dire("tfHlBackupEmpty") };
     }
     return { ok: true, lines };
 }
@@ -70,13 +71,13 @@ const sameIdentity = (a, b) =>
  */
 export function restoreOffer(backup, connected) {
     if (!isBoardBackup(backup) || !backup.ok || !Array.isArray(backup.lines) || typeof backup.date !== "string") {
-        return { ok: false, reason: "pas de sauvegarde contrôlée de cet envoi" };
+        return { ok: false, reason: dire("tfHlNoCheckedBackup") };
     }
     if (!sameIdentity(backup.identity, connected)) {
-        return { ok: false, reason: "ce n'est plus la même carte" };
+        return { ok: false, reason: dire("tfHlOtherBoard") };
     }
     const r = restoreLines(backup.lines);
-    return r.ok ? r : { ok: false, reason: r.line ? `${r.reason} : « ${r.line} »` : r.reason };
+    return r.ok ? r : { ok: false, reason: r.line ? dire("tfHlReasonLine", r.reason, r.line) : r.reason };
 }
 
 /**
@@ -112,7 +113,7 @@ export async function restoreBackup(backup, connected, io) {
     }
     // le firmware confirme « # resetting to defaults » (src/main/cli/cli.c, cliDefaults)
     if (cliRefused(reply, "defaults nosave") || !reply.some((l) => /resetting to defaults/i.test(l))) {
-        return stop("defaults nosave", cliRefused(reply, "defaults nosave") ?? "pas de confirmation de la carte");
+        return stop("defaults nosave", cliRefused(reply, "defaults nosave") ?? dire("tfHlNoConfirm"));
     }
     for (const line of offer.lines) {
         try {

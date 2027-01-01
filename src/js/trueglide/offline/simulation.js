@@ -7,6 +7,7 @@
 //  - réglage hors ligne : le logiciel parle à la carte simulée comme à une carte branchée ;
 //  - envoi : les commandes sont l'écart entre le « dump all » de départ et celui de la carte simulée réglée.
 
+import { dire } from "./textes.js";
 import { dumpDelta, dumpLines } from "./delta.js";
 import { retirerACorriger } from "./a_corriger.js";
 import { cleCommande, estProfil, identites } from "./lignes.js";
@@ -104,7 +105,7 @@ export class CarteSimulee extends EventTarget {
                 return;
             }
         }
-        throw new Error("la carte simulée ne répond pas");
+        throw new Error(dire("tfHlSimNoAnswer"));
     }
 
     envoyer(octets) {
@@ -205,7 +206,7 @@ export async function preparer(rec, simulation, base = globalThis.location?.href
     const diff = rec.cli?.["diff all"];
     const dumpVraie = rec.cli?.["dump all"];
     if (!diff || !dumpVraie) {
-        throw new Error("récolte sans « diff all » ni « dump all »");
+        throw new Error(dire("tfHlSimNoDump"));
     }
     const uid = uidNombres(rec.carte?.uid);
     const carte = new CarteSimulee(simulation, base);
@@ -221,7 +222,7 @@ export async function preparer(rec, simulation, base = globalThis.location?.href
             }
             const r = refus(await carte.cli(ligne));
             if (r) {
-                throw new Error(`commande refusée par la carte simulée : ${ligne} (${r})`);
+                throw new Error(dire("tfHlSimRefused", ligne, r));
             }
         }
         let eeprom = await carte.enregistrer();
@@ -230,9 +231,7 @@ export async function preparer(rec, simulation, base = globalThis.location?.href
         const dump = await carte.cli("dump all");
         const ecarts = dumpDelta(dumpVraie.join("\n"), dump);
         if (ecarts.length) {
-            throw new Error(
-                `la carte simulée diffère de la vraie carte (${ecarts.length} : ${ecarts.slice(0, 3).join(" ; ")})`,
-            );
+            throw new Error(dire("tfHlSimDiffers", ecarts.length, ecarts.slice(0, 3).join(" ; ")));
         }
         // sortir du CLI enregistrerait : on arrête la carte telle qu'elle est enregistrée
         carte.arreter();
@@ -273,7 +272,7 @@ export async function actualiserListe(id, base = globalThis.location?.href) {
         saveBoard(now);
         return true;
     } catch (e) {
-        console.warn("Carte simulée : liste à envoyer non recalculée :", e);
+        console.warn("Simulated board: list to send not recalculated:", e);
         return false;
     }
 }

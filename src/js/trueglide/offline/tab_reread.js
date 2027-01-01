@@ -6,6 +6,7 @@
 // Après « save » et la reconnexion, ces lectures sont refaites et comparées octet par octet. Lecture impossible, ou
 // écriture sans lecture connue : « non relue », jamais « OK ».
 
+import { dire } from "./textes.js";
 import { applyWrite } from "./writes.js";
 import { fromHex, hex, parametreRepete } from "./frames.js";
 import { READS } from "./profile_harvest.js";
@@ -92,7 +93,7 @@ export async function writeAndCheck(p, names, read, send) {
         async (code, param) => after[`${code}:${param}`] ?? null,
     );
     if (check.mismatches.length || check.unchecked) {
-        return { ok: false, mismatches: check.mismatches.length ? check.mismatches : ["relecture impossible"] };
+        return { ok: false, mismatches: check.mismatches.length ? check.mismatches : [dire("tfHlNoReread")] };
     }
     return { ok: true, after };
 }
@@ -177,12 +178,12 @@ export function describeTabChanges(plan, names, decode, max = 30) {
             const y = fromHex(after);
             for (let i = 0; i < Math.max(x.length, y.length); i++) {
                 if (x[i] !== y[i]) {
-                    lines.push(`${label} : octet ${i} ${x[i] ?? "-"} → ${y[i] ?? "-"}`);
+                    lines.push(`${label} : ${dire("tfHlByte", i)} ${x[i] ?? "-"} → ${y[i] ?? "-"}`);
                 }
             }
         }
     }
-    return lines.length > max ? [...lines.slice(0, max), `… ${lines.length - max} autre(s)`] : lines;
+    return lines.length > max ? [...lines.slice(0, max), dire("tfHlMore", lines.length - max)] : lines;
 }
 
 // Après « save » : chaque lecture attendue est refaite. Rend { checked, mismatches, unchecked } (en lectures).
@@ -215,7 +216,13 @@ export async function checkTabReread(expected, names, read) {
                 continue;
             }
             out.mismatches.push(
-                `${nameOf(Number(code))}${param ? ` (${param})` : ""} : octet ${i} envoyé ${a[i] ?? "-"}, relu ${b[i] ?? "-"}`,
+                dire(
+                    "tfHlByteSentRead",
+                    `${nameOf(Number(code))}${param ? ` (${param})` : ""}`,
+                    i,
+                    a[i] ?? "-",
+                    b[i] ?? "-",
+                ),
             );
         }
     }

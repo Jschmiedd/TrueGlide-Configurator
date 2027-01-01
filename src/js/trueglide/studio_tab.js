@@ -6,6 +6,7 @@
 //  - Studio peut demander l'envoi d'un bloc de commandes : après confirmation, elles partent une par une ; à la
 //    première refusée, rien n'est enregistré (la carte redémarre sans sauvegarder) ; sinon « save ».
 // Avec la carte hors ligne, Studio n'envoie rien : on règle alors avec les onglets du logiciel.
+import { dire } from "./offline/textes.js";
 
 // Page de Studio livrée avec le logiciel, à côté de index.html
 export function studioTabUrl(base = globalThis.location?.href ?? "http://localhost/") {
@@ -81,7 +82,7 @@ export function cliRefused(lines, command = "") {
         .trim()
         .match(/^set\s+(\w+)\s*=/i);
     if (set && !all.some((l) => String(l).trim().toLowerCase().startsWith(`${set[1].toLowerCase()} set to `))) {
-        return `pas de confirmation « ${set[1]} set to … » de la carte`;
+        return dire("tfHlNoSetTo", set[1]);
     }
     return echoRefused(
         all.map((l) => String(l).trim()),
@@ -104,7 +105,7 @@ function echoRefused(lines, command) {
     if (/^(profile|rateprofile|battery_profile)$/.test(head) && words.length === 2) {
         return has((l) => l.toLowerCase() === `${head} ${Number(words[1])}`)
             ? null
-            : `pas de confirmation « ${head} ${words[1]} » de la carte`;
+            : dire("tfHlNoEcho", head, words[1]);
     }
     if (head === "feature" && words.length === 2) {
         const remove = words[1].startsWith("-");
@@ -112,18 +113,14 @@ function echoRefused(lines, command) {
         const ok = remove ? /^(Already)?Disabled\s+\S+$/i : /^(Already)?Enabled\s+\S+$/i;
         return has((l) => ok.test(l) && l.split(/\s+/)[1].toLowerCase().startsWith(name))
             ? null
-            : `pas de confirmation de la carte pour « ${command} » (fonction absente de ce firmware ?)`;
+            : dire("tfHlNoFeature", command);
     }
     if (head === "aux" && words.length > 1) {
         const sent = words.map((w) => (/^-?\d+$/.test(w) ? String(Number(w)) : w.toLowerCase())).join(" ");
-        return has((l) => l.toLowerCase().replace(/\s+/g, " ") === sent)
-            ? null
-            : `la carte n'a pas pris « ${command} » tel quel (ligne effacée ou modifiée)`;
+        return has((l) => l.toLowerCase().replace(/\s+/g, " ") === sent) ? null : dire("tfHlNotTaken", command);
     }
     if (head === "map" && words.length === 2) {
-        return has((l) => l.toLowerCase() === `map ${words[1].toLowerCase()}`)
-            ? null
-            : `pas de confirmation « map ${words[1]} » de la carte`;
+        return has((l) => l.toLowerCase() === `map ${words[1].toLowerCase()}`) ? null : dire("tfHlNoMap", words[1]);
     }
     return null;
 }
@@ -204,7 +201,7 @@ export async function listingRefused(command, sendFn) {
             lines = (await sendFn(head)).map((l) => String(l).trim());
             const disabled = lines.find((l) => /^Disabled:/i.test(l));
             if (!disabled) {
-                return `pas de relecture de « ${head} » sur la carte`;
+                return dire("tfHlNoListing", head);
             }
             const name = text.split(/\s+/)[1] ?? "";
             const off = name.startsWith("-");
@@ -212,27 +209,25 @@ export async function listingRefused(command, sendFn) {
                 .replace(/^Disabled:/i, " ")
                 .split(/\s+/)
                 .some((w) => w.toLowerCase() === name.replace(/^-/, "").toLowerCase());
-            return off === listed ? null : `« ${text} » pas en place après relecture`;
+            return off === listed ? null : dire("tfHlNotInPlace", text);
         }
         if (head === "mixer") {
             lines = (await sendFn("mixer")).map((l) => String(l).trim());
             const want = (text.split(/\s+/)[1] ?? "").toLowerCase();
-            return lines.some((l) => l.toLowerCase() === `mixer: ${want}`)
-                ? null
-                : `« ${text} » pas en place après relecture`;
+            return lines.some((l) => l.toLowerCase() === `mixer: ${want}`) ? null : dire("tfHlNotInPlace", text);
         }
         if (!LISTED.has(head)) {
-            return `« ${head} » : pas de contrôle connu de la réponse de la carte, refusé`;
+            return dire("tfHlNoKnownCheck", head);
         }
         lines = (await sendFn(head)).map((l) => String(l).trim());
     } catch (e) {
-        return `relecture de « ${head} » impossible (${e?.message ?? e})`;
+        return dire("tfHlListingFailed", head, e?.message ?? e);
     }
     // « resource NOM N none » : la ressource n'est plus listée
     const none = text.match(/^resource\s+(\w+)\s+(\d+)\s+none$/i);
     if (none) {
         const still = lines.some((l) => new RegExp(`^resource\\s+${none[1]}\\s+${none[2]}\\s+(?!none)`, "i").test(l));
-        return still ? `« ${text} » pas en place après relecture` : null;
+        return still ? dire("tfHlNotInPlace", text) : null;
     }
-    return lines.some((l) => sameTokens(l, text)) ? null : `« ${text} » pas en place après relecture`;
+    return lines.some((l) => sameTokens(l, text)) ? null : dire("tfHlNotInPlace", text);
 }

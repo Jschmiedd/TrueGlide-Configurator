@@ -4,6 +4,7 @@
 // carte tout ce qu'il affiche), puis lit « diff all » et « dump all ». Tout ce que la carte a répondu depuis la
 // connexion est gardé : hors ligne, la carte hors ligne rendra ces réponses. Rien n'est écrit dans la carte.
 
+import { dire } from "./textes.js";
 import { useFlightControllerStore } from "../../../stores/fc";
 import { useNavigationStore } from "../../../stores/navigation";
 import { serial } from "../../serial";
@@ -57,7 +58,7 @@ export function cliHarvestProblem(command, lines) {
     const all = (lines ?? []).map((l) => String(l).trim());
     const error = all.find((l) => /^###ERROR/i.test(l));
     if (error) {
-        return `« ${command} » refusé par la carte : ${error}`;
+        return dire("tfHlReadRefused", command, error);
     }
     // « diff all » d'une carte aux réglages d'usine n'a aucun « set » : sa fin (« batch end ») ou son en-tête suffit ;
     // « dump all » a toujours des « set »
@@ -68,7 +69,7 @@ export function cliHarvestProblem(command, lines) {
               ? all.some((l) => /^Allowed (range|values):/i.test(l))
               : all.some((l) => /^set\s+\w+\s*=/i.test(l));
     if (!complete) {
-        return `« ${command} » : réponse vide ou incomplète de la carte`;
+        return dire("tfHlReadIncomplete", command);
     }
     return null;
 }
@@ -163,10 +164,10 @@ export function unansweredReads(recorder, names) {
 // problème, sinon null.
 export function tabHarvestProblem(label, { opened, quiet }) {
     if (!opened) {
-        return `l'onglet ${label} ne s'est pas ouvert`;
+        return dire("tfHlTabNotOpen", label);
     }
     if (!quiet) {
-        return `l'onglet ${label} n'a pas fini de répondre`;
+        return dire("tfHlTabBusy", label);
     }
     return null;
 }
@@ -217,21 +218,24 @@ export async function harvest() {
     });
     try {
         if (!serial.recorder) {
-            throw new Error("Pas de carte branchée à récolter.");
+            throw new Error(dire("tfHlNoBoard"));
         }
         // TrueGlide (audit du 07/11/2026, mineur) : firmware sans CLI par MSP (Betaflight avant 4.5.4) : message clair
         // au lieu d'un « Timed out » en anglais
         if (!isMspCliSupported()) {
             throw new Error(
-                `Firmware trop ancien pour la carte hors ligne (${fcConfig()?.flightControllerIdentifier ?? ""} ${fcConfig()?.flightControllerVersion ?? "?"}) : il faut Betaflight ${MIN_FC_VERSION_FOR_MSP_CLI} ou plus récent, ou TRUEGLIDE.`,
+                dire(
+                    "tfHlFirmwareOld",
+                    fcConfig()?.flightControllerIdentifier ?? "",
+                    fcConfig()?.flightControllerVersion ?? "?",
+                    MIN_FC_VERSION_FOR_MSP_CLI,
+                ),
             );
         }
         // TrueGlide (15/12/2026) : firmware plus récent que ce logiciel : ses réglages pourraient être mal lus, et
         // l'envoi passerait par le CLI, à côté de la lecture seule des onglets : pas de carte hors ligne
         if (apiTooNew(fcConfig()?.apiVersion, API_VERSION_MAX_SUPPORTED)) {
-            throw new Error(
-                `Firmware plus récent que ce logiciel (API ${fcConfig()?.apiVersion}) : pas de carte hors ligne. Mettez à jour TrueGlide Configurator.`,
-            );
+            throw new Error(dire("tfHlFirmwareNew", fcConfig()?.apiVersion));
         }
         // demandes et réponses de cette récolte seulement (une demande perdue avant ne l'arrête pas, une vieille réponse
         // n'est pas gardée) ; les lectures de la connexion restent (contre-audit de b6528127, D10)
@@ -252,20 +256,16 @@ export async function harvest() {
             // d'abord : c'est la raison la plus utile
             const unanswered = opened ? unansweredReads(serial.recorder, MSPCodes) : [];
             if (unanswered.length && !quiet) {
-                throw new Error(
-                    `Récolte arrêtée, rien n'est gardé : onglet ${tabs[i].tab}, lecture(s) sans réponse de la carte : ${unanswered.join(", ")}.`,
-                );
+                throw new Error(dire("tfHlHarvestNoAnswer", tabs[i].tab, unanswered.join(", ")));
             }
             const problem = tabHarvestProblem(tabs[i].tab, { opened, quiet });
             if (problem) {
-                throw new Error(`Récolte arrêtée, rien n'est gardé : ${problem}.`);
+                throw new Error(dire("tfHlHarvestStopped", problem));
             }
         }
         const missing = missingHarvestReads(serial.recorder.data, MSPCodes);
         if (missing.length) {
-            throw new Error(
-                `Récolte arrêtée, rien n'est gardé : lecture(s) de la carte absente(s) : ${missing.join(", ")}.`,
-            );
+            throw new Error(dire("tfHlHarvestMissing", missing.join(", ")));
         }
         await readTheRest();
         Object.assign(offlineState, { step: offlineState.total, tab: "tabCLI" });
@@ -278,7 +278,7 @@ export async function harvest() {
         ]) {
             const problem = cliHarvestProblem(command, await send(command, { timeoutMs }));
             if (problem) {
-                throw new Error(`Récolte arrêtée, rien n'est gardé : ${problem}.`);
+                throw new Error(dire("tfHlHarvestStopped", problem));
             }
         }
         const recording = structuredClone(serial.recorder.data);

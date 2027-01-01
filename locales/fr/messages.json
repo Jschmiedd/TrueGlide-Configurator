@@ -10433,6 +10433,453 @@
     "tfMotorsBenchLimitOffConfirm": {
         "message": "Lever la limite au banc ?\n\nLes curseurs iront jusqu'à 100 % des gaz. Hélices retirées obligatoirement, drone tenu ou fixé."
     },
+    "tfHlGpsNoPort": {
+        "message": "aucun port série n'est réglé pour elle (onglet Ports)"
+    },
+    "tfHlFeatureCut": {
+        "message": "la carte l'a coupée en enregistrant"
+    },
+    "tfHlFeatureCutWhy": {
+        "message": "la carte l'a coupée en enregistrant : $1"
+    },
+    "tfHlFeatureBack": {
+        "message": "la carte l'a remise en marche en enregistrant"
+    },
+    "tfHlFeature": {
+        "message": "fonction $1"
+    },
+    "tfHlOtherValue": {
+        "message": "une autre valeur"
+    },
+    "tfHlKept": {
+        "message": "la carte a gardé $1 en enregistrant"
+    },
+    "tfHlMotorOrder": {
+        "message": "ordre des moteurs : jamais préparé hors ligne (les moteurs ne tournent pas, l'ordre serait au hasard). Faites-le carte branchée."
+    },
+    "tfHlSliders": {
+        "message": "curseurs du réglage simplifié changés : la carte recalculerait les PID, et cette récolte ne permet pas de le faire ici. Remettez les curseurs, et changez les PID un par un."
+    },
+    "tfHlPendingReread": {
+        "message": "un envoi attend d'être relu sur la vraie carte : branchez-la d'abord (elle est relue à la connexion), puis préparez d'autres changements."
+    },
+    "tfHlSimulatedFirst": {
+        "message": "des changements sont déjà préparés sur la carte simulée : envoyez-les d'abord."
+    },
+    "tfHlOldPreparation": {
+        "message": "la vraie carte a refusé un changement préparé par une version d'avant, et les onglets montrent encore sa valeur : refaites la récolte."
+    },
+    "tfHlNoReset": {
+        "message": "remise aux réglages d'usine : impossible hors ligne (rien n'est fait)."
+    },
+    "tfHlNoBind": {
+        "message": "appairage du récepteur : impossible hors ligne (rien n'est fait)."
+    },
+    "tfHlNoFont": {
+        "message": "envoi de la police OSD : impossible hors ligne (rien n'est envoyé)."
+    },
+    "tfHlCliOpen": {
+        "message": "carte hors ligne : les réglages tapés sont gardés pour l'envoi"
+    },
+    "tfHlBoard": {
+        "message": "carte hors ligne"
+    },
+    "tfHlSaveRefused": {
+        "message": "enregistrement refusé : rien n'a été gardé, $1 écriture(s) refusée(s) (voir plus haut)."
+    },
+    "tfHlTabCannotShow": {
+        "message": "l'onglet ne sait pas montrer $1 : c'est la valeur tapée au CLI qui sera envoyée."
+    },
+    "tfHlToFixRestKept": {
+        "message": "Le reste est gardé, $1 à corriger :\n$2"
+    },
+    "tfHlToFix": {
+        "message": "$1 à corriger :\n$2"
+    },
+    "tfHlProfileRefused": {
+        "message": "changement de profil refusé : $1"
+    },
+    "tfHlTuningNotHarvested": {
+        "message": "réglage simplifié non récolté : récoltez de nouveau la carte."
+    },
+    "tfHlTuningRefused": {
+        "message": "réglage simplifié refusé : $1"
+    },
+    "tfHlProfileCopy": {
+        "message": "copie de profil impossible avec cette récolte."
+    },
+    "tfHlWriteRefused": {
+        "message": "$1 refusé : $2"
+    },
+    "tfHlOutOfLimits": {
+        "message": "$1 refusé : valeur hors des limites de cette carte."
+    },
+    "tfHlProfileActiveOnly": {
+        "message": "changement de profil refusé hors ligne : la récolte ne connaît que les profils actifs (changez de profil carte branchée)."
+    },
+    "tfHlProfileReset": {
+        "message": "remise à zéro d'un profil : refusée hors ligne (les valeurs d'usine de cette carte ne sont pas connues ici)."
+    },
+    "tfHlNoSuchFunction": {
+        "message": "$1 refusé : la carte récoltée n'a pas cette fonction (sa lecture a été refusée à la récolte). Le reste de l'« Enregistrer » n'est pas touché."
+    },
+    "tfHlRefusedOffline": {
+        "message": "$1 refusé hors ligne."
+    },
+    "tfHlCliError": {
+        "message": "###ERROR $1 : $2"
+    },
+    "tfHlCliNote": {
+        "message": "# $1 : $2"
+    },
+    "tfHlCliOffline": {
+        "message": "refusée hors ligne : $1"
+    },
+    "tfHlNoPidCalc": {
+        "message": "cette récolte ne permet pas de calculer les PID (changez-les un par un)"
+    },
+    "tfHlProfileNow": {
+        "message": "# (carte hors ligne : actif après l'envoi ; à la récolte : $1)"
+    },
+    "tfHlUnknown": {
+        "message": "inconnu"
+    },
+    "tfHlNoReply": {
+        "message": "pas de réponse récoltée (carte hors ligne)"
+    },
+    "tfHlCliSaving": {
+        "message": "# saving : gardé hors ligne, rien n'est envoyé à la vraie carte (Tableau de bord pour l'envoi)"
+    },
+    "tfHlCliImpossible": {
+        "message": "impossible hors ligne"
+    },
+    "tfHlCliSettingsOnly": {
+        "message": "refusée hors ligne (seuls les réglages sont gardés pour l'envoi)"
+    },
+    "tfHlCliNoCheck": {
+        "message": "refusée hors ligne : l'envoi ne pourrait pas vérifier que la carte l'a prise (rien n'est gardé pour l'envoi)"
+    },
+    "tfHlCliNoDump": {
+        "message": "récolte incomplète (pas de dump all), refusé : refaire la récolte"
+    },
+    "tfHlCliUnknown": {
+        "message": "réglage inconnu de cette carte, refusé (rien n'est gardé pour l'envoi)"
+    },
+    "tfHlCliNoEqual": {
+        "message": "il manque « = » (set nom = valeur), refusé (rien n'est gardé pour l'envoi)"
+    },
+    "tfHlCliBadValue": {
+        "message": "$1, refusé (rien n'est gardé pour l'envoi)"
+    },
+    "tfHlCliBadCount": {
+        "message": "nombre de valeurs faux, refusé (rien n'est gardé pour l'envoi)"
+    },
+    "tfHlCliLikeBoard": {
+        "message": "refusée comme par la carte (nom inconnu, valeur hors limites ou nombre de valeurs faux)"
+    },
+    "tfHlForgotten": {
+        "message": "$1 commande(s) sans « save » : oubliée(s), comme sur une vraie carte."
+    },
+    "tfHlValueMissing": {
+        "message": "valeur manquante"
+    },
+    "tfHlValueNotAllowed": {
+        "message": "valeur non permise (permises : $1)"
+    },
+    "tfHlValueOutOfRange": {
+        "message": "valeur hors plage ($1 à $2)"
+    },
+    "tfHlEscUnknown": {
+        "message": "firmware d'ESC inconnu ($1) : accord avec la carte non vérifiable"
+    },
+    "tfHlEscYaw": {
+        "message": "yaw_motors_reversed change : le sens des ESC doit changer avec lui, et il ne s'écrit jamais hors ligne (au banc, hélices retirées, ESC branchés)"
+    },
+    "tfHlEsc3dBoard": {
+        "message": "mode 3D de la carte, mais $1 ESC sur $2 pas en mode bidirectionnel"
+    },
+    "tfHlEsc3dEsc": {
+        "message": "$1 ESC en mode bidirectionnel (3D), mais la carte n'est pas en mode 3D"
+    },
+    "tfHlEscNoBidir": {
+        "message": "DShot bidirectionnel activé, mais $1 ESC en $2 ne le gèrent pas (passer en Bluejay)"
+    },
+    "tfHlEscNeedDshot": {
+        "message": "DShot bidirectionnel activé avec le protocole $1 : il faut un protocole DSHOT"
+    },
+    "tfHlEscBluejay": {
+        "message": "protocole moteur $1 : les ESC Bluejay n'acceptent que le DShot"
+    },
+    "tfHlEscMixer": {
+        "message": "mélangeur $1 : nombre de moteurs non vérifiable"
+    },
+    "tfHlEscCount": {
+        "message": "mélangeur $1 : $2 moteurs, mais $3 ESC lus"
+    },
+    "tfHlReadRefused": {
+        "message": "« $1 » refusé par la carte : $2"
+    },
+    "tfHlReadIncomplete": {
+        "message": "« $1 » : réponse vide ou incomplète de la carte"
+    },
+    "tfHlTabNotOpen": {
+        "message": "l'onglet $1 ne s'est pas ouvert"
+    },
+    "tfHlTabBusy": {
+        "message": "l'onglet $1 n'a pas fini de répondre"
+    },
+    "tfHlNoBoard": {
+        "message": "Pas de carte branchée à récolter."
+    },
+    "tfHlFirmwareOld": {
+        "message": "Firmware trop ancien pour la carte hors ligne ($1 $2) : il faut Betaflight $3 ou plus récent, ou TRUEGLIDE."
+    },
+    "tfHlFirmwareNew": {
+        "message": "Firmware plus récent que ce logiciel (API $1) : pas de carte hors ligne. Mettez à jour TrueGlide Configurator."
+    },
+    "tfHlHarvestNoAnswer": {
+        "message": "Récolte arrêtée, rien n'est gardé : onglet $1, lecture(s) sans réponse de la carte : $2."
+    },
+    "tfHlHarvestStopped": {
+        "message": "Récolte arrêtée, rien n'est gardé : $1."
+    },
+    "tfHlHarvestMissing": {
+        "message": "Récolte arrêtée, rien n'est gardé : lecture(s) de la carte absente(s) : $1."
+    },
+    "tfHlKindPid": {
+        "message": "profil PID"
+    },
+    "tfHlKindRates": {
+        "message": "profil de rates"
+    },
+    "tfHlKindBattery": {
+        "message": "profil batterie"
+    },
+    "tfHlProfilesMissing": {
+        "message": "impossible hors ligne (profils actifs absents de la récolte : refaire la récolte)"
+    },
+    "tfHlNoBatteryProfiles": {
+        "message": "ce firmware n'a pas de profils batterie"
+    },
+    "tfHlNoSuchProfile": {
+        "message": "profil inexistant (0 à $1)"
+    },
+    "tfHlProfileNext": {
+        "message": "# (carte hors ligne : les réglages suivants vont dans le $1 $2 ; à l'envoi, le dernier profil choisi reste actif, comme sur la carte)"
+    },
+    "tfHlProfileFrom": {
+        "message": "# ($1 $2, d'après la récolte)"
+    },
+    "tfHlBackupUnreadable": {
+        "message": "sauvegarde illisible"
+    },
+    "tfHlMeasuredUnreadable": {
+        "message": "valeur mesurée illisible"
+    },
+    "tfHlNotASetting": {
+        "message": "ligne hors de la liste des réglages"
+    },
+    "tfHlBackupEmpty": {
+        "message": "aucun réglage dans la sauvegarde"
+    },
+    "tfHlNoCheckedBackup": {
+        "message": "pas de sauvegarde contrôlée de cet envoi"
+    },
+    "tfHlOtherBoard": {
+        "message": "ce n'est plus la même carte"
+    },
+    "tfHlNoConfirm": {
+        "message": "pas de confirmation de la carte"
+    },
+    "tfHlReasonLine": {
+        "message": "$1 : « $2 »"
+    },
+    "tfHlRealRefused": {
+        "message": "refusé par la vraie carte ($1)"
+    },
+    "tfHlNoReread": {
+        "message": "relecture impossible"
+    },
+    "tfHlUsbMsp": {
+        "message": "le port USB doit garder MSP"
+    },
+    "tfHlVtxShare": {
+        "message": "$1 : VTX (MSP) doit partager le port avec MSP ou le récepteur"
+    },
+    "tfHlTooMany": {
+        "message": "$1 : trop de fonctions sur le même port"
+    },
+    "tfHlCannotShare": {
+        "message": "$1 : ces fonctions ne peuvent pas partager le même port"
+    },
+    "tfHlCannotShareWho": {
+        "message": "$1 : ces fonctions ne peuvent pas partager le même port ($2)"
+    },
+    "tfHlNoMsp": {
+        "message": "aucun port avec MSP"
+    },
+    "tfHlNoMspUart": {
+        "message": "aucun port avec MSP (msp_1_uart à msp_3_uart sur NONE)"
+    },
+    "tfHlMspCount": {
+        "message": "MSP sur $1 ports ($2 au plus)"
+    },
+    "tfHlSoftSerial": {
+        "message": "$1 : ni MSP ni récepteur sur un port logiciel ($2)"
+    },
+    "tfHlSimNoAnswer": {
+        "message": "la carte simulée ne répond pas"
+    },
+    "tfHlSimNoDump": {
+        "message": "récolte sans « diff all » ni « dump all »"
+    },
+    "tfHlSimRefused": {
+        "message": "commande refusée par la carte simulée : $1 ($2)"
+    },
+    "tfHlSimDiffers": {
+        "message": "la carte simulée diffère de la vraie carte ($1 : $2)"
+    },
+    "tfHlStoreFull": {
+        "message": "Cartes hors ligne non enregistrées (mémoire du navigateur pleine ?) : $1"
+    },
+    "tfHlStale": {
+        "message": "La carte hors ligne a été changée ou retirée dans un autre onglet du navigateur : rien n'est enregistré ici. Déconnectez puis reconnectez la carte hors ligne."
+    },
+    "tfHlStoreCount": {
+        "message": "$1 cartes hors ligne sont déjà gardées : en supprimer une (Tableau de bord) avant d'en ajouter une autre."
+    },
+    "tfHlFileSize": {
+        "message": "Fichier carte trop gros ou vide : refusé."
+    },
+    "tfHlFileBroken": {
+        "message": "Fichier carte illisible (JSON abîmé)."
+    },
+    "tfHlFileOther": {
+        "message": "Ce fichier n'est pas un fichier carte TrueGlide."
+    },
+    "tfHlFileVersion": {
+        "message": "Version du fichier carte non prise en charge : $1."
+    },
+    "tfHlFileIncomplete": {
+        "message": "Fichier carte incomplet (récolte absente) : refusé."
+    },
+    "tfHlFileCommand": {
+        "message": "Ce fichier contient une commande qui n'est pas un réglage ($1) : refusé."
+    },
+    "tfHlLog": {
+        "message": "Carte hors ligne : $1"
+    },
+    "tfHlSimBadChar": {
+        "message": "###ERROR commande refusée sur la carte simulée (caractère non permis)"
+    },
+    "tfHlNoEffect": {
+        "message": "sans effet hors ligne, jamais envoyée"
+    },
+    "tfHlSimCli": {
+        "message": "refusée sur la carte simulée ($1)"
+    },
+    "tfHlSimWaitReread": {
+        "message": "un envoi attend d'être relu sur la vraie carte : la carte simulée n'est pas ouverte (branchez la vraie carte d'abord)."
+    },
+    "tfHlSimWaitSend": {
+        "message": "des changements sont déjà préparés sur la carte récoltée : la carte simulée n'est pas ouverte (envoyez-les d'abord, ou supprimez cette carte hors ligne et refaites une récolte)."
+    },
+    "tfHlSimOutdated": {
+        "message": "un envoi a eu lieu depuis cette récolte : la carte simulée montrerait les anciennes valeurs, elle n'est pas ouverte. Refaites une récolte de la vraie carte."
+    },
+    "tfHlSimUnusable": {
+        "message": "carte simulée inutilisable, ses changements préparés sont gardés."
+    },
+    "tfHlSimListOld": {
+        "message": "vos derniers réglages sont enregistrés sur la carte simulée, mais la liste à envoyer n'a pas pu être mise à jour ($1). Enregistrez de nouveau avant d'envoyer."
+    },
+    "tfHlUnsaved": {
+        "message": "$1 changement(s) sans enregistrement : oublié(s), comme sur une vraie carte."
+    },
+    "tfHlNotKept": {
+        "message": "$1 réglage(s) pas gardé(s) par la carte, à corriger :\n$2"
+    },
+    "tfHlSimBoard": {
+        "message": "carte simulée"
+    },
+    "tfHlTypedLost": {
+        "message": "$1 commande(s) tapée(s) dans le CLI sans « save » : oubliées, comme sur une vraie carte."
+    },
+    "tfHlSimNoReboot": {
+        "message": "la carte simulée n'a pas redémarré ($1)."
+    },
+    "tfHlNoQuestionMark": {
+        "message": "« ? » n'est pas permis dans le CLI"
+    },
+    "tfHlPort": {
+        "message": "Carte hors ligne"
+    },
+    "tfHlNoSetTo": {
+        "message": "pas de confirmation « $1 set to … » de la carte"
+    },
+    "tfHlNoEcho": {
+        "message": "pas de confirmation « $1 $2 » de la carte"
+    },
+    "tfHlNoFeature": {
+        "message": "pas de confirmation de la carte pour « $1 » (fonction absente de ce firmware ?)"
+    },
+    "tfHlNotTaken": {
+        "message": "la carte n'a pas pris « $1 » tel quel (ligne effacée ou modifiée)"
+    },
+    "tfHlNoMap": {
+        "message": "pas de confirmation « map $1 » de la carte"
+    },
+    "tfHlNoListing": {
+        "message": "pas de relecture de « $1 » sur la carte"
+    },
+    "tfHlNotInPlace": {
+        "message": "« $1 » pas en place après relecture"
+    },
+    "tfHlNoKnownCheck": {
+        "message": "« $1 » : pas de contrôle connu de la réponse de la carte, refusé"
+    },
+    "tfHlListingFailed": {
+        "message": "relecture de « $1 » impossible ($2)"
+    },
+    "tfHlOldFirmware": {
+        "message": "firmware trop ancien (il faut $1 ou plus récent, ou TRUEGLIDE)"
+    },
+    "tfHlDiffUnreadable": {
+        "message": "diff all illisible"
+    },
+    "tfHlDefaultRead": {
+        "message": "$1 (valeur par défaut, lue sur la carte)"
+    },
+    "tfHlDefault": {
+        "message": "$1 (valeur par défaut)"
+    },
+    "tfHlPidTab": {
+        "message": "set $1 = $2 (onglet PID)"
+    },
+    "tfHlSentRead": {
+        "message": "$1 : envoyé $2, relu $3"
+    },
+    "tfHlNoReboot": {
+        "message": "la carte n'a pas redémarré après « save » : enregistrement non confirmé, débrancher puis rebrancher et vérifier"
+    },
+    "tfHlBackupName": {
+        "message": "sauvegarde_avant_envoi"
+    },
+    "tfHlBackupBoard": {
+        "message": "carte"
+    },
+    "tfHlByte": {
+        "message": "octet $1"
+    },
+    "tfHlByteSentRead": {
+        "message": "$1 : octet $2 envoyé $3, relu $4"
+    },
+    "tfHlMore": {
+        "message": "… $1 autre(s)"
+    },
+    "tfHlPair": {
+        "message": "$1 $2"
+    },
     "tfOfflineSendConfirm": {
         "message": "Envoyer $1 changement(s) préparé(s) hors ligne à la carte, puis enregistrer ?\n\nHélices retirées. À la première commande refusée, rien n'est enregistré. La carte redémarre à la fin."
     },

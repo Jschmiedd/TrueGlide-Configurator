@@ -110,7 +110,6 @@ describe("E6 : attente d'une relecture qui n'est plus prévue", () => {
         const { store } = await kept();
         const openInfo = vi.fn();
         vi.doMock("../../src/composables/useDialog", () => ({ useDialog: () => ({ openInfo }) }));
-        vi.doMock("../../src/js/localization", () => ({ i18n: { getMessage: (k) => k } }));
         const { mount, flushPromises } = await import("@vue/test-utils");
         const { useConnectionStore: conn } = await import("../../src/stores/connection");
         const { useFlightControllerStore: fc } = await import("../../src/stores/fc");

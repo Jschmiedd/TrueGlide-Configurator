@@ -8,6 +8,7 @@
 //  - après « save » : attente de la reconnexion, puis nouveau « diff all » ; une configuration perdue (coupure
 //    pendant l'enregistrement, carte revenue aux réglages d'usine) est signalée avec le fichier de sauvegarde.
 
+import { dire } from "./offline/textes.js";
 import semver from "semver";
 import { timeStamp } from "./horodatage.js";
 import {
@@ -102,7 +103,7 @@ export function looksLost(backup, after, commands = [], touched = []) {
 }
 
 export function backupFileName(label, date = new Date()) {
-    return `${String(label || "carte").replace(/[^A-Za-z0-9_-]+/g, "_")}_sauvegarde_avant_envoi_${timeStamp(date)}.txt`;
+    return `${String(label || dire("tfHlBackupBoard")).replace(/[^A-Za-z0-9_-]+/g, "_")}_${dire("tfHlBackupName")}_${timeStamp(date)}.txt`;
 }
 
 function download(name, lines) {
@@ -142,7 +143,7 @@ export async function backupBeforeWrite(label) {
     if (!isMspCliSupported()) {
         return {
             ok: false,
-            reason: `firmware trop ancien (il faut ${MIN_FC_VERSION_FOR_MSP_CLI} ou plus récent, ou TRUEGLIDE)`,
+            reason: dire("tfHlOldFirmware", MIN_FC_VERSION_FOR_MSP_CLI),
         };
     }
     let lines;
@@ -152,7 +153,7 @@ export async function backupBeforeWrite(label) {
         return { ok: false, reason: String(e?.message ?? e) };
     }
     if (!isUsableDiff(lines)) {
-        return { ok: false, reason: "diff all illisible" };
+        return { ok: false, reason: dire("tfHlDiffUnreadable") };
     }
     // (contre-audit de 4ba9f86f, G6) carte hors ligne : ce « diff all » n'est pas celui de la vraie carte : ni fichier, ni
     // rangé parmi les sauvegardes, jamais proposé à la remise
@@ -192,9 +193,10 @@ export function keptBackups(storage = globalThis.localStorage) {
     }
 }
 
-// carte d'une sauvegarde : son numéro unique (« mcu_id » du « diff all »), sinon son nom de fichier sans la date
+// carte d'une sauvegarde : son numéro unique (« mcu_id » du « diff all »), sinon son nom de fichier sans la date ni les trois mots
+// « sauvegarde_avant_envoi », qui suivent la langue
 const boardOfBackup = (b) =>
-    b.lines.map(String).find((l) => /^mcu_id\s+\S/i.test(l)) ?? b.file.replace(/[-\d]+\.txt$/, "");
+    b.lines.map(String).find((l) => /^mcu_id\s+\S/i.test(l)) ?? b.file.replace(/((_[a-z]+){3}_)?[-\d]+\.txt$/, "");
 
 // TrueGlide (01/01/2027) : liste (la plus récente d'abord) sans la plus ancienne sauvegarde en trop. La dernière de chaque
 // carte n'est jamais enlevée à cause d'une autre carte ; null s'il n'y a rien à enlever
@@ -328,7 +330,7 @@ function pidBefore(name, before, profile = null, dump = null) {
         const fromDump = find(profileSectionLines(settingLines(dump), profile));
         if (fromDump) {
             return {
-                line: `${fromDump} (valeur par défaut, lue sur la carte)`,
+                line: dire("tfHlDefaultRead", fromDump),
                 value: Number(fromDump.split("=")[1]),
             };
         }
@@ -336,7 +338,7 @@ function pidBefore(name, before, profile = null, dump = null) {
     const def = PID_DEFAULTS[name];
     return def === undefined
         ? { line: null, value: NaN }
-        : { line: `set ${name} = ${def} (valeur par défaut)`, value: def };
+        : { line: dire("tfHlDefault", `set ${name} = ${def}`), value: def };
 }
 // valeur d'avant inconnue : changé (la question le montre)
 export function pidChanged(before, after) {
@@ -360,7 +362,7 @@ export function pidMspRisky(bytes, backupLines, profile = null, dump = null) {
             const name = `${t}_${axis}`;
             const b = pidBefore(name, before, inProfile, dump);
             if (pidChanged(b.value, value)) {
-                out.push({ command: `set ${name} = ${value} (onglet PID)`, before: b.line });
+                out.push({ command: dire("tfHlPidTab", name, value), before: b.line });
             }
         });
     });
@@ -391,7 +393,7 @@ export function pidAdvancedMspRisky(bytes, backupLines, profile = null, dump = n
         }
         const b = pidBefore(name, before, inProfile, dump);
         if (pidChanged(b.value, value)) {
-            out.push({ command: `set ${name} = ${value} (onglet PID)`, before: b.line });
+            out.push({ command: dire("tfHlPidTab", name, value), before: b.line });
         }
     }
     return out;
@@ -559,7 +561,7 @@ export async function verifySent(commands, afterDiff, getFn = (c) => send(c, { t
             const value = line ? line.slice(line.indexOf("=") + 1).trim() : null;
             result.checked++;
             if (value === null || value.toLowerCase() !== set[2].trim().toLowerCase()) {
-                result.mismatches.push(`${set[1]} : envoyé ${set[2].trim()}, relu ${value ?? "?"}`);
+                result.mismatches.push(dire("tfHlSentRead", set[1], set[2].trim(), value ?? "?"));
             }
         } else if (set && after.has(`${profile}\n${`set ${set[1]} = ${set[2].trim()}`.toLowerCase()}`)) {
             result.checked++;
@@ -569,14 +571,14 @@ export async function verifySent(commands, afterDiff, getFn = (c) => send(c, { t
             const got = dumped.get(`${profile}\n${set[1].toLowerCase()}`);
             result.checked++;
             if (got.toLowerCase() !== set[2].trim().toLowerCase()) {
-                result.mismatches.push(`${set[1]} (${profile}) : envoyé ${set[2].trim()}, relu ${got}`);
+                result.mismatches.push(dire("tfHlSentRead", `${set[1]} (${profile})`, set[2].trim(), got));
             }
         } else if (set && dumped.has(`\n${set[1].toLowerCase()}`)) {
             // TrueGlide (01/01/2027) : réglage général envoyé après un « profile N » : il n'est dans aucun profil
             const got = dumped.get(`\n${set[1].toLowerCase()}`);
             result.checked++;
             if (got.toLowerCase() !== set[2].trim().toLowerCase()) {
-                result.mismatches.push(`${set[1]} : envoyé ${set[2].trim()}, relu ${got}`);
+                result.mismatches.push(dire("tfHlSentRead", set[1], set[2].trim(), got));
             }
         } else if (!set && (after.has(c.toLowerCase()) || inDump(c.toLowerCase()))) {
             result.checked++;
@@ -644,9 +646,7 @@ export async function saveAndVerify(
     // TrueGlide (audit du 07/11/2026, mineur) : liaison jamais coupée = la carte n'a pas redémarré, l'enregistrement
     // n'est pas confirmé (les changements peuvent n'être qu'en mémoire vive) : on le dit au lieu de relire
     if (!restarted) {
-        return uncertain(
-            "la carte n'a pas redémarré après « save » : enregistrement non confirmé, débrancher puis rebrancher et vérifier",
-        );
+        return uncertain(dire("tfHlNoReboot"));
     }
     // reconnexion, ou abandon de la reconnexion (logiciel revenu au repos pendant plusieurs secondes)
     let idleSince = null;
@@ -682,9 +682,7 @@ export async function saveAndVerify(
     // (il change dès la demande) : son temps de fonctionnement doit être plus court que le temps passé depuis « save »
     const up = uptimeSeconds(await send("status", { timeoutMs: 5000 }).catch(() => []));
     if (up !== null && up * 1000 > Date.now() - savedAt + 2000) {
-        return uncertain(
-            "la carte n'a pas redémarré après « save » : enregistrement non confirmé, débrancher puis rebrancher et vérifier",
-        );
+        return uncertain(dire("tfHlNoReboot"));
     }
     let after;
     try {

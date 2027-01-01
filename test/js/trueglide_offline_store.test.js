@@ -1,6 +1,5 @@
 // TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
-// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import {
     MAX_BOARDS,

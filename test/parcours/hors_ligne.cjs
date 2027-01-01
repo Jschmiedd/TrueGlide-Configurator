@@ -78,6 +78,19 @@ const etat = (p) =>
         };
     });
 
+// logiciel dans une autre langue que le français : tout texte français vu à l'écran est un défaut
+const ACCENTS = /[àâçèêëîïôùûœ«»]|é(?!tablissement)/i;
+const MOTS =
+    /\b(aucune?|avec|cette|changements?|dans|erreur|fichier|hors|ligne|les|des|pas|pour|relecture|onglet|profil|sans|sur|une|valeur|carte)\b/i;
+const francais = new Map();
+function relever(texte, ou) {
+    for (const t of LANGUE === "fr" ? [] : String(texte).split("\n")) {
+        if (ACCENTS.test(t) || MOTS.test(t)) {
+            francais.set(t.trim().slice(0, 200), ou);
+        }
+    }
+}
+
 async function jusqua(f, ms = 60000) {
     const t = Date.now();
     for (;;) {
@@ -110,7 +123,7 @@ async function essayerBrancher(p, appareil) {
             const d = await import("/js/device_handler.ts");
             const H = d.default ?? d.DeviceHandler;
             H.devicePicker.selectedDevice = appareil === "offline" ? "offline" : "manual";
-            H.devicePicker.portOverride = "ws://carte-reelle/";
+            H.devicePicker.portOverride = "ws://real-board/";
             H.devicePicker.autoConnect = auto;
             (await import("/js/serial_backend.ts")).connectDisconnect();
         },
@@ -148,6 +161,7 @@ async function fenetres(p, oui, notes) {
         if (lu === null) {
             continue;
         }
+        relever(lu, "fenêtre");
         notes.push(lu.replace(/\s+/g, " ").trim().slice(0, 400));
         const boutons = w.getByRole("button");
         const n = await boutons.count();
@@ -179,7 +193,12 @@ async function fenetres(p, oui, notes) {
     }
 }
 
+// page entière (menu, onglet, barre du haut) lue avant d'en changer
+const relevePage = async (p) =>
+    LANGUE !== "fr" && relever(await p.evaluate(() => document.body.innerText).catch(() => ""), "page");
+
 async function onglet(p, nom) {
+    await relevePage(p);
     await p.evaluate(async (nom) => (await import("/js/tab_switch.ts")).switchTab(nom), nom);
     return jusqua(
         () =>
@@ -325,8 +344,11 @@ async function relire(p, attendues = 0) {
     await jusqua(async () => (await etat(p)).attente.length === attendues, 30000);
     await attendre(1500);
 }
-const messageEnvoi = (p) =>
-    p.evaluate(async () => (await import("/js/trueglide/offline/harvest_state.js")).offlineState.sent);
+async function messageEnvoi(p) {
+    const t = await p.evaluate(async () => (await import("/js/trueglide/offline/harvest_state.js")).offlineState.sent);
+    relever(t, "message d'envoi");
+    return t;
+}
 
 // la vraie carte est branchée et l'envoi est fait par le bouton du Tableau de bord ; toutes les questions acceptées
 async function envoyer(p, origine, nom, champ, avantEnvoi = null) {
@@ -368,9 +390,8 @@ async function envoyer(p, origine, nom, champ, avantEnvoi = null) {
                 return !s.sending && Boolean(s.sent);
             });
         }, 120000);
-        r.resultat = await p.evaluate(
-            async () => (await import("/js/trueglide/offline/harvest_state.js")).offlineState.sent,
-        );
+        r.resultat = await messageEnvoi(p);
+        await relevePage(p);
         // 1er essai : la carte redémarre d'abord sans rien enregistrer, le pilote renvoie après la reconnexion
         if (!r.resultat.startsWith(fr.tfOfflineSendRebootFirst.message)) {
             break;
@@ -643,6 +664,30 @@ const SCENARIOS = {
             sansQuestion: QUESTION_DEBUG,
         };
     },
+    // refus du CLI hors ligne, profils, lecture sans réponse : rien ne part ; les textes sont relevés par l'onglet suivant
+    refus: async (p) => {
+        await taper(p, [
+            "set zz_nexiste_pas = 1",
+            "set min_check = 99999",
+            "set min_check =",
+            "set min_check 1050",
+            "set motor_output_reordering = 0,1,2,3",
+            "defaults",
+            "motor 0 1000",
+            "profile 9",
+            "profile 1",
+            "profile",
+            "get p_roll",
+            "profile 0",
+            "name X",
+            "set deadband = 9",
+            "exit",
+        ]);
+        await revenir(p);
+        await journal(p);
+        const e = await etat(p);
+        return { rien: e.gardes.length + (e.commandes?.length ?? 0) + e.aCorriger.length === 0 };
+    },
     // API 1.49 (UART6 libre, UART4 pris par le MSP de la carte) : le port se choisit dans l'onglet de la fonction (l'onglet Ports est en lecture seule)
     port: async (p) => {
         await onglet(p, "gps");
@@ -684,11 +729,15 @@ const SCENARIOS = {
 
 // Connexion automatique éteinte : un réglage envoyé, puis ce que le pilote rebranche. « reste » : changements encore
 // préparés ; « dit » : ce que l'écran doit montrer
+const EN_PLACE = /tous en place|all in place/;
 const RECONNEXIONS = {
     "reconnexion relue": async (p) => {
         await brancher(p, "reelle");
         await relire(p);
-        return { reste: 0, dit: /1 réglage\(s\) contrôlé\(s\) un par un, tous en place/ };
+        return {
+            reste: 0,
+            dit: /1 (réglage\(s\) contrôlé\(s\) un par un, tous en|setting\(s\) checked one by one, all in) place/,
+        };
     },
     "reconnexion pas prise": async (p, avant) => {
         // la carte revient avec sa mémoire d'avant l'envoi
@@ -720,7 +769,7 @@ const RECONNEXIONS = {
         if (e.gardes.length + (e.commandes?.length ?? 0) !== 1) {
             defauts.push("autre carte : changements de la première effacés");
         }
-        if (/tous en place/.test(await messageEnvoi(p))) {
+        if (EN_PLACE.test(await messageEnvoi(p))) {
             defauts.push("autre carte : l'envoi est dit confirmé");
         }
         await debrancher(p);
@@ -730,7 +779,7 @@ const RECONNEXIONS = {
         }, gardee);
         await brancher(p, "reelle");
         await relire(p);
-        return { reste: 0, dit: /tous en place/, defauts };
+        return { reste: 0, dit: EN_PLACE, defauts };
     },
 };
 
@@ -789,7 +838,7 @@ async function reconnexion(p, nom, origine, reelle) {
                 await essayerBrancher(p, "reelle");
             }),
     );
-    if (pendant && !second.includes(fr.tfVerifyPendingOther?.message.split(" : ")[0] ?? "pas celle de cet envoi")) {
+    if (pendant && !second.includes(fr.tfVerifyPendingOther?.message.split(/ ?: /)[0] ?? "pas celle de cet envoi")) {
         defauts.push(`autre carte pendant l'attente : pas dit : ${second}`);
     }
     if (pendant) {
@@ -799,10 +848,10 @@ async function reconnexion(p, nom, origine, reelle) {
             Object.assign(window.__carteReelle, { eeprom: Uint8Array.from(g.eeprom), uid: g.uid });
         }, gardee);
     }
-    if (!/« Connecter »/.test(second)) {
+    if (!/« Connecter »|"Connect"/.test(second)) {
         defauts.push(`après l'envoi : « Connecter » n'est pas dit : ${second}`);
     }
-    if (/ne les a pas confirmés/.test(second)) {
+    if (/ne les a pas confirmés|did not confirm/.test(second)) {
         defauts.push("après l'envoi : dit « pas confirmés » avant toute relecture");
     }
     const fin = await RECONNEXIONS[pendant ? "reconnexion relue" : nom](p, avant);
@@ -879,14 +928,18 @@ async function scenario(p, nom, origine, reelle) {
     return o;
 }
 
-const journal = (p) => p.evaluate(() => (window.__journal ?? []).splice(0));
+async function journal(p) {
+    const lignes = await p.evaluate(() => (window.__journal ?? []).splice(0));
+    lignes.forEach((t) => relever(t, "journal"));
+    return lignes;
+}
 
 // défauts d'un onglet, en clair (vide : rien à redire)
 function juger(o) {
     const d = [];
     const e = o.apres;
     const prepares = e.gardes.length + (e.commandes?.length ?? 0);
-    const redemarre = /red[ée]marr/i.test(o.bouton ?? "");
+    const redemarre = /red[ée]marr|reboot/i.test(o.bouton ?? "");
     const texte = [...o.notes, ...o.journal].join(" ");
     if (!e.valide && !redemarre) {
         d.push("liaison perdue");
@@ -894,7 +947,12 @@ function juger(o) {
     if (!e.valide && redemarre && !o.revenue) {
         d.push("la carte hors ligne n'est pas revenue après « Enregistrer et redémarrer »");
     }
-    if (/rien n['’]est (enregistré|gardé)|rien n['’]a (donc )?été enregistré/i.test(texte) && prepares) {
+    if (
+        /rien n['’]est (enregistré|gardé)|rien n['’]a (donc )?été enregistré|nothing (is|was) (saved|kept)/i.test(
+            texte,
+        ) &&
+        prepares
+    ) {
         d.push("l'écran dit que rien n'est enregistré, mais des changements sont préparés");
     }
     // fonction GPS sans port série : le firmware la coupe en enregistrant (validateAndFixConfig). Le logiciel doit le dire :
@@ -1155,6 +1213,11 @@ async function parcours(p, carte, dossier) {
             const defauts = tous.filter(([, o]) => o.defauts?.length || !o.ouvert).length + new Set(erreurs).size;
             total += defauts + (rapport.cartes[carte].recolte ? 0 : 1);
             dire("erreurs de page", [...new Set(erreurs)]);
+            if (LANGUE !== "fr") {
+                dire(`textes français à l'écran : ${francais.size}`);
+                francais.forEach((ou, t) => dire(`DÉFAUT français (${ou}) : ${t}`));
+                total += francais.size;
+            }
             dire(
                 `== ${carte} : ${defauts} défaut(s) ; pas essayés :`,
                 tous.filter(([, o]) => o.pasEssaye).map(([n]) => n),
