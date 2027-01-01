@@ -5,7 +5,7 @@
 // onglets TrueGlide, puis envoi et relecture. Sur la carte récoltée et sur la carte simulée.
 // Usage : node test/parcours/hors_ligne.cjs [dossier du logiciel] [--api 1.48.0 | 1.47.0 | 1.49.0 (récolte fabriquée, sans envoi)] [--carte recoltee|simulee] [--onglets a,b]
 //   [--auto non] (« Connexion automatique » éteinte : le pilote reconnecte à la main, scénarios de reconnexion en plus)
-//   [--expert oui] [--cartes fichier.json] (autre liste de vraies cartes, jamais montrée au logiciel : permet l'envoi en 1.49)
+//   [--expert oui] [--reglages '{"cliOnlyMode":true}'] (options du logiciel) [--langue en] [--cartes fichier.json] (autre liste de vraies cartes, jamais montrée au logiciel : permet l'envoi en 1.49)
 //   [--scenarios a,b] (« aucun » : pas de scénario) [--nom NOM] (nom du drone donné à la vraie carte avant la récolte)
 // Playwright n'est pas une dépendance du projet : NODE_PATH doit le contenir.
 const path = require("node:path");
@@ -26,6 +26,11 @@ const LISTE = option("--cartes", null);
 const FABRIQUEE = API === "1.49.0" && !LISTE;
 const AUTO = option("--auto", "oui") !== "non";
 const EXPERT = option("--expert", "non") === "oui";
+const LANGUE = option("--langue", "fr");
+const REGLAGES = {
+    ...JSON.parse(option("--reglages", "{}")),
+    ...(LANGUE === "fr" ? {} : { userLanguageSelect: LANGUE }),
+};
 const API_FIRMWARE = FABRIQUEE ? "1.48.0" : API;
 const ENVOI = !args.includes("--sans-envoi") && !FABRIQUEE;
 const TOUS =
@@ -34,7 +39,7 @@ const ONGLETS = option("--onglets", TOUS)
     .split(",")
     .filter((x) => x !== "aucun");
 const NOM = option("--nom", "");
-const fr = JSON.parse(fs.readFileSync(path.join(RACINE, "locales/fr/messages.json"), "utf8"));
+const fr = JSON.parse(fs.readFileSync(path.join(RACINE, `locales/${LANGUE}/messages.json`), "utf8"));
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 const rapport = { racine: RACINE, api: API, cartes: {} };
 const dire = (...a) => console.log(...a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))));
@@ -570,6 +575,8 @@ const RECONNEXIONS = {
         await relire(p);
         return { reste: 1, dit: /min_check/ };
     },
+    // une autre carte du même modèle, branchée pendant que le logiciel attend encore la première
+    "reconnexion autre carte pendant l'attente": null,
     "reconnexion autre carte": async (p, avant) => {
         const gardee = await p.evaluate((e) => {
             const c = window.__carteReelle;
@@ -616,7 +623,7 @@ async function reconnexion(p, nom, origine, reelle) {
         window.__carteReelle.eeprom = e ? Uint8Array.from(e) : null;
     }, reelle);
     const defauts = [];
-    const clic = async () => {
+    const clic = async (apresSave = null) => {
         await brancher(p, "reelle");
         await fenetres(p, false, []);
         await onglet(p, "dashboard");
@@ -624,6 +631,11 @@ async function reconnexion(p, nom, origine, reelle) {
         await attendre(500);
         await jusqua(async () => {
             await fenetres(p, true, []);
+            // « save » fait : la liaison est coupée, le logiciel attend encore
+            if (apresSave && !(await etat(p)).port) {
+                await apresSave();
+                apresSave = null;
+            }
             return p.evaluate(async () => {
                 const { offlineState: s } = await import("/js/trueglide/offline/harvest_state.js");
                 return !s.sending && Boolean(s.sent);
@@ -637,14 +649,38 @@ async function reconnexion(p, nom, origine, reelle) {
     }
     await jusqua(async () => !(await etat(p)).port, 10000);
     const avant = await p.evaluate(() => [...window.__carteReelle.eeprom]);
-    const second = await clic();
+    const pendant = RECONNEXIONS[nom] === null;
+    let gardee = null;
+    const second = await clic(
+        pendant &&
+            (async () => {
+                gardee = await p.evaluate((e) => {
+                    const c = window.__carteReelle;
+                    c.debrancher();
+                    const garde = { eeprom: [...c.eeprom], uid: c.uid };
+                    Object.assign(c, { eeprom: Uint8Array.from(e), uid: [7, 8, 9] });
+                    return garde;
+                }, avant);
+                await essayerBrancher(p, "reelle");
+            }),
+    );
+    if (pendant && !second.includes(fr.tfVerifyPendingOther?.message.split(" : ")[0] ?? "pas celle de cet envoi")) {
+        defauts.push(`autre carte pendant l'attente : pas dit : ${second}`);
+    }
+    if (pendant) {
+        await debrancher(p);
+        await p.evaluate((g) => {
+            window.__carteReelle.debrancher();
+            Object.assign(window.__carteReelle, { eeprom: Uint8Array.from(g.eeprom), uid: g.uid });
+        }, gardee);
+    }
     if (!/« Connecter »/.test(second)) {
         defauts.push(`après l'envoi : « Connecter » n'est pas dit : ${second}`);
     }
     if (/ne les a pas confirmés/.test(second)) {
         defauts.push("après l'envoi : dit « pas confirmés » avant toute relecture");
     }
-    const fin = await RECONNEXIONS[nom](p, avant);
+    const fin = await RECONNEXIONS[pendant ? "reconnexion relue" : nom](p, avant);
     const message = await messageEnvoi(p);
     const questions = [];
     await fenetres(p, false, questions);
@@ -769,15 +805,17 @@ function juger(o) {
 
 async function parcours(p, carte, dossier) {
     const r = (rapport.cartes[carte] = { onglets: {} });
-    dire(`\n==== carte ${carte}, API ${API}, connexion automatique ${AUTO}, mode expert ${EXPERT}`);
+    dire(
+        `\n==== carte ${carte}, API ${API}, connexion automatique ${AUTO}, mode expert ${EXPERT}, langue ${LANGUE}, réglages ${JSON.stringify(REGLAGES)}`,
+    );
     await p.goto(`http://localhost:${PORT}/`, { waitUntil: "load" });
     await p.evaluate(
-        async ({ expert, auto }) => {
+        async ({ expert, auto, reglages }) => {
             localStorage.clear();
             const { set } = await import("/js/ConfigStorage.ts");
-            set({ expertMode: expert, autoConnect: auto });
+            set({ expertMode: expert, autoConnect: auto, ...reglages });
         },
-        { expert: EXPERT, auto: AUTO },
+        { expert: EXPERT, auto: AUTO, reglages: REGLAGES },
     );
     await p.reload({ waitUntil: "load" });
     await attendre(2500);

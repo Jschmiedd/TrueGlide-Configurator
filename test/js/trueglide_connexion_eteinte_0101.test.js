@@ -94,3 +94,61 @@ describe("date d'un nom de fichier : celle de la montre", () => {
         }
     });
 });
+
+describe("sauvegardes gardées dans le navigateur : la dernière de chaque carte reste", () => {
+    const lines = (uid, n = 0) => ["board_name MEME", `mcu_id ${uid}`, `set p_roll = ${n}`];
+    const keep = async (list, storage) => {
+        const { keepBackup, keptBackups } = await import("../../src/js/trueglide/write_guard.js");
+        for (const [uid, n] of list) {
+            keepBackup(`Drone_sauvegarde_avant_envoi_2027-01-01-10-00-${n}.txt`, lines(uid, n), storage);
+        }
+        return keptBackups(storage).map((b) => `${b.lines[1].slice(7)}:${b.lines[2].slice(13)}`);
+    };
+    beforeEach(() => localStorage.clear());
+
+    it("deux cartes du même nom : 12 envois de l'une n'effacent pas la seule de l'autre", async () => {
+        const kept = await keep([["a", 1], ...Array.from({ length: 12 }, (_, i) => ["b", i + 10])]);
+        expect(kept).toHaveLength(10);
+        expect(kept.at(-1)).toBe("a:1");
+        expect(kept[0]).toBe("b:21");
+    });
+
+    it("plus de 10 cartes : aucune ne perd sa dernière sauvegarde", async () => {
+        const kept = await keep(Array.from({ length: 12 }, (_, i) => [`c${i}`, i]));
+        expect(kept).toHaveLength(12);
+    });
+
+    it("mémoire pleine : une ancienne en trop s'en va, jamais la dernière d'une autre carte", async () => {
+        const data = {};
+        const storage = {
+            getItem: (k) => data[k] ?? null,
+            setItem: (k, v) => {
+                if (JSON.parse(v).length > 3) {
+                    throw new Error("QuotaExceeded");
+                }
+                data[k] = v;
+            },
+        };
+        expect(
+            await keep(
+                [
+                    ["a", 1],
+                    ["b", 2],
+                    ["b", 3],
+                    ["b", 4],
+                ],
+                storage,
+            ),
+        ).toEqual(["b:4", "b:3", "a:1"]);
+        // rien en trop : la nouvelle carte n'efface personne
+        expect(
+            await keep(
+                [
+                    ["c", 5],
+                    ["d", 6],
+                ],
+                storage,
+            ),
+        ).toEqual(["c:5", "b:4", "a:1"]);
+    });
+});

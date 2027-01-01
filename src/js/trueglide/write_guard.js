@@ -178,7 +178,7 @@ export async function backupBeforeWrite(label) {
     return backup;
 }
 
-// Sauvegardes avant envoi gardées dans le navigateur (les 10 dernières), téléchargeables depuis le Tableau de bord.
+// Sauvegardes avant envoi gardées dans le navigateur (les 10 dernières, et toujours la dernière de chaque carte), téléchargeables depuis le Tableau de bord.
 const BACKUPS_KEY = "trueglide-sauvegardes-avant-envoi";
 export const MAX_KEPT_BACKUPS = 10;
 
@@ -191,12 +191,39 @@ export function keptBackups(storage = globalThis.localStorage) {
     }
 }
 
+// carte d'une sauvegarde : son numéro unique (« mcu_id » du « diff all »), sinon son nom de fichier sans la date
+const boardOfBackup = (b) =>
+    b.lines.map(String).find((l) => /^mcu_id\s+\S/i.test(l)) ?? b.file.replace(/[-\d]+\.txt$/, "");
+
+// TrueGlide (01/01/2027) : liste (la plus récente d'abord) sans la plus ancienne sauvegarde en trop. La dernière de chaque
+// carte n'est jamais enlevée à cause d'une autre carte ; null s'il n'y a rien à enlever
+function withoutOldest(list) {
+    for (let i = list.length - 1; i > 0; i--) {
+        if (list.slice(0, i).some((b) => boardOfBackup(b) === boardOfBackup(list[i]))) {
+            return list.filter((_, k) => k !== i);
+        }
+    }
+    return null;
+}
+
 export function keepBackup(file, lines, storage = globalThis.localStorage) {
-    const list = [{ file, date: new Date().toISOString(), lines }, ...keptBackups(storage)].slice(0, MAX_KEPT_BACKUPS);
-    try {
-        storage?.setItem(BACKUPS_KEY, JSON.stringify(list));
-    } catch {
-        // stockage plein ou indisponible : le fichier téléchargé reste la sauvegarde
+    let list = [{ file, date: new Date().toISOString(), lines }, ...keptBackups(storage)];
+    while (list && list.length > MAX_KEPT_BACKUPS) {
+        const fewer = withoutOldest(list);
+        if (!fewer) {
+            break;
+        }
+        list = fewer;
+    }
+    while (list) {
+        try {
+            storage?.setItem(BACKUPS_KEY, JSON.stringify(list));
+            return;
+        } catch {
+            // stockage plein : sans la plus ancienne en trop ; sinon la liste d'avant reste, et le fichier téléchargé est
+            // la sauvegarde
+            list = withoutOldest(list);
+        }
     }
 }
 
