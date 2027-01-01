@@ -500,7 +500,14 @@ const listeCalculee = (p) =>
         40000,
     );
 
-const debutDe = (cle) => new RegExp(fr[cle].message.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+// début d'une phrase du logiciel (paragraphe : 0, 1…), telle qu'elle s'affiche dans une question
+const debutDe = (cle, paragraphe = 0) =>
+    new RegExp(
+        fr[cle].message
+            .split("\n\n")
+            [paragraphe].slice(0, 40)
+            .replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    );
 const QUESTION_MOTEURS = debutDe("tfRiskyConfirm");
 const QUESTION_DEBUG = debutDe("tfRiskyTouchesDebug");
 
@@ -654,6 +661,24 @@ const SCENARIOS = {
             defauts: gardees.length === 1 ? [] : [`un seul changement attendu : ${gardees.join(" ; ")}`],
             attendues: [" | set blackbox_sample_rate = 1/2"],
             sansQuestion: /ATTENTION|WARNING/,
+        };
+    },
+    // essai sur une vraie carte du 01/01/2027 : accéléromètre étalonné après la récolte ; l'envoi garde cet étalonnage
+    etalonnee: async (p) => {
+        await taper(p, ["set min_check = 1077", "save"]);
+        await revenir(p);
+        return {
+            attendues: [" | set min_check = 1077", " | set acc_calibration = 10,20,30,1"],
+            question: debutDe("tfOfflineBoardMeasured", 1),
+            sansQuestion: debutDe("tfOfflineBoardChanged", 1),
+            avantEnvoi: async (p) => {
+                await cliReel(p, ["set acc_calibration = 10,20,30,1", "save"]);
+                await attendre(3000);
+                await debrancher(p);
+                await brancher(p, "reelle");
+                await fenetres(p, false, []);
+                return [];
+            },
         };
     },
     moteurs: async (p) => {
