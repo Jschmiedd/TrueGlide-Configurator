@@ -103,6 +103,8 @@ import {
     removeBoard,
 } from "@/js/trueglide/offline/store.js";
 import { pendingCount } from "@/js/trueglide/offline/nombre.js";
+import { dayStamp } from "@/js/trueglide/horodatage.js";
+import DeviceHandler from "@/js/device_handler";
 import { boardChanged } from "@/js/trueglide/offline/harvest_state.js";
 import { offlineState as state } from "@/js/trueglide/offline/harvest_state.js";
 import { boardIdentity, sameBoard } from "@/js/trueglide/offline/identity.js";
@@ -423,8 +425,15 @@ async function proposeRestore(sendResult, backup) {
     } else {
         state.sent = msg("tfOfflineRestoreImpossible", [r.reply, backup.file]);
     }
+    if (!r.ok && ["refus", "save", "nonRelue"].includes(r.reason)) {
+        state.sent += connectHint();
+    }
     state.version++;
 }
+
+// TrueGlide (01/01/2027) : « Connexion automatique » éteinte : la carte qui redémarre ne revient pas toute seule
+const REBOOTS = new Set(["redemarrage", "refus", "escDesaccord", "save", "saveIncertain"]);
+const connectHint = () => (DeviceHandler.devicePicker.autoConnect ? "" : ` ${msg("tfOfflineClickConnect")}`);
 
 // résultat de l'envoi (ou de son refus) dans la boîte
 function showResult(r) {
@@ -433,7 +442,9 @@ function showResult(r) {
     if (r.ok) {
         state.sent = `${msg("tfOfflineSent", [r.count])} ${verificationMessage(r, r.file, msg)}`;
         if (r.kept) {
-            state.sent += ` ${msg(r.lost ? "tfOfflineSendKeptLost" : "tfOfflineSendKept", [r.kept, r.file])}`;
+            // relecture pas encore faite : rien n'est « pas confirmé », les changements l'attendent
+            const waiting = r.pending && !r.verified ? "tfOfflineSendKeptPending" : "tfOfflineSendKept";
+            state.sent += ` ${msg(r.lost ? "tfOfflineSendKeptLost" : waiting, [r.kept, r.file])}`;
         }
         if (r.toFix?.length) {
             state.sent += ` ${msg("tfToFixAfterSend", [r.toFix.join("\n")])}`;
@@ -481,6 +492,9 @@ function showResult(r) {
     } else {
         state.sent = `${msg("tfOfflineSendFailed")} ${r.reply ?? r.reason}`;
     }
+    if (!r.ok && REBOOTS.has(r.reason)) {
+        state.sent += connectHint();
+    }
     // TrueGlide (contre-audit de b6528127, D9) : carte hors ligne pas mise à jour dans ce navigateur
     if (r.storageError) {
         state.sentOk = false;
@@ -509,7 +523,7 @@ function download() {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(b, null, 1)], { type: "application/json" }));
     const name = (b.carte?.drone || b.carte?.nom || "carte").replace(/[^A-Za-z0-9_-]+/g, "_");
-    a.download = `${name}_${(b.date || "").slice(0, 10)}.trueglide-carte.json`;
+    a.download = `${name}_${b.date ? dayStamp(b.date) : ""}.trueglide-carte.json`;
     a.click();
     URL.revokeObjectURL(a.href);
 }

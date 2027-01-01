@@ -110,6 +110,7 @@ export function sentResult(count, saved, file) {
         verified: saved.verified,
         lost: saved.lost,
         pending: saved.pending,
+        otherBoard: saved.otherBoard,
         checked: saved.checked,
         mismatches: saved.mismatches,
         unchecked: saved.unchecked,

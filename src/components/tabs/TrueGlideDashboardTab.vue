@@ -186,6 +186,7 @@ import {
     rememberConnectedBoard,
     requestFirmwareUpdate,
 } from "@/js/trueglide/firmware_source";
+import { timeStamp } from "@/js/trueglide/horodatage.js";
 import { useNavigationStore } from "@/stores/navigation";
 
 const fcStore = useFlightControllerStore();
@@ -355,8 +356,7 @@ async function backup() {
     backupMessage.value = "";
     try {
         const lines = await readDumpAll();
-        const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-        const name = `trueglide_${fcStore.config?.boardName || "carte"}_${stamp}.txt`;
+        const name = `trueglide_${fcStore.config?.boardName || "carte"}_${timeStamp().slice(0, 16)}.txt`;
         const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/plain" }));
         const a = document.createElement("a");
         a.href = url;

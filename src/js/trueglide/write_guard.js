@@ -8,6 +8,7 @@
 //  - après « save » : attente de la reconnexion, puis nouveau « diff all » ; une configuration perdue (coupure
 //    pendant l'enregistrement, carte revenue aux réglages d'usine) est signalée avec le fichier de sauvegarde.
 
+import { timeStamp } from "./horodatage.js";
 import {
     send,
     saveAndReconnect,
@@ -100,8 +101,7 @@ export function looksLost(backup, after, commands = [], touched = []) {
 }
 
 export function backupFileName(label, date = new Date()) {
-    const d = date.toISOString().replace(/[:T]/g, "-").slice(0, 19);
-    return `${String(label || "carte").replace(/[^A-Za-z0-9_-]+/g, "_")}_sauvegarde_avant_envoi_${d}.txt`;
+    return `${String(label || "carte").replace(/[^A-Za-z0-9_-]+/g, "_")}_sauvegarde_avant_envoi_${timeStamp(date)}.txt`;
 }
 
 function download(name, lines) {
@@ -622,6 +622,14 @@ export async function saveAndVerify(
         }
         return { ok: true, verified: false, lost: false, pending: pending && Boolean(uid) };
     }
+    // TrueGlide (01/01/2027) : une AUTRE carte branchée à la place pendant l'attente : elle n'est ni relue ni comparée.
+    // La relecture attend la carte de cet envoi
+    if (uid && boardIdentity(useFlightControllerStore().config ?? {}).uid !== uid) {
+        if (pending) {
+            savePendingVerification({ uid, commands, backupLines, file, tabExpected, touched });
+        }
+        return { ok: true, verified: false, lost: false, pending, otherBoard: true };
+    }
     // la connexion vient de se faire : laisser le logiciel finir ses lectures avant d'ouvrir le CLI
     await new Promise((r) => setTimeout(r, 2000));
     // TrueGlide (contre-audit de 4ba9f86f, G8) : la carte a-t-elle vraiment redémarré ? L'état du logiciel ne le prouve pas
@@ -757,6 +765,9 @@ export function verificationMessage(saved, file, msg) {
         return msg("tfOfflineSentLost", [file]);
     }
     if (!saved.verified) {
+        if (saved.pending && saved.otherBoard) {
+            return msg("tfVerifyPendingOther", [file]);
+        }
         return msg(saved.pending ? "tfVerifyPending" : "tfOfflineSentNotVerified", [file]);
     }
     if (saved.mismatches?.length) {

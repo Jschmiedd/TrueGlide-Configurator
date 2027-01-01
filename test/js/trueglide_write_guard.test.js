@@ -39,7 +39,7 @@ describe("write_guard", () => {
         expect(looksLost(diff(), ["###ERROR"])).toBe(true);
     });
     it("nomme le fichier de sauvegarde", () => {
-        expect(backupFileName("Drone B", new Date("2026-11-06T18:30:05Z"))).toBe(
+        expect(backupFileName("Drone B", new Date(2026, 10, 6, 18, 30, 5))).toBe(
             "Drone_B_sauvegarde_avant_envoi_2026-11-06-18-30-05.txt",
         );
     });

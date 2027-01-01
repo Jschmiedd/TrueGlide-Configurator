@@ -4,6 +4,8 @@
 // navigateur comme « vraie carte » : connexion, récolte, chaque onglet ouvert, modifié et enregistré, CLI, preset,
 // onglets TrueGlide, puis envoi et relecture. Sur la carte récoltée et sur la carte simulée.
 // Usage : node test/parcours/hors_ligne.cjs [dossier du logiciel] [--api 1.48.0 | 1.47.0 | 1.49.0 (récolte fabriquée, sans envoi)] [--carte recoltee|simulee] [--onglets a,b]
+//   [--auto non] (« Connexion automatique » éteinte : le pilote reconnecte à la main, scénarios de reconnexion en plus)
+//   [--expert oui] [--cartes fichier.json] (autre liste de vraies cartes, jamais montrée au logiciel : permet l'envoi en 1.49)
 //   [--scenarios a,b] (« aucun » : pas de scénario) [--nom NOM] (nom du drone donné à la vraie carte avant la récolte)
 // Playwright n'est pas une dépendance du projet : NODE_PATH doit le contenir.
 const path = require("node:path");
@@ -20,7 +22,10 @@ const PORT = Number(option("--port", 5210));
 const RAPPORT = option("--rapport", null);
 // aucun firmware simulé n'a l'API 1.49 : la récolte d'une carte 1.48 est annoncée comme 1.49. Moins fidèle : seulement la
 // carte récoltée, et rien n'est envoyé (la vraie carte n'est plus la même)
-const FABRIQUEE = API === "1.49.0";
+const LISTE = option("--cartes", null);
+const FABRIQUEE = API === "1.49.0" && !LISTE;
+const AUTO = option("--auto", "oui") !== "non";
+const EXPERT = option("--expert", "non") === "oui";
 const API_FIRMWARE = FABRIQUEE ? "1.48.0" : API;
 const ENVOI = !args.includes("--sans-envoi") && !FABRIQUEE;
 const TOUS =
@@ -95,14 +100,17 @@ async function brancher(p, appareil) {
 }
 
 async function essayerBrancher(p, appareil) {
-    await p.evaluate(async (appareil) => {
-        const d = await import("/js/device_handler.ts");
-        const H = d.default ?? d.DeviceHandler;
-        H.devicePicker.selectedDevice = appareil === "offline" ? "offline" : "manual";
-        H.devicePicker.portOverride = "ws://carte-reelle/";
-        H.devicePicker.autoConnect = true;
-        (await import("/js/serial_backend.ts")).connectDisconnect();
-    }, appareil);
+    await p.evaluate(
+        async ({ appareil, auto }) => {
+            const d = await import("/js/device_handler.ts");
+            const H = d.default ?? d.DeviceHandler;
+            H.devicePicker.selectedDevice = appareil === "offline" ? "offline" : "manual";
+            H.devicePicker.portOverride = "ws://carte-reelle/";
+            H.devicePicker.autoConnect = auto;
+            (await import("/js/serial_backend.ts")).connectDisconnect();
+        },
+        { appareil, auto: AUTO },
+    );
     return jusqua(async () => (await etat(p)).valide);
 }
 
@@ -292,6 +300,15 @@ function parProfil(lignes) {
     });
 }
 
+// connexion automatique éteinte : la relecture se fait à l'ouverture du Tableau de bord
+async function relire(p, attendues = 0) {
+    await onglet(p, "dashboard");
+    await jusqua(async () => (await etat(p)).attente.length === attendues, 30000);
+    await attendre(1500);
+}
+const messageEnvoi = (p) =>
+    p.evaluate(async () => (await import("/js/trueglide/offline/harvest_state.js")).offlineState.sent);
+
 // la vraie carte est branchée et l'envoi est fait par le bouton du Tableau de bord ; toutes les questions acceptées
 async function envoyer(p, origine, nom, champ, avantEnvoi = null) {
     const r = { questions: [] };
@@ -336,7 +353,7 @@ async function envoyer(p, origine, nom, champ, avantEnvoi = null) {
             async () => (await import("/js/trueglide/offline/harvest_state.js")).offlineState.sent,
         );
         // 1er essai : la carte redémarre d'abord sans rien enregistrer, le pilote renvoie après la reconnexion
-        if (r.resultat !== fr.tfOfflineSendRebootFirst.message) {
+        if (!r.resultat.startsWith(fr.tfOfflineSendRebootFirst.message)) {
             break;
         }
         await attendre(2500);
@@ -350,6 +367,9 @@ async function envoyer(p, origine, nom, champ, avantEnvoi = null) {
     if (!(await etat(p)).valide) {
         await debrancher(p);
         await brancher(p, "reelle");
+    }
+    if (!AUTO) {
+        await relire(p);
     }
     await fenetres(p, false, []);
     const apres = parProfil(await dumpReel(p));
@@ -531,6 +551,118 @@ const SCENARIOS = {
         };
     },
 };
+
+// Connexion automatique éteinte : un réglage envoyé, puis ce que le pilote rebranche. « reste » : changements encore
+// préparés ; « dit » : ce que l'écran doit montrer
+const RECONNEXIONS = {
+    "reconnexion relue": async (p) => {
+        await brancher(p, "reelle");
+        await relire(p);
+        return { reste: 0, dit: /1 réglage\(s\) contrôlé\(s\) un par un, tous en place/ };
+    },
+    "reconnexion pas prise": async (p, avant) => {
+        // la carte revient avec sa mémoire d'avant l'envoi
+        await p.evaluate((e) => {
+            window.__carteReelle.debrancher();
+            window.__carteReelle.eeprom = Uint8Array.from(e);
+        }, avant);
+        await brancher(p, "reelle");
+        await relire(p);
+        return { reste: 1, dit: /min_check/ };
+    },
+    "reconnexion autre carte": async (p, avant) => {
+        const gardee = await p.evaluate((e) => {
+            const c = window.__carteReelle;
+            c.debrancher();
+            const garde = { eeprom: [...c.eeprom], uid: c.uid };
+            Object.assign(c, { eeprom: Uint8Array.from(e), uid: [7, 8, 9] });
+            return garde;
+        }, avant);
+        await brancher(p, "reelle");
+        await relire(p, 1);
+        const e = await etat(p);
+        const defauts = [];
+        if (e.attente.length !== 1) {
+            defauts.push("autre carte : la relecture de la première n'est plus attendue");
+        }
+        if (e.gardes.length + (e.commandes?.length ?? 0) !== 1) {
+            defauts.push("autre carte : changements de la première effacés");
+        }
+        if (/tous en place/.test(await messageEnvoi(p))) {
+            defauts.push("autre carte : l'envoi est dit confirmé");
+        }
+        await debrancher(p);
+        await p.evaluate((g) => {
+            window.__carteReelle.debrancher();
+            Object.assign(window.__carteReelle, { eeprom: Uint8Array.from(g.eeprom), uid: g.uid });
+        }, gardee);
+        await brancher(p, "reelle");
+        await relire(p);
+        return { reste: 0, dit: /tous en place/, defauts };
+    },
+};
+
+async function reconnexion(p, nom, origine, reelle) {
+    await debrancher(p);
+    await p.evaluate((o) => localStorage.setItem("trueglide-cartes-hors-ligne", o), origine);
+    await brancher(p, "offline");
+    await fenetres(p, false, []);
+    await taper(p, ["set min_check = 1077", "save"]);
+    await revenir(p);
+    await listeCalculee(p);
+    await debrancher(p);
+    await p.evaluate((e) => {
+        window.__carteReelle.debrancher();
+        window.__carteReelle.eeprom = e ? Uint8Array.from(e) : null;
+    }, reelle);
+    const defauts = [];
+    const clic = async () => {
+        await brancher(p, "reelle");
+        await fenetres(p, false, []);
+        await onglet(p, "dashboard");
+        await p.getByRole("button", { name: fr.tfOfflineSend.message, exact: true }).first().click({ timeout: 15000 });
+        await attendre(500);
+        await jusqua(async () => {
+            await fenetres(p, true, []);
+            return p.evaluate(async () => {
+                const { offlineState: s } = await import("/js/trueglide/offline/harvest_state.js");
+                return !s.sending && Boolean(s.sent);
+            });
+        }, 120000);
+        return messageEnvoi(p);
+    };
+    const premier = await clic();
+    if (!premier.includes(fr.tfOfflineClickConnect?.message ?? "« Connecter »")) {
+        defauts.push(`1er clic : « Connecter » n'est pas dit : ${premier}`);
+    }
+    await jusqua(async () => !(await etat(p)).port, 10000);
+    const avant = await p.evaluate(() => [...window.__carteReelle.eeprom]);
+    const second = await clic();
+    if (!/« Connecter »/.test(second)) {
+        defauts.push(`après l'envoi : « Connecter » n'est pas dit : ${second}`);
+    }
+    if (/ne les a pas confirmés/.test(second)) {
+        defauts.push("après l'envoi : dit « pas confirmés » avant toute relecture");
+    }
+    const fin = await RECONNEXIONS[nom](p, avant);
+    const message = await messageEnvoi(p);
+    const questions = [];
+    await fenetres(p, false, questions);
+    const e = await etat(p);
+    defauts.push(...(fin.defauts ?? []));
+    if (e.attente.length) {
+        defauts.push("la relecture est encore attendue");
+    }
+    const reste = e.gardes.length + (e.commandes?.length ?? 0);
+    if (reste !== fin.reste) {
+        defauts.push(`${reste} changement(s) encore préparé(s), attendu ${fin.reste}`);
+    }
+    if (!fin.dit.test(`${message} ${questions.join(" ")}`)) {
+        defauts.push(`pas dit à l'écran (${fin.dit}) : ${message}`);
+    }
+    dire(`${defauts.length ? "DÉFAUT" : "ok"} ${nom} :`, defauts, { premier, second, message, questions });
+    return { nom, ouvert: true, defauts };
+}
 const CHOISIS = option("--scenarios", Object.keys(SCENARIOS).join(","))
     .split(",")
     .filter((x) => x !== "aucun");
@@ -637,9 +769,16 @@ function juger(o) {
 
 async function parcours(p, carte, dossier) {
     const r = (rapport.cartes[carte] = { onglets: {} });
-    dire(`\n==== carte ${carte}, API ${API}`);
+    dire(`\n==== carte ${carte}, API ${API}, connexion automatique ${AUTO}, mode expert ${EXPERT}`);
     await p.goto(`http://localhost:${PORT}/`, { waitUntil: "load" });
-    await p.evaluate(() => localStorage.clear());
+    await p.evaluate(
+        async ({ expert, auto }) => {
+            localStorage.clear();
+            const { set } = await import("/js/ConfigStorage.ts");
+            set({ expertMode: expert, autoConnect: auto });
+        },
+        { expert: EXPERT, auto: AUTO },
+    );
     await p.reload({ waitUntil: "load" });
     await attendre(2500);
     await p.evaluate(async (dossier) => {
@@ -743,7 +882,10 @@ async function parcours(p, carte, dossier) {
         }
         const e = await etat(p);
         Object.assign(o, { apres: e, notes, journal: await journal(p) });
-        if (!e.valide) {
+        if (!e.valide && !AUTO) {
+            await debrancher(p);
+            o.revenue = await brancher(p, "offline");
+        } else if (!e.valide) {
             o.revenue = Boolean(await jusqua(async () => (await etat(p)).valide, 15000));
         }
         if (!o.champ || !o.bouton) {
@@ -777,6 +919,9 @@ async function parcours(p, carte, dossier) {
     }
     for (const nom of CHOISIS) {
         r.onglets[`scénario ${nom}`] = await scenario(p, nom, origine, reelle);
+    }
+    for (const nom of AUTO || !ENVOI ? [] : Object.keys(RECONNEXIONS)) {
+        r.onglets[nom] = await reconnexion(p, nom, origine, reelle);
     }
 }
 
@@ -816,7 +961,7 @@ async function parcours(p, carte, dossier) {
             await route.fulfill({ response: reponse, body: long });
         });
         await ctx.addInitScript({ path: path.join(__dirname, "carte_reelle.js") });
-        const cartes = JSON.parse(fs.readFileSync(path.join(RACINE, "simulee/cartes.json"), "utf8"));
+        const cartes = JSON.parse(fs.readFileSync(path.join(RACINE, LISTE ?? "simulee/cartes.json"), "utf8"));
         const s = Object.values(cartes).find((x) => x.api === API_FIRMWARE);
         for (const carte of CARTES) {
             const p = await ctx.newPage();

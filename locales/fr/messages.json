@@ -10079,6 +10079,15 @@
     "tfOfflineBackupFailed": {
         "message": "Envoi arrêté avant toute écriture : la sauvegarde de la carte (diff all) n'a pas pu être lue ($1)."
     },
+    "tfVerifyPendingOther": {
+        "message": "La carte branchée maintenant n'est pas celle de cet envoi : elle n'a pas été relue. Branchez la carte de cet envoi, cliquez sur « Connecter », puis ouvrez le Tableau de bord : elle y sera relue réglage par réglage. Sauvegarde : $1."
+    },
+    "tfOfflineSendKeptPending": {
+        "message": "$1 changement(s) restent préparés en attendant cette relecture : ils partiront de la liste si tout est en place. N'envoyez pas de nouveau avant."
+    },
+    "tfOfflineClickConnect": {
+        "message": "« Connexion Automatique » est éteinte : quand la carte a redémarré, cliquez sur « Connecter »."
+    },
     "tfOfflineSendKept": {
         "message": "$1 changement(s) restent préparés : la relecture ne les a pas confirmés. Vérifier la carte avant un nouvel envoi."
     },
@@ -10332,7 +10341,7 @@
         "message": "réglage d'onglet : comparer avec la sauvegarde"
     },
     "tfVerifyPending": {
-        "message": "Cliquez sur « Connexion » : elle sera relue réglage par réglage à la connexion (Tableau de bord). Sauvegarde : $1."
+        "message": "Cliquez sur « Connecter », puis ouvrez le Tableau de bord : la carte y sera relue réglage par réglage. Sauvegarde : $1."
     },
     "tfVerifyNotRead": {
         "message": "La carte n'a pas pu être relue réglage par réglage ($1 réglage(s) non relu(s)) : vérifiez avec diff all. Sauvegarde : $2."

@@ -903,6 +903,7 @@ import WikiButton from "../elements/WikiButton.vue";
 import MagSphereView from "../dialogs/mag-calibration/MagSphereView.vue";
 import MagCalOffsetEditor from "../dialogs/mag-calibration/MagCalOffsetEditor.vue";
 import LiveSensorPanel from "./sensors/LiveSensorPanel.vue";
+import { dayStamp } from "@/js/trueglide/horodatage.js";
 import { registerTabSave } from "@/js/unsaved_changes";
 import { tabSwitchCleanup } from "@/js/tab_adapters";
 
@@ -1952,7 +1953,7 @@ function exportFullCalModel() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `characterization_model_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `characterization_model_${dayStamp()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
