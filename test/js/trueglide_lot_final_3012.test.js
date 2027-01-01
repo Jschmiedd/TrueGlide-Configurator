@@ -246,6 +246,7 @@ describe("P1 : carte simulée, CLI tapé dans son onglet", () => {
             demarrer: vi.fn(async () => {}),
             lireMemoire: vi.fn(async () => new Uint8Array([9, 9, 9])),
         };
+        p.ecritureFinie = async () => true;
         p.memoireEnregistree = vi.fn(async (eeprom) => {
             const rec = loadBoard();
             rec.simulee.eeprom = btoa(String.fromCharCode(...eeprom));

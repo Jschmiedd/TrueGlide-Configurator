@@ -143,12 +143,24 @@ async function fenetres(p, oui, notes) {
         if (!(await w.isVisible().catch(() => false))) {
             return;
         }
-        notes.push((await w.innerText()).replace(/\s+/g, " ").trim().slice(0, 400));
+        // une fenêtre qui se ferme toute seule (redémarrage) peut disparaître avant d'être lue
+        const lu = await w.innerText({ timeout: 2000 }).catch(() => null);
+        if (lu === null) {
+            continue;
+        }
+        notes.push(lu.replace(/\s+/g, " ").trim().slice(0, 400));
         const boutons = w.getByRole("button");
         const n = await boutons.count();
         const textes = [];
         for (let k = 0; k < n; k++) {
-            textes.push((await boutons.nth(k).innerText()).trim());
+            textes.push(
+                (
+                    await boutons
+                        .nth(k)
+                        .innerText({ timeout: 2000 })
+                        .catch(() => "")
+                ).trim(),
+            );
         }
         const non = /annuler|^non|^no$|cancel|fermer|close|revenir|go back/i;
         // la sauvegarde n'est pas remise : c'est l'envoi qu'on juge
@@ -445,9 +457,12 @@ async function changerChamp(p, nom) {
     await onglet(p, nom);
     await attendre(1800);
     await fenetres(p, false, []);
-    const g = await modifierEtEnregistrer(p, nom, []);
+    const notes = [];
+    const g = await modifierEtEnregistrer(p, nom, notes);
     await attendre(4500);
+    const e = await etat(p);
     await revenir(p);
+    dire(`  ${nom} :`, { ...g, notes, gardes: e.gardes, commandes: e.commandes }, await journal(p));
     return g.champ;
 }
 

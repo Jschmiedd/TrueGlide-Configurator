@@ -221,6 +221,7 @@ describe("D11 : carte simulée", () => {
         port.connectionId = "offline";
         port.carte = { lireMemoire: vi.fn(async () => new Uint8Array([1, 2])), arreter: vi.fn() };
         port.memoireEnregistree = vi.fn(async () => {});
+        port.ecritureFinie = async () => true;
         port.enregistrementSansRedemarrage();
         await port.disconnect();
         expect(port.carte).toBeNull();

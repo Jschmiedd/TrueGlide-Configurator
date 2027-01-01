@@ -1,10 +1,11 @@
 // TrueGlide Configurator - Copyright (C) 2026 TalkTrueFPV. Derived from Betaflight App.
 // Free software under the GPL-3.0 license, WITHOUT ANY WARRANTY; see the LICENSE file.
 // TrueGlide : essai du 01/01/2027 sur une vraie carte, « Connexion automatique » éteinte. Chaque test échoue sur acd7c3c1.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import { createPinia, setActivePinia } from "pinia";
 import MSPCodes from "../../src/js/msp/MSPCodes";
+import { encodeResponse } from "../../src/js/trueglide/offline/frames.js";
 import { useFlightControllerStore } from "../../src/stores/fc";
 
 vi.setConfig({ testTimeout: 30000 });
@@ -234,5 +235,52 @@ describe("relecture faite plus tard", () => {
         const send = await import("../../src/js/trueglide/offline/send.js");
         expect(send.settlePendingSendDetails(UID, r).settled).toBe(true);
         expect(store.loadBoard()).toMatchObject({ writes: [], enAttenteRelecture: false, reference: base });
+    });
+});
+
+// parcours du 01/01/2027 sur un ordinateur très chargé : la mémoire lue une seconde après « Enregistrer » est l'ancienne
+describe("carte simulée lente à enregistrer", () => {
+    const ouvrir = async () => {
+        const { default: Port } = await import("../../src/js/protocols/OfflineBoardSerial.js");
+        const p = new Port();
+        const carte = { texte: "", memoire: "ancienne", envoyer: vi.fn(), lireMemoire: async () => carte.memoire };
+        Object.assign(p, { carte, memoireEnregistree: vi.fn(async () => {}) });
+        return { p, carte };
+    };
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it("bouton d'un onglet : lue après la réponse de la carte, même 4 s plus tard", async () => {
+        const { p, carte } = await ouvrir();
+        p.enregistrementSansRedemarrage();
+        await vi.advanceTimersByTimeAsync(4000);
+        expect(p.memoireEnregistree).not.toHaveBeenCalled();
+        carte.memoire = "nouvelle";
+        p.noterReponses(encodeResponse(1, MSPCodes.MSP_EEPROM_WRITE, new Uint8Array(0)));
+        await vi.advanceTimersByTimeAsync(200);
+        expect(p.memoireEnregistree.mock.calls.map((c) => c[0])).toEqual(["nouvelle"]);
+    });
+
+    it("« save noreboot » tapé au CLI : lue après l'invite de la carte", async () => {
+        const { p, carte } = await ouvrir();
+        p.cliBrut = true;
+        p.enregistrementSansRedemarrage();
+        carte.texte = "save noreboot\r\n";
+        await vi.advanceTimersByTimeAsync(4000);
+        expect(p.memoireEnregistree).not.toHaveBeenCalled();
+        carte.texte += "Saving\r\n# ";
+        await vi.advanceTimersByTimeAsync(200);
+        expect(p.memoireEnregistree).toHaveBeenCalledTimes(1);
+    });
+
+    it("aucune réponse : l'ancienne mémoire n'est jamais gardée comme nouvelle ; le suivant compte normalement", async () => {
+        const { p } = await ouvrir();
+        p.enregistrementSansRedemarrage();
+        await vi.advanceTimersByTimeAsync(15000);
+        expect(p.memoireEnregistree).not.toHaveBeenCalled();
+        p.enregistrementSansRedemarrage();
+        p.noterReponses(encodeResponse(1, MSPCodes.MSP_EEPROM_WRITE, new Uint8Array(0)));
+        await vi.advanceTimersByTimeAsync(1200);
+        expect(p.memoireEnregistree).toHaveBeenCalledTimes(1);
     });
 });

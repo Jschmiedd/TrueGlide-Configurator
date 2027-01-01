@@ -230,7 +230,7 @@ class OfflineBoardSerial extends EventTarget {
             }
             this.bytesReceived += e.detail.byteLength;
             this.lectures.received(e.detail);
-            this.noterReponsesCli(e.detail);
+            this.noterReponses(e.detail);
             this.dispatchEvent(new CustomEvent("receive", { detail: e.detail }));
         });
         this.carte.addEventListener("redemarrage", (e) => this.redemarrage(e.detail, simulation, uid));
@@ -269,7 +269,14 @@ class OfflineBoardSerial extends EventTarget {
         this.noterEnregistrement();
         clearTimeout(this.relectureEnAttente?.timer);
         const carte = this.carte;
+        const ecrite = this.ecritureFinie(carte);
         const lire = async () => {
+            // TrueGlide (01/01/2027) : ordinateur très chargé : le firmware simulé peut mettre plus d'une seconde. Sa mémoire
+            // lue avant serait l'ancienne. Sans réponse : rien n'est gardé, l'envoi s'arrête et le dit (noterEnregistrement)
+            if (!(await ecrite)) {
+                console.warn(`${this.logHead} enregistrement sans réponse de la carte simulée`);
+                return;
+            }
             if (this.relectureEnAttente !== lire) {
                 return;
             }
@@ -281,6 +288,32 @@ class OfflineBoardSerial extends EventTarget {
         };
         this.relectureEnAttente = lire;
         lire.timer = setTimeout(lire, 1000);
+    }
+
+    // vrai quand la carte simulée a répondu à cet enregistrement (MSP_EEPROM_WRITE, ou invite du CLI après « save
+    // noreboot ») : sa mémoire est alors écrite ; faux sans réponse en 10 s
+    ecritureFinie(carte) {
+        const depuis = carte.texte?.length ?? 0;
+        const brut = this.cliBrut;
+        const demande = brut ? 0 : ++this.ecrituresDemandees;
+        const faite = () =>
+            brut
+                ? /save\s+noreboot[\s\S]*\n# /i.test((carte.texte ?? "").slice(depuis))
+                : this.ecrituresFaites >= demande;
+        const debut = Date.now();
+        return new Promise((resolve) => {
+            const voir = () => {
+                const finie = faite();
+                if (finie || Date.now() - debut > 10000) {
+                    // réponse perdue : ne compte pas contre l'enregistrement suivant
+                    this.ecrituresFaites = Math.max(this.ecrituresFaites, demande);
+                    resolve(finie);
+                } else {
+                    setTimeout(voir, 50);
+                }
+            };
+            voir();
+        });
     }
 
     // La mémoire de la carte simulée n'est lue qu'un peu après l'enregistrement : une page fermée entre les deux perdrait
@@ -363,8 +396,14 @@ class OfflineBoardSerial extends EventTarget {
     }
 
     // Réponses du firmware aux commandes d'un onglet ou d'un preset : un réglage refusé ira dans « À corriger »
-    noterReponsesCli(octets) {
-        for (const m of this.cliReponses.feed(octets).filter((x) => x.type === "cli")) {
+    noterReponses(octets) {
+        for (const m of this.cliReponses.feed(octets)) {
+            if (m.type !== "cli") {
+                if (m.code === MSPCodes.MSP_EEPROM_WRITE) {
+                    this.ecrituresFaites++;
+                }
+                continue;
+            }
             const { commande, profils } = this.cliDemandees.shift() ?? {};
             const erreur = m.lines.find((l) => /###ERROR|Invalid/i.test(l));
             if (!commande || !isSettingCommand(commande)) {
@@ -505,6 +544,8 @@ class OfflineBoardSerial extends EventTarget {
     }
 
     viderEntree() {
+        this.ecrituresDemandees = 0;
+        this.ecrituresFaites = 0;
         this.nonEnregistres = 0;
         this.enRelance = null;
         this.muette = false;
