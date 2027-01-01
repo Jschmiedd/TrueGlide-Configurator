@@ -362,11 +362,12 @@ async function sendSteps() {
     let r = await sendPrepared(options);
     // la vraie carte a changé depuis la récolte (ou depuis le dernier envoi) : le pilote décide
     if (!r.ok && (r.reason === "changee" || r.reason === "inconnue")) {
+        const aussi = r.mesurees && !r.mesures ? [msg("tfOfflineBoardMeasuredToo", [r.mesurees])] : [];
         const question =
             r.reason === "changee"
                 ? msg(r.mesures ? "tfOfflineBoardMeasured" : "tfOfflineBoardChanged", [
                       r.count,
-                      r.lignes.join("\n"),
+                      [...r.lignes, ...aussi].join("\n"),
                       r.file,
                   ])
                 : msg("tfOfflineBoardUnknown", [r.file]);

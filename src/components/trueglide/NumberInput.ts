@@ -11,7 +11,7 @@ import InputNumber from "@nuxt/ui/components/InputNumber.vue";
 import { useLocale } from "@nuxt/ui/composables/useLocale";
 import { useToast } from "@nuxt/ui/composables/useToast";
 import { i18n } from "@/js/localization";
-import { autresChiffres, lireNombre } from "./nombreTape";
+import { autresChiffres, jugerNombre } from "./nombreTape";
 
 const PAS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown"]);
 
@@ -44,6 +44,8 @@ const NumberInput = defineComponent({
             new Intl.NumberFormat(code.value, { useGrouping: false, maximumFractionDigits: 20 }).format(n);
         const dire = (cle: string, args: string[]) =>
             toast.add({ title: i18n.getMessage(cle, args), color: "warning", icon: "i-lucide-triangle-alert" });
+        // pas et affichage sans décimale
+        const entier = () => Number(attrs.step ?? 1) % 1 === 0 && !props.formatOptions?.minimumFractionDigits;
         function poser(el: HTMLInputElement, texte: string) {
             if (el.value !== texte) {
                 el.value = texte;
@@ -59,22 +61,18 @@ const NumberInput = defineComponent({
         // texte tapé contrôlé avant que la case d'origine le lise. Rend le nombre tapé, ou null : ancienne valeur remise
         function controler(el: HTMLInputElement): number | null {
             const texte = el.value.trim();
-            const n = lireNombre(texte);
-            const [min, max] = ["min", "max"].map((k) => el.getAttribute(`aria-value${k}`));
-            if (n !== null && (min === null || n >= Number(min)) && (max === null || n <= Number(max))) {
-                poser(el, ecrire(n));
-                return n;
+            const [min, max] = ["min", "max"].map((k) => {
+                const v = el.getAttribute(`aria-value${k}`);
+                return v === null ? null : Number(v);
+            });
+            const juge = jugerNombre(texte, { affiche, min, max, entier: entier(), ecrire });
+            if ("n" in juge) {
+                poser(el, ecrire(juge.n));
+                return juge.n;
             }
             poser(el, affiche);
-            if (n === null && texte) {
-                dire("tfNumberNotRead", [texte, affiche]);
-            } else if (n !== null) {
-                dire(min === null ? "tfNumberTooBig" : max === null ? "tfNumberTooSmall" : "tfNumberOutOfLimits", [
-                    texte,
-                    affiche,
-                    min === null ? "" : ecrire(Number(min)),
-                    max === null ? "" : ecrire(Number(max)),
-                ]);
+            if (texte) {
+                dire(juge.cle, juge.args);
             }
             return null;
         }

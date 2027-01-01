@@ -879,13 +879,25 @@ async function reconnexion(p, nom, origine, reelle) {
 // n'est enregistré. Long : demandé par --scenarios nombres (carte hors ligne) ou nombresbranchee (carte branchée)
 async function cases(p) {
     const defauts = [];
+    const parOnglet = {};
+    const sautees = [];
     let n = 0;
-    for (const nom of TOUS.split(",")) {
+    for (const nom of option("--cases", TOUS).split(",")) {
         await onglet(p, nom);
-        await attendre(1800);
+        await attendre(1500);
         await fenetres(p, false, []);
         const liste = p.locator("#content, main").first().getByRole("spinbutton");
-        const total = await liste.count();
+        // page qui se remplit encore (lectures de la carte) : le nombre de cases doit être stable
+        let total = -1;
+        for (let k = 0; k < 20; k++) {
+            const compte = await liste.count();
+            if (compte === total) {
+                break;
+            }
+            total = compte;
+            await attendre(700);
+        }
+        const debut = n;
         for (let i = 0; i < total; i++) {
             const c = liste.nth(i);
             if (!(await c.isVisible().catch(() => false)) || !(await c.isEnabled().catch(() => false))) {
@@ -920,6 +932,7 @@ async function cases(p) {
                 .map((x) => Number(((v ?? min) + x).toFixed(2)))
                 .find((x) => x >= min && x <= max && x % 1);
             if (v === null || but === undefined) {
+                sautees.push(`${nom} ${i} (${v === null ? "vide" : `${v}, ${min} à ${max}`})`);
                 continue;
             }
             n++;
@@ -962,8 +975,9 @@ async function cases(p) {
                 defauts.push(`${nom} ${i} : ${String(e).slice(0, 120)}`);
             }
         }
+        parOnglet[nom] = n - debut;
     }
-    dire(`cases de nombre essayées : ${n}`);
+    dire(`cases de nombre essayées : ${n}`, parOnglet, "sautées (vides, ou aucune décimale possible)", sautees);
     return { defauts: n ? defauts : ["aucune case essayée"] };
 }
 SCENARIOS.nombres = cases;

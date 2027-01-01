@@ -10073,6 +10073,9 @@
     "tfOfflineBoardMeasured": {
         "message": "La vraie carte a changé depuis la récolte ($1 ligne(s) du diff all différentes) :\n$2\n\nCe sont seulement des valeurs mesurées par la carte (étalonnage, statistiques de vol). L'envoi ne les remplace pas : la carte garde les siennes.\n\nSauvegarde de la carte enregistrée sur l'ordinateur : $3\n\nEnvoyer ?"
     },
+    "tfOfflineBoardMeasuredToo": {
+        "message": "Et $1 valeur(s) mesurée(s) par la carte (étalonnage, statistiques de vol) : l'envoi ne les remplace pas."
+    },
     "tfOfflineBoardUnknown": {
         "message": "Cette carte a été modifiée par un envoi précédent qui n'a pas pu être relu : impossible de savoir si elle a changé depuis. Conseil : Annuler, puis récolter la carte à nouveau.\n\nSauvegarde de la carte enregistrée sur l'ordinateur : $1\n\nEnvoyer quand même ?"
     },
@@ -10882,6 +10885,9 @@
     },
     "tfHlPair": {
         "message": "$1 $2"
+    },
+    "tfNumberAmbiguous": {
+        "message": "« $1 » peut se lire de deux façons : la valeur reste $2. Pour $3, écrire $3."
     },
     "tfNumberNotRead": {
         "message": "« $1 » n'est pas un nombre : la valeur reste $2."

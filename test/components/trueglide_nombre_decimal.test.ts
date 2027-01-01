@@ -16,7 +16,7 @@ vi.mock("@nuxt/ui/composables/useToast", async (original) => ({
     }),
 }));
 vi.mock("@/js/localization", () => ({
-    i18n: { getMessage: (k: string, a: string[]) => `${k}(${a.join("|")})` },
+    i18n: { getMessage: (k: string, a: string[]) => `${k}(${a.join("|")})`, getCurrentLocale: () => "fr" },
 }));
 
 type Options = { min?: number; max?: number; step?: number; format?: object };
@@ -214,5 +214,81 @@ describe("valeurs jamais changées en silence", () => {
         expect(valeur.value).toBe(3.8);
         expect(el.value).toBe("3.8");
         expect(recus).toEqual([]);
+    });
+});
+
+describe("case de nombres entiers, trois chiffres après un seul séparateur", () => {
+    it.each(["1,234", "1.234", "12,500"])(
+        "« %s » : deux lectures possibles, rien n'est changé, et c'est dit",
+        async (texte) => {
+            const { el, valeur } = await ouvrir("en", 900, { min: 0, max: 20000, step: 1 });
+            await taper(el, texte);
+            await sortir(el);
+            expect(valeur.value).toBe(900);
+            expect(el.value).toBe("900");
+            expect(recus).toEqual([]);
+            expect(messages).toHaveLength(1);
+            expect(messages[0]).toMatch(/^tfNumberAmbiguous\(.*\|900\|(1234|12500)\)$/);
+        },
+    );
+
+    it("« 1,234 » dans une case à décimales : 1,234", async () => {
+        const { el, valeur } = await ouvrir("en", 1, { min: 0, max: 5, step: 0.001 });
+        await taper(el, "1,234");
+        await sortir(el);
+        expect(valeur.value).toBe(1.234);
+    });
+});
+
+describe("case simple (PlainNumberInput : page Pré-vol, visualiseur)", () => {
+    async function simple(depart: number, props: object) {
+        const { default: Case } = await import("../../src/components/trueglide/PlainNumberInput.vue");
+        monte = mount(Case, {
+            attachTo: document.body,
+            props: {
+                modelValue: depart,
+                ...props,
+                "onUpdate:modelValue": (v: number) => {
+                    recus.push(v);
+                    monte?.setProps({ modelValue: v } as never);
+                },
+            } as never,
+        });
+        const el = monte.element as HTMLInputElement;
+        const ecrire = async (texte: string) => {
+            el.value = texte;
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+            await nextTick();
+        };
+        return { el, ecrire };
+    }
+
+    it.each(["7,5", "7.5"])("« %s » : 7,5, jamais 75", async (texte) => {
+        const { ecrire } = await simple(10, { min: 1, max: 500, step: 0.1 });
+        await ecrire(texte);
+        expect(recus).toEqual([7.5]);
+    });
+
+    it.each([
+        ["900", "tfNumberOutOfLimits"],
+        ["abc", "tfNumberNotRead"],
+    ])("« %s » : rien n'est changé, et c'est dit", async (texte, cle) => {
+        const { el, ecrire } = await simple(10, { min: 1, max: 500, step: 0.1 });
+        await ecrire(texte);
+        expect(recus).toEqual([]);
+        expect(el.value).toBe("10");
+        expect(messages[0]).toContain(cle);
+    });
+
+    it("nombres entiers : arrondi dit, flèches au pas et dans les limites", async () => {
+        const { el, ecrire } = await simple(9, { min: 6, max: 10, step: 1 });
+        await ecrire("7,4");
+        expect(recus).toEqual([7]);
+        expect(messages[0]).toContain("tfNumberRounded");
+        for (let i = 0; i < 5; i++) {
+            el.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+            await nextTick();
+        }
+        expect(recus.at(-1)).toBe(10);
     });
 });

@@ -201,6 +201,15 @@ describe("E7 et E8 : contrôles de l'envoi", () => {
     });
 
     // essai sur une vraie carte du 01/01/2027 : accéléromètre étalonné après la récolte
+    it("étalonnage et un réglage changés : seul le réglage est dans la liste remplacée, l'étalonnage est compté à part", async () => {
+        const board = recording({ writes: [{ cli: "set i_roll = 90" }] });
+        board.cli["diff all"] = ["set acc_calibration = 1,2,3,1", "set p_roll = 50"];
+        const { r } = await sendWith(board, ["set acc_calibration = 5,6,7,1", "set p_roll = 51"]);
+        expect(r).toMatchObject({ reason: "changee", count: 2, mesures: false, mesurees: 2 });
+        expect(r.lignes.join()).toMatch(/p_roll = 51.*p_roll = 50/);
+        expect(r.lignes.join()).not.toMatch(/calibration/);
+    });
+
     it.each([
         ["étalonnage seul", ["set acc_calibration = 5,6,7,1", "set p_roll = 50"], true],
         [

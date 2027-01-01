@@ -519,15 +519,17 @@ async function sendPreparedSteps({
     const changes = reference ? compareDiffsByProfile(reference, backup.lines) : null;
     const changed = !reference || changes.missing.length + changes.added.length > 0;
     if (changed && !force) {
+        const lignes = changes ? [...changes.added, ...changes.missing] : [];
+        // « section | set nom = valeur » : les valeurs mesurées par la carte, que l'envoi ne remplace pas, à part
+        const reglages = lignes.filter((l) => !MEASURED_ONLY.test(l.split(" | ")[1]));
+        const dites = reglages.length ? reglages : lignes;
         return {
             ok: false,
             reason: reference ? "changee" : "inconnue",
-            count: changes ? changes.missing.length + changes.added.length : 0,
-            lignes: changes ? [...changes.added, ...changes.missing].slice(0, 10) : [],
-            // « section | set nom = valeur » : seulement des valeurs mesurées, que l'envoi ne remplace pas
-            mesures:
-                Boolean(changes) &&
-                [...changes.added, ...changes.missing].every((l) => MEASURED_ONLY.test(l.split(" | ")[1])),
+            count: dites.length,
+            lignes: dites.slice(0, 10),
+            mesures: lignes.length > 0 && !reglages.length,
+            mesurees: lignes.length - reglages.length,
             file: backup.file,
             backup,
         };

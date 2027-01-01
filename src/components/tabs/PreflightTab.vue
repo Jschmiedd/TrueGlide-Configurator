@@ -766,12 +766,11 @@
                                     <div class="notam-setting-row">
                                         <label class="notam-setting-label">{{ $t("preflightNotamRadius") }}</label>
                                         <div class="notam-radius-group">
-                                            <input
-                                                v-model.number="displayNotamRadius"
-                                                type="number"
+                                            <PlainNumberInput
+                                                v-model="displayNotamRadius"
                                                 :min="notamRadiusInDisplayUnits(1)"
                                                 :max="notamRadiusInDisplayUnits(500)"
-                                                step="any"
+                                                :step="0.1"
                                                 class="notam-radius-input"
                                                 :aria-label="$t('preflightNotamRadius')"
                                                 @change="onNotamSettingChange"
@@ -950,6 +949,8 @@ import {
 import BaseTab from "./BaseTab.vue";
 import WikiButton from "../elements/WikiButton.vue";
 import UiBox from "../elements/UiBox.vue";
+import PlainNumberInput from "../trueglide/PlainNumberInput.vue";
+import { lireNombre } from "../trueglide/nombreTape";
 import { i18n } from "@/js/localization";
 import { usePreflight, type ForecastDay, type Reading } from "@/composables/usePreflight";
 import { useDisplayUnits } from "@/composables/useDisplayUnits";
@@ -1076,6 +1077,7 @@ export default defineComponent({
         BaseTab,
         WikiButton,
         UiBox,
+        PlainNumberInput,
     },
     setup() {
         const preflight = reactive(usePreflight());
@@ -1346,9 +1348,10 @@ export default defineComponent({
         });
 
         const isManualLocationValid = computed(() => {
-            const lat = Number.parseFloat(manualLat.value);
-            const lon = Number.parseFloat(manualLon.value);
-            return !Number.isNaN(lat) && !Number.isNaN(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+            // TrueGlide : « 46,2 » valait 46 (parseFloat s'arrête à la virgule)
+            const lat = lireNombre(manualLat.value);
+            const lon = lireNombre(manualLon.value);
+            return lat !== null && lon !== null && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
         });
 
         const densityAltitude = computed(() => {
@@ -1442,7 +1445,11 @@ export default defineComponent({
                 return;
             }
             locationError.value = null;
-            preflight.setManualLocation(Number.parseFloat(manualLat.value), Number.parseFloat(manualLon.value));
+            const [lat, lon] = [lireNombre(manualLat.value), lireNombre(manualLon.value)];
+            if (lat === null || lon === null) {
+                return;
+            }
+            preflight.setManualLocation(lat, lon);
             await preflight.refreshAll();
             updateMapPosition();
         }

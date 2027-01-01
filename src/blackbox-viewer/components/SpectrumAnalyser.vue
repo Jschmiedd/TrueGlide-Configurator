@@ -78,13 +78,12 @@
         </div>
 
         <!-- PSD heatmap inputs (fullscreen only, PSD heatmap types) -->
-        <input
+        <PlainNumberInput
             v-show="isFullscreen && showPsdHeatmap"
-            v-model.number="maxPSD"
-            type="number"
+            v-model="maxPSD"
             :min="minPSD + 5"
-            max="100"
-            step="5"
+            :max="100"
+            :step="5"
             class="analyser-psd-input text-xs"
             :style="psdInputStyle(30)"
             aria-label="Max dBm"
@@ -97,13 +96,12 @@
         >
             Max&nbsp;dBm
         </label>
-        <input
+        <PlainNumberInput
             v-show="isFullscreen && showPsdHeatmap"
-            v-model.number="minPSD"
-            type="number"
-            min="-100"
+            v-model="minPSD"
+            :min="-100"
             :max="maxPSD - 5"
-            step="5"
+            :step="5"
             class="analyser-psd-input text-xs"
             :style="psdInputStyle(55)"
             aria-label="Min dBm"
@@ -116,13 +114,12 @@
         >
             Min&nbsp;dBm
         </label>
-        <input
+        <PlainNumberInput
             v-show="isFullscreen && showPsdHeatmap"
-            v-model.number="lowLevelPSD"
-            type="number"
+            v-model="lowLevelPSD"
             :min="minPSD"
             :max="maxPSD"
-            step="5"
+            :step="5"
             class="analyser-psd-input text-xs"
             :style="psdInputStyle(80)"
             aria-label="Limit dBm"
@@ -137,13 +134,12 @@
         </label>
 
         <!-- PSD curve inputs (fullscreen only, PSD curve type) -->
-        <input
+        <PlainNumberInput
             v-show="isFullscreen && showPsdCurve"
-            v-model.number="segmentLength"
-            type="number"
-            min="6"
+            v-model="segmentLength"
+            :min="6"
             :max="graphStore.segmentLengthMax"
-            step="1"
+            :step="1"
             class="analyser-psd-input text-xs"
             :style="segmentInputStyle"
             aria-label="Segment length power at 2"
@@ -161,6 +157,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
+import PlainNumberInput from "@/components/trueglide/PlainNumberInput.vue";
 import { useGraphStore } from "../stores/graph";
 import { useSettingsStore } from "../stores/settings";
 import { SPECTRUM_TYPE } from "../graph_spectrum_plot";
