@@ -305,8 +305,20 @@ const secondHintText = computed(() => {
     return i18n.getMessage("escDshotDirectionDialog-SetDirectionHint");
 });
 
-const normalButtonText = ref(i18n.getMessage("escDshotDirectionDialog-CommandNormal"));
-const reverseButtonText = ref(i18n.getMessage("escDshotDirectionDialog-CommandReverse"));
+const normalButtonText = computed(() =>
+    i18n.getMessage(
+        spinningDirection.value === "normal"
+            ? "escDshotDirectionDialog-ReleaseToStop"
+            : "escDshotDirectionDialog-CommandNormal",
+    ),
+);
+const reverseButtonText = computed(() =>
+    i18n.getMessage(
+        spinningDirection.value === "reverse"
+            ? "escDshotDirectionDialog-ReleaseToStop"
+            : "escDshotDirectionDialog-CommandReverse",
+    ),
+);
 
 // Motor button handlers
 const onMotorButtonDown = (index: number) => {
@@ -347,21 +359,12 @@ const onDirectionButtonDown = (direction: "normal" | "reverse") => {
     spinningDirection.value = direction;
     motorDriver?.setEscSpinDirection(selectedMotor.value, dshotCommand);
     motorDriver?.spinMotor(selectedMotor.value);
-
-    if (direction === "normal") {
-        normalButtonText.value = i18n.getMessage("escDshotDirectionDialog-ReleaseToStop");
-    } else {
-        reverseButtonText.value = i18n.getMessage("escDshotDirectionDialog-ReleaseToStop");
-    }
 };
 
 const onDirectionButtonUp = () => {
     if (spinningDirection.value) {
         motorDriver?.stopAllMotors();
         spinningDirection.value = null;
-
-        normalButtonText.value = i18n.getMessage("escDshotDirectionDialog-CommandNormal");
-        reverseButtonText.value = i18n.getMessage("escDshotDirectionDialog-CommandReverse");
 
         deactivateDirectionButtons();
         activateDirectionButtons(BUTTON_TIMEOUT_MS);
