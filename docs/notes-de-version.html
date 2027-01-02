@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Notes de version · Documentation TRUEGLIDE</title>
-<meta name="description" content="Firmware TRUEGLIDE 2026.12.1 (mise à jour en ligne) et TrueGlide Configurator 2026.12.1 (en ligne depuis le 13/12/2026). Le firmware est basé sur Betaflight 2026.12.1, le logiciel sur Betaflight App 2026.12.1. Cette page liste ce que TrueGlide ajoute et où en sont les essais.">
+<meta name="description" content="Firmware TRUEGLIDE 2026.12.1 (mise à jour en ligne) et TrueGlide Configurator 2026.12.1 (en ligne depuis le 13/12/2026, mis à jour le 02/01/2027). Le firmware est basé sur Betaflight 2026.12.1, le logiciel sur Betaflight App 2026.12.1. Cette page liste ce que TrueGlide ajoute et où en sont les essais.">
 <link rel="icon" href="../assets/img/embleme.png">
 <link rel="stylesheet" href="../fonts/polices.css">
 <link rel="stylesheet" href="../assets/site.css">
@@ -171,7 +171,7 @@
 
   <article>
 <h1>Notes de version</h1>
-<p class="chapeau">Firmware <b>TRUEGLIDE</b> 2026.12.1 (mise à jour en ligne) et TrueGlide Configurator 2026.12.1 (en ligne depuis le 13/12/2026). Le firmware est basé sur Betaflight 2026.12.1, le logiciel sur Betaflight App 2026.12.1. Cette page liste ce que TrueGlide ajoute et où en sont les essais.</p>
+<p class="chapeau">Firmware <b>TRUEGLIDE</b> 2026.12.1 (mise à jour en ligne) et TrueGlide Configurator 2026.12.1 (en ligne depuis le 13/12/2026, mis à jour le 02/01/2027). Le firmware est basé sur Betaflight 2026.12.1, le logiciel sur Betaflight App 2026.12.1. Cette page liste ce que TrueGlide ajoute et où en sont les essais.</p>
 
 <div class="encart"><b>État réel</b> : version d'essai (révision 38f9f5353 en ligne ; SPEEDYBEEF405MINI essayée en vol, SEQUREH7 au banc). Premier vol de la révision 24a71eb réussi le 3 novembre 2026 (SPEEDYBEEF405MINI, fonctions TrueGlide coupées : stable, aucun défaut dans le journal blackbox). Les fonctions TrueGlide sont vérifiées par des tests automatiques, au simulateur et au banc ; leur essai en vol est en cours. Premiers essais <b>Hélices retirées</b>, puis en terrain dégagé, à basse vitesse, prêt à reprendre la main.</div>
 
@@ -221,8 +221,22 @@
 
 <p><b>TrueGlide Configurator 2026.12.1</b>, en ligne dans <code>/app/</code> depuis le 13/12/2026 : 6 cartes hors ligne gardées au lieu de 3 ; après un envoi hors ligne, le message de relecture compte aussi les choix de profil (réglages contrôlés + choix de profil + non relus = changements préparés) ; une carte dont le firmware est plus récent que le logiciel est lue seulement, rien n'est écrit ; un flash qui ne se termine pas est toujours annoncé. Voir <a href="carte-hors-ligne.html">Carte hors ligne</a>.</p>
 
+<h3 id="logiciel-2-janvier-2027">Mise à jour du logiciel, 2 janvier 2027</h3>
+<p>Même version 2026.12.1, en ligne dans <code>/app/</code>, révision 7caeb9b8. Le firmware ne change pas.</p>
+<ul>
+  <li><b>Carte hors ligne</b> : le CLI, les onglets et les presets marchent ensemble.</li>
+  <li><b>Liste « À corriger »</b> : chaque réglage refusé est montré avec la raison ; <b>Retirer</b> enlève un seul réglage.</li>
+  <li><b>Question avant l'envoi</b> : chaque PID changé et chaque réglage à risque est montré, avec sa valeur d'avant.</li>
+  <li><b>Après l'envoi</b> : la carte est relue, même si « Connexion Automatique » est éteinte. Si la relecture montre une différence ou un retour aux réglages d'usine, le logiciel propose de remettre la sauvegarde (s'il est resté ouvert depuis l'envoi).</li>
+  <li><b>Sauvegardes</b> : la dernière sauvegarde de chaque carte reste dans le navigateur ; si sa mémoire est pleine, seul le fichier téléchargé est gardé.</li>
+  <li><b>Anglais</b> : le mode hors ligne est entièrement traduit.</li>
+  <li><b>Cases de nombre</b> : la virgule et le point sont acceptés, Studio compris.</li>
+</ul>
+<p>Vos cartes hors ligne et vos sauvegardes restent dans le navigateur. Le logiciel affiche « L'application doit être mise à jour » : répondez <b>Oui</b>.</p>
+
 <h2 id="verifications">Vérifications faites</h2>
 <ul>
+  <li>2 janvier 2027 : <b>logiciel</b> (révision 7caeb9b8). Passage de l'ancienne version à la nouvelle essayé dans Chromium : cartes hors ligne et changements préparés gardés. Mode hors ligne essayé au simulateur, envoi et relecture compris. Trois révisions précédentes du mode hors ligne ont été essayées au banc sur une Foxeer F722 V4, hélices retirées : une en français, deux en anglais. La dernière ne diffère de celle-ci que par la correction des cartes gardées par une ancienne version. Cette révision n'est pas encore essayée sur une vraie carte.</li>
   <li>12 décembre : <b>TRUEGLIDE 2026.12.1</b> (révision 38f9f5353) essayé au banc sur SEQUREH7, hélices retirées : capteurs, ports, radio, OSD, moteurs, réglage des ESC AM32, mode hors ligne depuis une carte vierge (87 changements, tous relus ou comptés) et failsafe radio coupée (désarmement à 7,9 s). Pas en vol ; la descente AUTO-LAND n'est pas essayée.</li>
   <li>8 novembre : <b>logiciel</b>. Correction de sécurité dans l'onglet Moteurs : en mode 3D (DShot), toucher un seul curseur envoyait aux autres moteurs la valeur 1000, c'est-à-dire pleine marche arrière. Corrigé (au départ du test, tous les curseurs prennent l'arrêt relu sur la carte ; juste avant chaque envoi, toute valeur hors de la plage du test est refusée), prouvé par un test qui échoue sur l'ancien code, et vérifié au simulateur avec un second lecteur des sorties moteurs. Aussi : interrupteur du test annulable pendant la relecture de la carte, carte hors ligne qui refuse les commandes immédiates par leur numéro, question « réglages à risque » élargie, failsafe « Tombe » et power_guard_current de 1 à 9 A confirmés, fonds de carte Google seulement après accord, polices du site hébergées sur le site.</li>
   <li>8 novembre : 33 cartes construites avec la révision cb4e3f0f2 et le contrôle strict <code>-Werror</code> ; tests unitaires : 76 suites ; simulateur : 8 contrôles du test des moteurs sur 8 ; nom de carte, révision et somme SHA-256 contrôlés dans chaque fichier.</li>
