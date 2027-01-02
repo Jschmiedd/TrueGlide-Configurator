@@ -23,12 +23,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "../../src/js/localization";
 
 // i18next is replaced so the tests see exactly what getMessage() and addResources() hand it.
-const { t, addResourceBundle, options } = vi.hoisted(() => ({
+const { t, addResourceBundle, options, on } = vi.hoisted(() => ({
     t: vi.fn((key: string, _options?: unknown) => key),
     addResourceBundle: vi.fn(),
     options: {} as Record<string, unknown>,
+    on: vi.fn(),
 }));
-vi.mock("i18next", () => ({ default: { t, addResourceBundle, options } }));
+vi.mock("i18next", () => ({ default: { t, addResourceBundle, options, on } }));
 
 describe("i18n.getMessage", () => {
     beforeEach(() => {

@@ -21,6 +21,7 @@
 
 import i18next, { type FallbackLngObjList } from "i18next";
 import HttpBackend from "i18next-http-backend";
+import { shallowRef } from "vue";
 // Named imports rather than a namespace import: `@nuxt/ui/locale` re-exports every locale
 // it ships, and `import * as` would defeat tree shaking for the ones we never use.
 import {
@@ -167,6 +168,13 @@ const languageFallback: FallbackLngObjList = {
     default: ["en"],
 };
 
+// TrueGlide: read by getMessage(), so a text already computed in a Vue component follows a language change
+// without reloading the page (the port list kept its English label after switching to French).
+const languageVersion = shallowRef(0);
+i18next.on("languageChanged", () => {
+    languageVersion.value++;
+});
+
 const i18n: I18n = {
     selectedLanguage: undefined,
 
@@ -262,6 +270,7 @@ const i18n: I18n = {
             parametersObject = positional;
         }
 
+        void languageVersion.value;
         // i18next types t() as a union that also covers `returnObjects`, which is never used
         // here, so every message is a string.
         return i18next.t(messageID, parametersObject) as string;
