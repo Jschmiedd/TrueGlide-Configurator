@@ -86,17 +86,20 @@ function newBoardId() {
 }
 
 /**
- * Carte active, à ouvrir ou à envoyer. Une carte gardée avant le 30/12/2026 n'a pas d'identifiant : elle en reçoit un,
- * gardé tout de suite, sinon ses enregistrements suivants ne retrouveraient pas leur place. Lève si rien ne peut être gardé.
+ * Carte active, à ouvrir ou à envoyer. Les cartes gardées avant le 30/12/2026 n'ont pas d'identifiant : elles en
+ * reçoivent un, gardé tout de suite, sinon leurs enregistrements suivants ne retrouveraient pas leur place. Lève si
+ * rien ne peut être gardé.
  */
 export function openBoard(storage = globalThis.localStorage) {
     const state = readAll(storage);
-    const rec = state.active >= 0 ? state.slots[state.active] : null;
-    if (rec && !boardId(rec)) {
-        rec.id = newBoardId();
+    const sans = state.slots.filter((rec) => rec && !boardId(rec));
+    if (sans.length) {
+        for (const rec of sans) {
+            rec.id = newBoardId();
+        }
         writeAll(state, storage);
     }
-    return rec;
+    return state.active >= 0 ? state.slots[state.active] : null;
 }
 
 /** Identifiant d'une carte gardée ; null pour une carte gardée avant le 30/12/2026 (sans « id »). */

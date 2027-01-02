@@ -6,6 +6,7 @@
 // Usage : node test/parcours/hors_ligne.cjs [dossier du logiciel] [--api 1.48.0 | 1.47.0 | 1.49.0 (récolte fabriquée, sans envoi)] [--carte recoltee|simulee] [--onglets a,b]
 //   [--auto non] (« Connexion automatique » éteinte : le pilote reconnecte à la main, scénarios de reconnexion en plus)
 //   [--expert oui] [--reglages '{"cliOnlyMode":true}'] (options du logiciel) [--langue en] [--cartes fichier.json] (autre liste de vraies cartes, jamais montrée au logiciel : permet l'envoi en 1.49)
+//   [--ancienne oui] (carte gardée par une version d'avant les identifiants)
 //   [--scenarios a,b] (« aucun » : pas de scénario) [--nom NOM] (nom du drone donné à la vraie carte avant la récolte)
 // Playwright n'est pas une dépendance du projet : NODE_PATH doit le contenir.
 const path = require("node:path");
@@ -32,6 +33,7 @@ const REGLAGES = {
     ...(LANGUE === "fr" ? {} : { userLanguageSelect: LANGUE }),
 };
 const API_FIRMWARE = FABRIQUEE ? "1.48.0" : API;
+const ANCIENNE = option("--ancienne", "non") === "oui";
 const ENVOI = !args.includes("--sans-envoi") && !FABRIQUEE;
 const TOUS =
     "setup,ports,configuration,receiver,auxiliary,power,motors,servos,failsafe,tf_protections,tf_speeder,tf_navigation,tf_camera,tf_radio,pid_tuning,trueglide_tune,adjustments,gps,osd,vtx,led_strip,sensors,onboard_logging";
@@ -1216,6 +1218,20 @@ async function parcours(p, carte, dossier) {
         await p.evaluate(() => {
             const o = JSON.parse(localStorage.getItem("trueglide-cartes-hors-ligne"));
             o.slots[o.active].simulee = { erreur: "parcours" };
+            localStorage.setItem("trueglide-cartes-hors-ligne", JSON.stringify(o));
+        });
+    }
+    if (ANCIENNE) {
+        // carte gardée par une version d'avant le 30/12/2026, déjà ouverte hors ligne : ni identifiant, ni version
+        await brancher(p, "offline");
+        await listeCalculee(p);
+        await debrancher(p);
+        await p.evaluate(() => {
+            const o = JSON.parse(localStorage.getItem("trueglide-cartes-hors-ligne"));
+            for (const rec of o.slots.filter(Boolean)) {
+                delete rec.id;
+                delete rec.rev;
+            }
             localStorage.setItem("trueglide-cartes-hors-ligne", JSON.stringify(o));
         });
     }
