@@ -4,11 +4,10 @@
 // version figée, sans fusionner le code. Une seule connexion USB à la fois : le Configurator se déconnecte de la carte
 // en entrant dans l'onglet, et demande à l'onglet de libérer le port avant d'en sortir (refusé pendant un flash).
 
-// Version figée de la page de TrueGlide ESC Configurator (dépôt Jschmiedd/TrueGlide-ESC-Configurator) : v44
-// (318101c ; nouvelle adresse, versions précédentes laissées telles quelles). Comme la v43, plus : après un flash qui
-// n'a pas abouti, rien n'est écrit dans l'ESC tant qu'il n'a pas été relu. Validée au banc TGE-V44 (16/12) ; même
-// version que /app/ du site ESC.
-export const ESC_TAB_URL = "https://jschmiedd.github.io/TrueGlide-ESC-Configurator/onglet/v44/";
+// Version figée de la page de TrueGlide ESC Configurator (dépôt Jschmiedd/TrueGlide-ESC-Configurator) : v47
+// (23b2830 ; nouvelle adresse, versions précédentes laissées telles quelles). Validée au banc TGE-V47 (02/01/2027) ;
+// même version que /app/ du site ESC.
+export const ESC_TAB_URL = "https://jschmiedd.github.io/TrueGlide-ESC-Configurator/onglet/v47/";
 export const ESC_TAB_ORIGIN = new URL(ESC_TAB_URL).origin;
 
 const RELEASE_TIMEOUT_MS = 3000;
