@@ -28,7 +28,15 @@ import { dumpApresEnvoi, dumpDelta } from "./delta.js";
 import { fromHex } from "./frames.js";
 import { boardIdentity, sameBoard } from "./identity.js";
 import { recordingSerialProblem } from "./serial_rules.js";
-import { boardId, commandesSimulees, findBoardIndex, loadBoard, saveBoard, setActiveBoard } from "./store.js";
+import {
+    boardId,
+    commandesSimulees,
+    findBoardIndex,
+    loadBoard,
+    openBoard,
+    saveBoard,
+    setActiveBoard,
+} from "./store.js";
 import { actualiserListe } from "./simulation.js";
 import { boardChanged } from "./harvest_state.js";
 import { cliRefused, listingRefused } from "../studio_tab.js";
@@ -394,7 +402,13 @@ export async function checkBeforeSend() {
         return { ok: false, reason: "enregistrementPerdu" };
     }
     if (loadBoard()?.simulee?.listePerimee) {
-        const fresh = await actualiserListe(boardId(loadBoard()));
+        let fresh = false;
+        try {
+            fresh = await actualiserListe(boardId(openBoard()));
+        } catch (e) {
+            // mémoire du navigateur pleine : la liste ne peut pas être gardée
+            console.warn("[OFFLINE]", e?.message ?? e);
+        }
         boardChanged();
         if (!fresh) {
             return { ok: false, reason: "listePerimee" };

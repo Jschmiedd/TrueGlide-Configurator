@@ -30,8 +30,8 @@ import {
     staleBoardMessage,
     boardId,
     listBoards,
-    loadBoard,
     loadBoardById,
+    openBoard,
     saveBoard,
 } from "../trueglide/offline/store.js";
 import { boardChanged, offlineState } from "../trueglide/offline/harvest_state.js";
@@ -139,7 +139,12 @@ class OfflineBoardSerial extends EventTarget {
     }
 
     async connect() {
-        const recording = loadBoard();
+        let recording = null;
+        try {
+            recording = openBoard();
+        } catch (e) {
+            journal(e?.message ?? e);
+        }
         if (!recording) {
             console.warn(`${this.logHead} no harvested board`);
             this.dispatchEvent(new CustomEvent("connect", { detail: false }));
