@@ -284,6 +284,7 @@
     appliquer();
   })();
 </script>
+<script src="js/nombres.js"></script>
 <script src="js/settings_db.js"></script>
 <script src="js/settings_db_betaflight.js"></script>
 <script src="js/cartes.js"></script>
@@ -299,6 +300,8 @@
   var $ = function (id) { return document.getElementById(id); };
   function echap(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function nombre(id) { var v = parseFloat($(id).value); return isNaN(v) ? null : v; }
+
+  TFNombres.installer(document);
 
   // ---- onglets ----
   document.querySelectorAll('nav.onglets button').forEach(function (b) {
@@ -683,7 +686,7 @@
   var points = [], carte = null, couche = null;
   function ligneType(i, v) { return '<select data-i="' + i + '" data-k="type">' + TFNav.TYPES.map(function (t) { return '<option value="' + t + '"' + (t === v ? ' selected' : '') + '>' + TFNav.NOMS_TYPES[t] + '</option>'; }).join('') + '</select>'; }
   function ligneMotif(i, v) { return '<select data-i="' + i + '" data-k="motif">' + TFNav.MOTIFS.map(function (t) { return '<option' + (t === v ? ' selected' : '') + '>' + t + '</option>'; }).join('') + '</select>'; }
-  function champ(i, k, v, pas) { return '<input type="number" step="' + pas + '" data-i="' + i + '" data-k="' + k + '" value="' + v + '">'; }
+  function champ(i, k, v, pas) { return '<input type="text" inputmode="decimal" data-nombre step="' + pas + '" data-i="' + i + '" data-k="' + k + '" value="' + v + '">'; }
   function dessinerPoints() {
     $('table-points').querySelector('tbody').innerHTML = points.map(function (p, i) {
       return '<tr><td>' + (i + 1) + '</td><td>' + champ(i, 'lat', p.lat, '0.0000001') + '</td><td>' + champ(i, 'lon', p.lon, '0.0000001') + '</td><td>' +
@@ -701,7 +704,8 @@
     if (!precedent) points[0].type = 'FLYOVER';
     dessinerPoints();
   }
-  $('table-points').addEventListener('input', function (ev) {
+  // à la fin de la saisie : le tableau est redessiné, et la virgule est déjà devenue un point (nombres.js)
+  $('table-points').addEventListener('change', function (ev) {
     var t = ev.target, i = t.dataset.i; if (i === undefined) return;
     points[i][t.dataset.k] = t.tagName === 'SELECT' ? t.value : parseFloat(t.value);
     if (t.dataset.k === 'lat' || t.dataset.k === 'lon') dessinerPoints();
